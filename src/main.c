@@ -7,6 +7,11 @@ static void drawFrame(void)
 {
     updateTabLoads();
     updateWindowSize();
+
+    int maxOffset = maxTabOffset();
+    if (tabOffset > maxOffset)
+        tabOffset = maxOffset;
+
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
 

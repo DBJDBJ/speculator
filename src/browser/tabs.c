@@ -7,6 +7,7 @@
 Tab *tabHead = NULL;
 Tab *tabTail = NULL;
 Tab *currentTab = NULL;
+Tab *hoveredCloseTab = NULL;
 int tabOffset = 0;
 
 static int nextDefaultPage = 5;
@@ -291,6 +292,9 @@ void closeTab(Tab *tab)
     if (tab == NULL)
         return;
 
+    if (hoveredCloseTab == tab)
+        hoveredCloseTab = NULL;
+
     if (tab->prev)
     {
         tab->prev->next = tab->next;
@@ -319,6 +323,19 @@ void closeTab(Tab *tab)
     }
 
     destroyTab(tab);
+}
+
+int maxTabOffset(void)
+{
+    int count = 0;
+    for (Tab *tab = tabHead; tab; tab = tab->next)
+        count++;
+
+    int tabsWidth = count * (TAB_WIDTH + 2 * BORDER_PADDING);
+    int visibleWidth = (WINDOW_W - BORDER_PADDING * 8 - 3 * BORDER_ICON_H) - MENU_BUTTON_WIDTH;
+
+    int max = tabsWidth - visibleWidth;
+    return max > 0 ? max : 0;
 }
 
 void clearTabs(void)

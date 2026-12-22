@@ -42,7 +42,6 @@ typedef struct ImageElms{
 } ImageElms;
 
 typedef struct{
-    SDL_Rect rect;
     int r1;
     int dth;
     int dtw;
@@ -90,5 +89,7 @@ void renderPage(Tab* tab);
 void renderSetting(void);
 int settingsRowHeight(void);
 SDL_Rect settingsMenuRect(void);
+SDL_Rect addressBarRect(void);
+char *suggestionAt(int x, int y);
 
 #endif

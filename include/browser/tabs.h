@@ -45,6 +45,7 @@ typedef struct Tab{
 extern Tab *tabHead;
 extern Tab *tabTail;
 extern Tab *currentTab;
+extern Tab *hoveredCloseTab;
 extern int tabOffset;
 
 void addTab(const char *title, const char *logoSrc);
@@ -56,5 +57,6 @@ void navigateTab(Tab *tab, char *url);
 void goBackTab(Tab *tab);
 void goForwardTab(Tab *tab);
 void reloadTab(Tab *tab);
+int maxTabOffset(void);
 
 #endif

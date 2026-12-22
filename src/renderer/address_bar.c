@@ -35,6 +35,56 @@ int SHOW_SEARCH_SUGGESTION = 0;
 
 static void renderSearchSuggestion(void);
 
+static size_t visibleSuggestions(const char **filtered, size_t capacity, SDL_Rect *rectOut, int *heightOut)
+{
+    if (!SHOW_SEARCH_SUGGESTION || !searchBar.r1 || !searchBar.text || !searchBar.text[0])
+        return 0;
+
+    size_t count = findSuggestions(searchBar.text, filtered, capacity);
+    if (!count)
+        return 0;
+
+    int suggestionHeight = BORDER_HEIGHT - 4;
+    SDL_Rect suggestionRect = {
+        8 * BORDER_PADDING + BORDER_ICON_H + 3 * BORDER_ICON_H,
+        2 * BORDER_HEIGHT + 5,
+        WINDOW_W - (4 * BORDER_PADDING + BORDER_ICON_H),
+        suggestionHeight * (int)count};
+    suggestionRect.w -= suggestionRect.x;
+
+    *rectOut = suggestionRect;
+    *heightOut = suggestionHeight;
+    return count;
+}
+
+char *suggestionAt(int x, int y)
+{
+    const char *filtered[6];
+    SDL_Rect rect;
+    int height;
+    size_t count = visibleSuggestions(filtered, 6, &rect, &height);
+    if (!count)
+        return NULL;
+
+    if (x < rect.x || x >= rect.x + rect.w || y < rect.y || y >= rect.y + rect.h)
+        return NULL;
+
+    int row = height ? (y - rect.y) / height : -1;
+    if (row < 0 || (size_t)row >= count)
+        return NULL;
+
+    return strdup(filtered[row]);
+}
+
+SDL_Rect addressBarRect(void)
+{
+    int x1 = 11 * BORDER_PADDING + 3 * BORDER_ICON_H;
+    int y1 = 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H - 1;
+    int x2 = WINDOW_W - (4 * BORDER_PADDING + BORDER_ICON_H);
+    int y2 = 3 * BORDER_HEIGHT / 2 + BORDER_ICON_H + 1;
+    return (SDL_Rect){x1, y1, x2 - x1, y2 - y1};
+}
+
 void drawSearchBar()
 {
 
@@ -54,6 +104,8 @@ void drawSearchBar()
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
+    if (searchIcons.r1)
+        filledCircleRGBA(renderer, r1.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, searchIcons.t1, NULL, &r1);
 
     SDL_Rect r2 = {
@@ -61,6 +113,8 @@ void drawSearchBar()
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
+    if (searchIcons.r2)
+        filledCircleRGBA(renderer, r2.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, searchIcons.t2, NULL, &r2);
 
     SDL_Rect r3 = {
@@ -68,9 +122,12 @@ void drawSearchBar()
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
+    if (searchIcons.r3)
+        filledCircleRGBA(renderer, r3.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, searchIcons.t4, NULL, &r3);
 
-    roundedBoxRGBA(renderer, 11 * BORDER_PADDING + 3 * BORDER_ICON_H, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H - 1, WINDOW_W - (4 * BORDER_PADDING + BORDER_ICON_H), 3 * BORDER_HEIGHT / 2 + BORDER_ICON_H + 1, BORDER_ICON_H/2, MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
+    SDL_Rect addressRect = addressBarRect();
+    roundedBoxRGBA(renderer, addressRect.x, addressRect.y, addressRect.x + addressRect.w, addressRect.y + addressRect.h, BORDER_ICON_H/2, MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
 
     SDL_Rect r4 = {
         14 * BORDER_PADDING + 3 * BORDER_ICON_H,
@@ -115,6 +172,8 @@ void drawSearchBar()
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
+    if (searchIcons.r4)
+        filledCircleRGBA(renderer, r5.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, currentTab && currentTab->bookmarked ? searchIcons.t8 : searchIcons.t5, NULL, &r5);
 
     if (SHOW_SEARCH_SUGGESTION && searchBar.r1 && searchBar.text[0])
@@ -125,23 +184,12 @@ void drawSearchBar()
 
 static void renderSearchSuggestion(void)
 {
-    if (!searchBar.r1)
-        return;
-    if (!searchBar.text)
-        return;
-
     const char *filtered[6];
-    size_t count = findSuggestions(searchBar.text, filtered, 6);
+    SDL_Rect suggestionRect;
+    int suggestionHeight;
+    size_t count = visibleSuggestions(filtered, 6, &suggestionRect, &suggestionHeight);
     if (!count)
         return;
-    int suggestionHeight = BORDER_HEIGHT - 4;
-    SDL_Rect suggestionRect = {
-        8 * BORDER_PADDING + BORDER_ICON_H + 3 * BORDER_ICON_H,
-        2 * BORDER_HEIGHT + 5,
-        WINDOW_W - (4 * BORDER_PADDING + BORDER_ICON_H),
-        suggestionHeight * (int)count};
-
-    suggestionRect.w -= suggestionRect.x;
 
     roundedBoxRGBA(renderer,
                    suggestionRect.x,

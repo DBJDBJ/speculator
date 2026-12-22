@@ -124,6 +124,8 @@ void drawBorder(Tab *tabHead, int tabOffset)
             BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
             BORDER_ICON_H,
             BORDER_ICON_H};
+        if (temp == hoveredCloseTab)
+            filledCircleRGBA(renderer, buttonRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
         SDL_RenderCopy(renderer, borderIcons.t5, NULL, &buttonRect);
 
         i++;

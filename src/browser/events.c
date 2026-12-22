@@ -299,9 +299,21 @@ static void mouseDown(SDL_Event event, int *running)
     if (handleSettingsMenuClick(x, y, running))
         return;
 
+    char *suggestion = suggestionAt(x, y);
+    if (suggestion)
+    {
+        if (currentTab)
+            navigateTab(currentTab, suggestion);
+        else
+            free(suggestion);
+        SHOW_SEARCH_SUGGESTION = 0;
+        return;
+    }
+
     if (y > BORDER_HEIGHT && y < 2 * BORDER_HEIGHT)
     {
-        if (x > searchBar.rect.x && x < searchBar.rect.w && y > searchBar.rect.y && y < searchBar.rect.h)
+        SDL_Rect addressRect = addressBarRect();
+        if (x > addressRect.x && x < addressRect.x + addressRect.w && y > addressRect.y && y < addressRect.y + addressRect.h)
         {
             searchBar.r1 = 1;
         }
@@ -455,6 +467,41 @@ static void mouseMotion(SDL_Event event)
     else
     {
         borderIcons.r8 = 0;
+    }
+
+    if (y > BORDER_HEIGHT && y < 2 * BORDER_HEIGHT)
+    {
+        SDL_Rect backRect = {2 * BORDER_PADDING, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
+        SDL_Rect forwardRect = {5 * BORDER_PADDING + BORDER_ICON_H, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
+        SDL_Rect reloadRect = {8 * BORDER_PADDING + 2 * BORDER_ICON_H, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
+        SDL_Rect starRect = {WINDOW_W - (7 * BORDER_PADDING + 2 * BORDER_ICON_H), 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
+
+        searchIcons.r1 = (x > backRect.x && x < backRect.x + backRect.w && y > backRect.y && y < backRect.y + backRect.h);
+        searchIcons.r2 = (x > forwardRect.x && x < forwardRect.x + forwardRect.w && y > forwardRect.y && y < forwardRect.y + forwardRect.h);
+        searchIcons.r3 = (x > reloadRect.x && x < reloadRect.x + reloadRect.w && y > reloadRect.y && y < reloadRect.y + reloadRect.h);
+        searchIcons.r4 = (x > starRect.x && x < starRect.x + starRect.w && y > starRect.y && y < starRect.y + starRect.h);
+    }
+    else
+    {
+        searchIcons.r1 = searchIcons.r2 = searchIcons.r3 = searchIcons.r4 = 0;
+    }
+
+    hoveredCloseTab = NULL;
+    if (y < BORDER_HEIGHT + 50)
+    {
+        int i = 0;
+        for (Tab *ptr = tabHead; ptr; ptr = ptr->next, i++)
+        {
+            int a = MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) + BORDER_ICON_H / 2 - tabOffset;
+            int dx = x - (a + TAB_WIDTH - 2 * BORDER_PADDING - BORDER_ICON_H);
+            int dy = y - BORDER_HEIGHT / 2;
+
+            if (dx * dx + dy * dy <= (BORDER_ICON_H) * (BORDER_ICON_H))
+            {
+                hoveredCloseTab = ptr;
+                break;
+            }
+        }
     }
 
     if (x > WINDOW_W - 200 && y < 100)

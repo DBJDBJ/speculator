@@ -67,12 +67,6 @@ int initRenderer(void)
     searchBar.text = calloc(1, 1);
     searchBar.tw = 0;
     searchBar.th = BORDER_ICON_H + 5;
-    SDL_Rect searchRect = {
-        12 * BORDER_PADDING + 4 * BORDER_ICON_H,
-        3 * BORDER_HEIGHT / 2 - BORDER_ICON_H - 1,
-        WINDOW_W - (4 * BORDER_PADDING + BORDER_ICON_H),
-        3 * BORDER_HEIGHT / 2 + BORDER_ICON_H + 1};
-    searchBar.rect = searchRect;
     return searchBar.text != NULL;
 }
 
