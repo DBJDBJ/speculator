@@ -2,7 +2,6 @@
 #include "browser/tabs.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
-#include "renderer/chrome.h"
 
 static void drawFrame(void)
 {
@@ -22,10 +21,6 @@ static void drawFrame(void)
     drawBorder(tabHead, tabOffset);
     drawSearchBar();
     renderSetting();
-
-    SDL_SetRenderDrawColor(renderer, ACCENT_COLOR.r, ACCENT_COLOR.g, ACCENT_COLOR.b, 255);
-    SDL_Rect windowFrame = {0, 0, WINDOW_W, WINDOW_H};
-    SDL_RenderDrawRect(renderer, &windowFrame);
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_RenderPresent(renderer);

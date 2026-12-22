@@ -29,7 +29,7 @@ From the repository root, build and launch it.
 make run
 ```
 
-The first tab opens a bundled example. Press **Ctrl+E**, enter `file://pages/default0.html`, and press **Enter** to try a page with a linked stylesheet. Press **Ctrl+Shift+C** to copy the parsed HTML and its collected stylesheets.
+Every tab, including the first, opens blank. Press **Ctrl+E**, enter `file://pages/default0.html`, and press **Enter** to try a page with a linked stylesheet. Press **Ctrl+Shift+C** to copy the parsed HTML and its collected stylesheets.
 
 ## Rendering support
 

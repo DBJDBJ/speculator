@@ -461,11 +461,6 @@ static void mouseDown(SDL_Event event, int *running)
             BORDER_HEIGHT / 2,
             BORDER_ICON_H,
             BORDER_ICON_H};
-        SDL_Rect r3 = {
-            WINDOW_W - BORDER_PADDING * 2 - BORDER_ICON_H + BORDER_ICON_H / 2,
-            BORDER_HEIGHT / 2,
-            BORDER_ICON_H,
-            BORDER_ICON_H};
 
         if ((x - r1.x) * (x - r1.x) + (y - r1.y) * (y - r1.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
         {
@@ -476,10 +471,6 @@ static void mouseDown(SDL_Event event, int *running)
         else if ((x - r2.x) * (x - r2.x) + (y - r2.y) * (y - r2.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
         {
             tabOffset += TAB_WIDTH;
-        }
-        else if ((x - r3.x) * (x - r3.x) + (y - r3.y) * (y - r3.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
-        {
-            addTab("New Tab", "");
         }
     }
 
@@ -584,11 +575,6 @@ static void mouseMotion(SDL_Event event)
             BORDER_HEIGHT / 2,
             BORDER_ICON_H,
             BORDER_ICON_H};
-        SDL_Rect r3 = {
-            WINDOW_W - BORDER_PADDING * 2 - BORDER_ICON_H + BORDER_ICON_H / 2,
-            BORDER_HEIGHT / 2,
-            BORDER_ICON_H,
-            BORDER_ICON_H};
 
         if ((x - r1.x) * (x - r1.x) + (y - r1.y) * (y - r1.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
         {
@@ -607,69 +593,7 @@ static void mouseMotion(SDL_Event event)
         {
             borderIcons.r4 = 0;
         }
-
-        if ((x - r3.x) * (x - r3.x) + (y - r3.y) * (y - r3.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
-        {
-            borderIcons.r6 = 1;
-        }
-        else
-        {
-            borderIcons.r6 = 0;
-        }
     }
-}
-
-SDL_HitTestResult chromeHitTest(SDL_Window *win, const SDL_Point *area, void *data)
-{
-    (void)data;
-
-    int x = area->x, y = area->y;
-
-    int winW, winH;
-    SDL_GetWindowSize(win, &winW, &winH);
-
-    const int RESIZE_MARGIN = 6;
-    int onLeft = x < RESIZE_MARGIN;
-    int onRight = x >= winW - RESIZE_MARGIN;
-    int onTop = y < RESIZE_MARGIN;
-    int onBottom = y >= winH - RESIZE_MARGIN;
-
-    if (onTop && onLeft)
-        return SDL_HITTEST_RESIZE_TOPLEFT;
-    if (onTop && onRight)
-        return SDL_HITTEST_RESIZE_TOPRIGHT;
-    if (onBottom && onLeft)
-        return SDL_HITTEST_RESIZE_BOTTOMLEFT;
-    if (onBottom && onRight)
-        return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
-    if (onLeft)
-        return SDL_HITTEST_RESIZE_LEFT;
-    if (onRight)
-        return SDL_HITTEST_RESIZE_RIGHT;
-    if (onTop)
-        return SDL_HITTEST_RESIZE_TOP;
-    if (onBottom)
-        return SDL_HITTEST_RESIZE_BOTTOM;
-
-    if (y >= BORDER_HEIGHT)
-        return SDL_HITTEST_NORMAL;
-
-    if (x < MENU_BUTTON_WIDTH)
-        return SDL_HITTEST_NORMAL;
-
-    int buttonsStart = WINDOW_W - BORDER_PADDING * 8 - 3 * BORDER_ICON_H;
-    if (x >= buttonsStart)
-        return SDL_HITTEST_NORMAL;
-
-    int i = 0;
-    for (Tab *tab = tabHead; tab; tab = tab->next, i++)
-    {
-        int tabX = MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) - tabOffset;
-        if (x >= tabX && x < tabX + TAB_WIDTH)
-            return SDL_HITTEST_NORMAL;
-    }
-
-    return SDL_HITTEST_DRAGGABLE;
 }
 
 void handleEvent(SDL_Event event, int *running)

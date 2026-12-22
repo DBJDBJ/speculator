@@ -40,13 +40,11 @@ int initRenderer(void)
     IMG_Init(IMG_INIT_PNG);
     TTF_Init();
 
-    window = SDL_CreateWindow("Santra", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_W, WINDOW_H, SDL_WINDOW_BORDERLESS | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_RESIZABLE);
+    window = SDL_CreateWindow("Santra", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_W, WINDOW_H, SDL_WINDOW_MAXIMIZED | SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
     if (!window || !renderer)
         return 0;
-
-    SDL_SetWindowHitTest(window, chromeHitTest, NULL);
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 

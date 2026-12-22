@@ -10,8 +10,6 @@ Tab *currentTab = NULL;
 Tab *hoveredCloseTab = NULL;
 int tabOffset = 0;
 
-static int nextDefaultPage = 5;
-
 struct TabLoad
 {
     Tab page;
@@ -174,15 +172,14 @@ void addTab(const char *title, const char *logoSrc)
         }
     }
 
-    char defaultURL[sizeof("file://pages/default0.html")];
-    snprintf(defaultURL, sizeof(defaultURL), "file://pages/default%d.html", nextDefaultPage);
-    tab->src = strdup(defaultURL);
+    tab->src = calloc(1, 1);
     if (!tab->src)
     {
         fprintf(stderr, "addTab: failed to allocate URL\n");
         destroyTab(tab);
         return;
     }
+    tab->state = TAB_READY;
 
     tab->prev = tabTail;
     if (tabTail)
@@ -191,7 +188,6 @@ void addTab(const char *title, const char *logoSrc)
         tabHead = tab;
     tabTail = tab;
     currentTab = tab;
-    nextDefaultPage = (nextDefaultPage + 1) % 6;
 }
 
 void navigateTab(Tab *tab, char *url)
@@ -263,6 +259,12 @@ void startTabLoad(Tab *tab)
 {
     if (tab->state != TAB_UNINITIALIZED)
         return;
+
+    if (!tab->src || !tab->src[0])
+    {
+        tab->state = TAB_READY;
+        return;
+    }
 
     TabLoad *load = calloc(1, sizeof(*load));
     if (!load)

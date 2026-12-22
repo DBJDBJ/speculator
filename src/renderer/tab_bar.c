@@ -135,7 +135,7 @@ void drawBorder(Tab *tabHead, int tabOffset)
     SDL_Rect buttons_rect = {
         WINDOW_W - BORDER_PADDING * 8 - 3 * BORDER_ICON_H,
         0,
-        BORDER_PADDING * 8 + 4 * BORDER_ICON_H,
+        BORDER_PADDING * 6 + 3 * BORDER_ICON_H,
         BORDER_HEIGHT};
 
     SDL_SetRenderDrawColor(renderer, MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
@@ -158,13 +158,4 @@ void drawBorder(Tab *tabHead, int tabOffset)
     if (borderIcons.r4)
         filledCircleRGBA(renderer, r2.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, borderIcons.t4, NULL, &r2);
-
-    SDL_Rect r3 = {
-        WINDOW_W - BORDER_PADDING * 2 - BORDER_ICON_H,
-        BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
-        BORDER_ICON_H,
-        BORDER_ICON_H};
-    if (borderIcons.r6)
-        filledCircleRGBA(renderer, r3.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, borderIcons.t6, NULL, &r3);
 }
