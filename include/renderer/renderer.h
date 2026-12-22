@@ -43,6 +43,7 @@ typedef struct ImageElms{
 
 typedef struct{
     int r1;
+    int selected;
     int dth;
     int dtw;
     int th;

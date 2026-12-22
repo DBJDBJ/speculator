@@ -153,10 +153,17 @@ void drawSearchBar()
             3 * BORDER_HEIGHT / 2 - searchBar.th / 2,
             searchBar.tw,
             searchBar.th};
+
+        if (searchBar.r1 && searchBar.selected)
+        {
+            SDL_SetRenderDrawColor(renderer, 60, 110, 220, 160);
+            SDL_RenderFillRect(renderer, &textR);
+        }
+
         SDL_RenderCopy(renderer, searchBar.t2, NULL, &textR);
     }
 
-    if (searchBar.r1)
+    if (searchBar.r1 && !searchBar.selected)
     {
         SDL_Rect r = {
             17 * BORDER_PADDING + 4 * BORDER_ICON_H + searchBar.tw + 1,

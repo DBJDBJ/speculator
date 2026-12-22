@@ -42,6 +42,7 @@ void syncAddressBarText(void)
     free(searchBar.text);
     searchBar.text = copy;
     searchBar.r1 = 0;
+    searchBar.selected = 0;
     updateAddressTexture();
     SHOW_SEARCH_SUGGESTION = 0;
 }
@@ -78,11 +79,27 @@ static void wheel(SDL_Event event, int mouseY)
     }
 }
 
+static void clearSearchBarText(void)
+{
+    char *empty = calloc(1, 1);
+    if (!empty)
+        return;
+    free(searchBar.text);
+    searchBar.text = empty;
+    SDL_DestroyTexture(searchBar.t2);
+    searchBar.t2 = NULL;
+    searchBar.tw = 0;
+    searchBar.selected = 0;
+}
+
 static void textInput(SDL_Event event)
 {
     SDL_Keymod mods = SDL_GetModState();
     if (searchBar.r1 == 1 && !(mods & KMOD_CTRL))
     {
+        if (searchBar.selected)
+            clearSearchBarText();
+
         size_t len = strlen(searchBar.text);
         size_t len2 = strlen(event.text.text);
         char *txt = realloc(searchBar.text, len + len2 + 1);
@@ -125,27 +142,34 @@ static void keyDown(SDL_Event event, int *running)
     {
         if (event.key.keysym.scancode == SDL_SCANCODE_BACKSPACE)
         {
-            size_t len = strlen(searchBar.text);
-            if (len > 0)
+            if (searchBar.selected)
             {
-                if (event.key.keysym.mod & KMOD_CTRL)
+                clearSearchBarText();
+            }
+            else
+            {
+                size_t len = strlen(searchBar.text);
+                if (len > 0)
                 {
-                    while (len > 1 && searchBar.text[len - 2] != ' ')
+                    if (event.key.keysym.mod & KMOD_CTRL)
                     {
-                        len--;
+                        while (len > 1 && searchBar.text[len - 2] != ' ')
+                        {
+                            len--;
+                        }
                     }
-                }
-                searchBar.text[len - 1] = '\0';
+                    searchBar.text[len - 1] = '\0';
 
-                if (len == 1)
-                {
-                    SDL_DestroyTexture(searchBar.t2);
-                    searchBar.t2 = 0;
-                    searchBar.tw = 0;
-                }
-                else
-                {
-                    updateAddressTexture();
+                    if (len == 1)
+                    {
+                        SDL_DestroyTexture(searchBar.t2);
+                        searchBar.t2 = 0;
+                        searchBar.tw = 0;
+                    }
+                    else
+                    {
+                        updateAddressTexture();
+                    }
                 }
             }
         }
@@ -161,6 +185,7 @@ static void keyDown(SDL_Event event, int *running)
     if (key == SDLK_ESCAPE)
     {
         searchBar.r1 = 0;
+        searchBar.selected = 0;
         SHOW_SETTINGS_MENU = 0;
     }
 
@@ -340,11 +365,14 @@ static void mouseDown(SDL_Event event, int *running)
         SDL_Rect addressRect = addressBarRect();
         if (x > addressRect.x && x < addressRect.x + addressRect.w && y > addressRect.y && y < addressRect.y + addressRect.h)
         {
+            if (!searchBar.r1)
+                searchBar.selected = 1;
             searchBar.r1 = 1;
         }
         else
         {
             searchBar.r1 = 0;
+            searchBar.selected = 0;
             SHOW_SEARCH_SUGGESTION = 0;
         }
 
@@ -373,6 +401,7 @@ static void mouseDown(SDL_Event event, int *running)
     else
     {
         searchBar.r1 = 0;
+        searchBar.selected = 0;
         SHOW_SEARCH_SUGGESTION = 0;
     }
 
