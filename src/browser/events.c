@@ -21,6 +21,31 @@ static void updateAddressTexture(void)
     SHOW_SEARCH_SUGGESTION = 1;
 }
 
+static Tab *lastSyncedTab = NULL;
+static const char *lastSyncedSrc = NULL;
+
+void syncAddressBarText(void)
+{
+    if (!currentTab)
+        return;
+
+    if (currentTab == lastSyncedTab && currentTab->src == lastSyncedSrc)
+        return;
+
+    char *copy = strdup(currentTab->src ? currentTab->src : "");
+    if (!copy)
+        return;
+
+    lastSyncedTab = currentTab;
+    lastSyncedSrc = currentTab->src;
+
+    free(searchBar.text);
+    searchBar.text = copy;
+    searchBar.r1 = 0;
+    updateAddressTexture();
+    SHOW_SEARCH_SUGGESTION = 0;
+}
+
 static void wheel(SDL_Event event, int mouseY)
 {
     if (mouseY < BORDER_HEIGHT)
@@ -467,6 +492,20 @@ static void mouseMotion(SDL_Event event)
     else
     {
         borderIcons.r8 = 0;
+    }
+
+    if (SHOW_SETTINGS_MENU)
+    {
+        SDL_Rect menu = settingsMenuRect();
+        int rowHeight = settingsRowHeight();
+        if (rowHeight && x >= menu.x && x < menu.x + menu.w && y >= menu.y && y < menu.y + menu.h)
+            hoveredSettingsRow = (y - menu.y) / rowHeight;
+        else
+            hoveredSettingsRow = -1;
+    }
+    else
+    {
+        hoveredSettingsRow = -1;
     }
 
     if (y > BORDER_HEIGHT && y < 2 * BORDER_HEIGHT)

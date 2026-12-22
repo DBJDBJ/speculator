@@ -44,6 +44,7 @@ ImageElms settingsText = {
     .r6 = 0};
 
 int SHOW_SETTINGS_MENU = 0;
+int hoveredSettingsRow = -1;
 
 #define SETTINGS_MENU_ROWS 7
 #define SETTINGS_MENU_WIDTH 300
@@ -132,6 +133,12 @@ void renderSetting(void)
     };
     for (size_t row = 0; row < sizeof(icons) / sizeof(*icons); row++)
     {
+        if ((int)row == hoveredSettingsRow)
+        {
+            SDL_SetRenderDrawColor(renderer, 71, 71, 71, 255);
+            SDL_Rect rowRect = {r.x + 2, r.y + (int)row * height, r.w - 4, height};
+            SDL_RenderFillRect(renderer, &rowRect);
+        }
         SDL_QueryTexture(labels[row], NULL, NULL, &tr.w, NULL);
         SDL_RenderCopy(renderer, icons[row], NULL, &ir);
         SDL_RenderCopy(renderer, labels[row], NULL, &tr);

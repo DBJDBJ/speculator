@@ -78,6 +78,7 @@ extern SearchBar searchBar;
 extern SDL_Color tab_fg;
 
 extern int SHOW_SETTINGS_MENU;
+extern int hoveredSettingsRow;
 extern int SHOW_SEARCH_SUGGESTION;
 
 int initRenderer(void);
