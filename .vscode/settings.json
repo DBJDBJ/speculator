@@ -13,5 +13,11 @@
     },
     "chat.tools.terminal.autoApprove": {
         "make": true
+    },
+    "[c]": {
+        "cSpell.enabled": false
+    },
+    "[cpp]": {
+        "cSpell.enabled": false
     }
 }
