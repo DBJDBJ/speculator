@@ -20,7 +20,7 @@ TTF_Font *poppins_bold = NULL;
 SDL_Color tab_fg = {214, 214, 214};
 
 const SDL_Color MAIN_COLOR = {15, 14, 13, 255};
-const SDL_Color ACCENT_COLOR = {79, 50, 32, 255};
+const SDL_Color ACCENT_COLOR = {88, 90, 96, 255};
 
 void updateWindowSize(void)
 {
@@ -40,7 +40,7 @@ int initRenderer(void)
     IMG_Init(IMG_INIT_PNG);
     TTF_Init();
 
-    window = SDL_CreateWindow("Santra", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_W, WINDOW_H, SDL_WINDOW_MAXIMIZED | SDL_WINDOW_RESIZABLE);
+    window = SDL_CreateWindow("DBJ Speculator", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_W, WINDOW_H, SDL_WINDOW_MAXIMIZED | SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
     if (!window || !renderer)
