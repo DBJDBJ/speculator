@@ -2,6 +2,7 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 #include "renderer/suggestions.h"
+#include "browser/tabs.h"
 
 ImageElms searchIcons = {
     .src1 = "assets/icons/back.png",
@@ -11,6 +12,7 @@ ImageElms searchIcons = {
     .src5 = "assets/icons/star.png",
     .src6 = "assets/icons/settings.png",
     .src7 = "assets/icons/search.png",
+    .src8 = "assets/icons/star_filled.png",
     .t1 = NULL,
     .t2 = NULL,
     .t3 = NULL,
@@ -113,16 +115,7 @@ void drawSearchBar()
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    SDL_RenderCopy(renderer, searchIcons.t5, NULL, &r5);
-
-    SDL_Rect r6 = {
-        WINDOW_W - BORDER_PADDING * 2 - BORDER_ICON_H,
-        3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
-        BORDER_ICON_H,
-        BORDER_ICON_H};
-    if (borderIcons.r6)
-        filledCircleRGBA(renderer, r6.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t6, NULL, &r6);
+    SDL_RenderCopy(renderer, currentTab && currentTab->bookmarked ? searchIcons.t8 : searchIcons.t5, NULL, &r5);
 
     if (SHOW_SEARCH_SUGGESTION && searchBar.r1 && searchBar.text[0])
     {

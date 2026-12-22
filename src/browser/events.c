@@ -136,6 +136,7 @@ static void keyDown(SDL_Event event, int *running)
     if (key == SDLK_ESCAPE)
     {
         searchBar.r1 = 0;
+        SHOW_SETTINGS_MENU = 0;
     }
 
     if ((event.key.keysym.mod & KMOD_CTRL) &&
@@ -197,11 +198,106 @@ static void keyDown(SDL_Event event, int *running)
     }
 }
 
-static void mouseDown(SDL_Event event)
+static void openGithub(void)
+{
+    if (!currentTab)
+        return;
+    char *url = strdup("https://github.com/DBJDBJ/speculator");
+    if (url)
+        navigateTab(currentTab, url);
+}
+
+static void openHelp(void)
+{
+    if (!currentTab)
+        return;
+    char *url = strdup("https://github.com/DBJDBJ/speculator/blob/main/santra_inheritance/docs/usage.md");
+    if (url)
+        navigateTab(currentTab, url);
+}
+
+static void printHistory(void)
+{
+    if (!currentTab)
+        return;
+    printf("History for current tab:\n");
+    for (int k = 0; k < currentTab->backCount; k++)
+        printf("  %s\n", currentTab->backStack[k]);
+    printf("  %s (current)\n", currentTab->src);
+    for (int k = currentTab->forwardCount - 1; k >= 0; k--)
+        printf("  %s\n", currentTab->forwardStack[k]);
+}
+
+static void copyParsedHTML(void)
+{
+    if (!currentTab || currentTab->state != TAB_READY)
+    {
+        fprintf(stderr, "Cannot copy parsed HTML: no page is ready\n");
+        return;
+    }
+    char *html = serializeParsedHTML(currentTab);
+    if (!html)
+    {
+        fprintf(stderr, "Failed to serialize parsed HTML\n");
+        return;
+    }
+    if (SDL_SetClipboardText(html) < 0)
+        fprintf(stderr, "Failed to copy parsed HTML: %s\n", SDL_GetError());
+    free(html);
+}
+
+static int handleSettingsMenuClick(int x, int y, int *running)
+{
+    if (!SHOW_SETTINGS_MENU)
+        return 0;
+
+    SDL_Rect menu = settingsMenuRect();
+    if (x < menu.x || x >= menu.x + menu.w || y < menu.y || y >= menu.y + menu.h)
+    {
+        SHOW_SETTINGS_MENU = 0;
+        return 1;
+    }
+
+    int rowHeight = settingsRowHeight();
+    int row = rowHeight ? (y - menu.y) / rowHeight : -1;
+    SHOW_SETTINGS_MENU = 0;
+
+    switch (row)
+    {
+    case 0:
+        addTab("New Tab", "");
+        break;
+    case 1:
+        printHistory();
+        break;
+    case 2:
+        openGithub();
+        break;
+    case 3:
+        copyParsedHTML();
+        break;
+    case 4:
+        openHelp();
+        break;
+    case 5:
+        break;
+    case 6:
+        *running = 0;
+        break;
+    default:
+        break;
+    }
+    return 1;
+}
+
+static void mouseDown(SDL_Event event, int *running)
 {
     int x = event.motion.x, y = event.motion.y;
 
     IsMouseDown = 1;
+
+    if (handleSettingsMenuClick(x, y, running))
+        return;
 
     if (y > BORDER_HEIGHT && y < 2 * BORDER_HEIGHT)
     {
@@ -215,20 +311,45 @@ static void mouseDown(SDL_Event event)
             SHOW_SEARCH_SUGGESTION = 0;
         }
 
-        SDL_Rect r6 = {
-            WINDOW_W - BORDER_PADDING * 2 - BORDER_ICON_H,
-            3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
-            BORDER_ICON_H,
-            BORDER_ICON_H};
-        if (x > r6.x && x < r6.x + r6.w && y > r6.y && y < r6.y + r6.h)
+        SDL_Rect backRect = {2 * BORDER_PADDING, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
+        SDL_Rect forwardRect = {5 * BORDER_PADDING + BORDER_ICON_H, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
+        SDL_Rect reloadRect = {8 * BORDER_PADDING + 2 * BORDER_ICON_H, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
+        SDL_Rect starRect = {WINDOW_W - (7 * BORDER_PADDING + 2 * BORDER_ICON_H), 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
+
+        if (x > backRect.x && x < backRect.x + backRect.w && y > backRect.y && y < backRect.y + backRect.h)
         {
-            SHOW_SETTINGS_MENU = !SHOW_SETTINGS_MENU;
+            goBackTab(currentTab);
+        }
+        else if (x > forwardRect.x && x < forwardRect.x + forwardRect.w && y > forwardRect.y && y < forwardRect.y + forwardRect.h)
+        {
+            goForwardTab(currentTab);
+        }
+        else if (x > reloadRect.x && x < reloadRect.x + reloadRect.w && y > reloadRect.y && y < reloadRect.y + reloadRect.h)
+        {
+            reloadTab(currentTab);
+        }
+        else if (currentTab && x > starRect.x && x < starRect.x + starRect.w && y > starRect.y && y < starRect.y + starRect.h)
+        {
+            currentTab->bookmarked = !currentTab->bookmarked;
         }
     }
     else
     {
         searchBar.r1 = 0;
         SHOW_SEARCH_SUGGESTION = 0;
+    }
+
+    if (y < BORDER_HEIGHT)
+    {
+        SDL_Rect menuRect = {
+            (MENU_BUTTON_WIDTH - BORDER_ICON_H) / 2,
+            BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
+            BORDER_ICON_H,
+            BORDER_ICON_H};
+        if (x > menuRect.x && x < menuRect.x + menuRect.w && y > menuRect.y && y < menuRect.y + menuRect.h)
+        {
+            SHOW_SETTINGS_MENU = !SHOW_SETTINGS_MENU;
+        }
     }
 
     if (y < BORDER_HEIGHT + 50)
@@ -238,7 +359,7 @@ static void mouseDown(SDL_Event event)
         while (ptr != NULL)
         {
 
-            int a = TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) + BORDER_ICON_H / 2 - tabOffset;
+            int a = MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) + BORDER_ICON_H / 2 - tabOffset;
 
             int dx = x - (a + TAB_WIDTH - 2 * BORDER_PADDING - BORDER_ICON_H);
             int dy = y - BORDER_HEIGHT / 2;
@@ -252,7 +373,7 @@ static void mouseDown(SDL_Event event)
                 continue;
             }
 
-            if (x > BORDER_PADDING * 2 * (i + 1) + TAB_WIDTH * i - tabOffset && x < BORDER_PADDING * 2 * (i + 1) + TAB_WIDTH * (i + 1) - tabOffset && y > BORDER_PADDING * 1.3 && y < BORDER_HEIGHT - BORDER_PADDING)
+            if (x > MENU_BUTTON_WIDTH + BORDER_PADDING * 2 * (i + 1) + TAB_WIDTH * i - tabOffset && x < MENU_BUTTON_WIDTH + BORDER_PADDING * 2 * (i + 1) + TAB_WIDTH * (i + 1) - tabOffset && y > BORDER_PADDING * 1.3 && y < BORDER_HEIGHT - BORDER_PADDING)
             {
                 currentTab = ptr;
             }
@@ -264,14 +385,33 @@ static void mouseDown(SDL_Event event)
 
     if (x > WINDOW_W - 200 && y < 100)
     {
-
+        SDL_Rect r1 = {
+            WINDOW_W - BORDER_PADDING * 6 - 3 * BORDER_ICON_H + BORDER_ICON_H / 2,
+            BORDER_HEIGHT / 2,
+            BORDER_ICON_H,
+            BORDER_ICON_H};
+        SDL_Rect r2 = {
+            WINDOW_W - BORDER_PADDING * 4 - 2 * BORDER_ICON_H + BORDER_ICON_H / 2,
+            BORDER_HEIGHT / 2,
+            BORDER_ICON_H,
+            BORDER_ICON_H};
         SDL_Rect r3 = {
             WINDOW_W - BORDER_PADDING * 2 - BORDER_ICON_H + BORDER_ICON_H / 2,
             BORDER_HEIGHT / 2,
             BORDER_ICON_H,
             BORDER_ICON_H};
 
-        if ((x - r3.x) * (x - r3.x) + (y - r3.y) * (y - r3.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
+        if ((x - r1.x) * (x - r1.x) + (y - r1.y) * (y - r1.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
+        {
+            tabOffset -= TAB_WIDTH;
+            if (tabOffset < 0)
+                tabOffset = 0;
+        }
+        else if ((x - r2.x) * (x - r2.x) + (y - r2.y) * (y - r2.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
+        {
+            tabOffset += TAB_WIDTH;
+        }
+        else if ((x - r3.x) * (x - r3.x) + (y - r3.y) * (y - r3.y) <= (BORDER_ICON_H / 2 + 5) * (BORDER_ICON_H / 2 + 5))
         {
             addTab("New Tab", "");
         }
@@ -302,6 +442,21 @@ static void mouseMotion(SDL_Event event)
     int x = event.motion.x, y = event.motion.y;
     MouseX = x;
     MouseY = y;
+
+    if (y < BORDER_HEIGHT)
+    {
+        SDL_Rect menuRect = {
+            (MENU_BUTTON_WIDTH - BORDER_ICON_H) / 2,
+            BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
+            BORDER_ICON_H,
+            BORDER_ICON_H};
+        borderIcons.r8 = (x > menuRect.x && x < menuRect.x + menuRect.w && y > menuRect.y && y < menuRect.y + menuRect.h);
+    }
+    else
+    {
+        borderIcons.r8 = 0;
+    }
+
     if (x > WINDOW_W - 200 && y < 100)
     {
         SDL_Rect r1 = {
@@ -349,6 +504,59 @@ static void mouseMotion(SDL_Event event)
     }
 }
 
+SDL_HitTestResult chromeHitTest(SDL_Window *win, const SDL_Point *area, void *data)
+{
+    (void)data;
+
+    int x = area->x, y = area->y;
+
+    int winW, winH;
+    SDL_GetWindowSize(win, &winW, &winH);
+
+    const int RESIZE_MARGIN = 6;
+    int onLeft = x < RESIZE_MARGIN;
+    int onRight = x >= winW - RESIZE_MARGIN;
+    int onTop = y < RESIZE_MARGIN;
+    int onBottom = y >= winH - RESIZE_MARGIN;
+
+    if (onTop && onLeft)
+        return SDL_HITTEST_RESIZE_TOPLEFT;
+    if (onTop && onRight)
+        return SDL_HITTEST_RESIZE_TOPRIGHT;
+    if (onBottom && onLeft)
+        return SDL_HITTEST_RESIZE_BOTTOMLEFT;
+    if (onBottom && onRight)
+        return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+    if (onLeft)
+        return SDL_HITTEST_RESIZE_LEFT;
+    if (onRight)
+        return SDL_HITTEST_RESIZE_RIGHT;
+    if (onTop)
+        return SDL_HITTEST_RESIZE_TOP;
+    if (onBottom)
+        return SDL_HITTEST_RESIZE_BOTTOM;
+
+    if (y >= BORDER_HEIGHT)
+        return SDL_HITTEST_NORMAL;
+
+    if (x < MENU_BUTTON_WIDTH)
+        return SDL_HITTEST_NORMAL;
+
+    int buttonsStart = WINDOW_W - BORDER_PADDING * 8 - 3 * BORDER_ICON_H;
+    if (x >= buttonsStart)
+        return SDL_HITTEST_NORMAL;
+
+    int i = 0;
+    for (Tab *tab = tabHead; tab; tab = tab->next, i++)
+    {
+        int tabX = MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) - tabOffset;
+        if (x >= tabX && x < tabX + TAB_WIDTH)
+            return SDL_HITTEST_NORMAL;
+    }
+
+    return SDL_HITTEST_DRAGGABLE;
+}
+
 void handleEvent(SDL_Event event, int *running)
 {
     SDL_GetMouseState(&MouseX, &MouseY);
@@ -366,7 +574,7 @@ void handleEvent(SDL_Event event, int *running)
         keyDown(event, running);
         break;
     case SDL_MOUSEBUTTONDOWN:
-        mouseDown(event);
+        mouseDown(event, running);
         break;
     case SDL_MOUSEBUTTONUP:
         IsMouseDown = 0;

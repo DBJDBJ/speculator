@@ -1,5 +1,6 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
+#include "browser/events.h"
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
@@ -11,6 +12,7 @@ int BORDER_HEIGHT = 45;
 int BORDER_PADDING = 5;
 int BORDER_ICON_H = 15;
 int TAB_WIDTH = 250;
+int MENU_BUTTON_WIDTH = 35;
 
 TTF_Font *poppins_regular = NULL;
 TTF_Font *poppins_bold = NULL;
@@ -38,11 +40,13 @@ int initRenderer(void)
     IMG_Init(IMG_INIT_PNG);
     TTF_Init();
 
-    window = SDL_CreateWindow("Santra", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_W, WINDOW_H, SDL_WINDOW_BORDERLESS | SDL_WINDOW_MAXIMIZED);
+    window = SDL_CreateWindow("Santra", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_W, WINDOW_H, SDL_WINDOW_BORDERLESS | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
     if (!window || !renderer)
         return 0;
+
+    SDL_SetWindowHitTest(window, chromeHitTest, NULL);
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 

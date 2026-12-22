@@ -85,11 +85,46 @@ void updateTabLoads(void)
     collectCancelledLoads(0);
 }
 
+static void pushHistory(char ***stack, int *count, int *cap, char *url)
+{
+    if (*count == *cap)
+    {
+        int newCap = *cap ? *cap * 2 : 8;
+        char **grown = realloc(*stack, newCap * sizeof(char *));
+        if (!grown)
+        {
+            free(url);
+            return;
+        }
+        *stack = grown;
+        *cap = newCap;
+    }
+    (*stack)[(*count)++] = url;
+}
+
+static char *popHistory(char **stack, int *count)
+{
+    if (*count == 0)
+        return NULL;
+    return stack[--(*count)];
+}
+
+static void clearHistory(char **stack, int *count)
+{
+    for (int i = 0; i < *count; i++)
+        free(stack[i]);
+    *count = 0;
+}
+
 static void destroyTab(Tab *tab)
 {
     cancelTabLoad(tab);
     freePage(tab);
     free(tab->src);
+    clearHistory(tab->backStack, &tab->backCount);
+    free(tab->backStack);
+    clearHistory(tab->forwardStack, &tab->forwardCount);
+    free(tab->forwardStack);
     SDL_DestroyTexture(tab->titleTexture);
     SDL_DestroyTexture(tab->logoTexture);
     free(tab);
@@ -166,10 +201,50 @@ void navigateTab(Tab *tab, char *url)
         return;
     }
 
+    pushHistory(&tab->backStack, &tab->backCount, &tab->backCap, tab->src);
+    clearHistory(tab->forwardStack, &tab->forwardCount);
+
     cancelTabLoad(tab);
     freePage(tab);
-    free(tab->src);
     tab->src = url;
+    tab->state = TAB_UNINITIALIZED;
+}
+
+void goBackTab(Tab *tab)
+{
+    if (!tab || tab->backCount == 0)
+        return;
+
+    char *prevURL = popHistory(tab->backStack, &tab->backCount);
+    pushHistory(&tab->forwardStack, &tab->forwardCount, &tab->forwardCap, tab->src);
+
+    cancelTabLoad(tab);
+    freePage(tab);
+    tab->src = prevURL;
+    tab->state = TAB_UNINITIALIZED;
+}
+
+void goForwardTab(Tab *tab)
+{
+    if (!tab || tab->forwardCount == 0)
+        return;
+
+    char *nextURL = popHistory(tab->forwardStack, &tab->forwardCount);
+    pushHistory(&tab->backStack, &tab->backCount, &tab->backCap, tab->src);
+
+    cancelTabLoad(tab);
+    freePage(tab);
+    tab->src = nextURL;
+    tab->state = TAB_UNINITIALIZED;
+}
+
+void reloadTab(Tab *tab)
+{
+    if (!tab)
+        return;
+
+    cancelTabLoad(tab);
+    freePage(tab);
     tab->state = TAB_UNINITIALIZED;
 }
 

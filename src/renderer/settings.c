@@ -45,6 +45,25 @@ ImageElms settingsText = {
 
 int SHOW_SETTINGS_MENU = 0;
 
+#define SETTINGS_MENU_ROWS 7
+#define SETTINGS_MENU_WIDTH 300
+
+int settingsRowHeight(void)
+{
+    if (!settingsText.t1)
+        return 0;
+    int h;
+    if (SDL_QueryTexture(settingsText.t1, NULL, NULL, NULL, &h) < 0)
+        return 0;
+    return h + 4 * BORDER_PADDING;
+}
+
+SDL_Rect settingsMenuRect(void)
+{
+    int height = settingsRowHeight();
+    return (SDL_Rect){5, BORDER_HEIGHT + 5, SETTINGS_MENU_WIDTH, SETTINGS_MENU_ROWS * height};
+}
+
 void renderSetting(void)
 {
     if (!SHOW_SETTINGS_MENU)
@@ -59,12 +78,12 @@ void renderSetting(void)
         return;
 
     int height = h + 4 * BORDER_PADDING;
-    int settingWidth = 300;
+    int settingWidth = SETTINGS_MENU_WIDTH;
     SDL_Rect r = {
-        WINDOW_W - settingWidth - 5,
-        BORDER_HEIGHT * 2 + 5,
+        5,
+        BORDER_HEIGHT + 5,
         settingWidth,
-        7 * height};
+        SETTINGS_MENU_ROWS * height};
 
     SDL_SetRenderDrawColor(renderer, MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
 

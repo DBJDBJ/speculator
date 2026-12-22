@@ -33,6 +33,13 @@ typedef struct Tab{
     CSSBlockNode* CSOM;
     LayoutNode* LAYOUT;
     LayoutNode* layoutAllocations;
+    char** backStack;
+    int backCount;
+    int backCap;
+    char** forwardStack;
+    int forwardCount;
+    int forwardCap;
+    int bookmarked;
 } Tab;
 
 extern Tab *tabHead;
@@ -46,5 +53,8 @@ void clearTabs(void);
 void updateTabLoads(void);
 void startTabLoad(Tab *tab);
 void navigateTab(Tab *tab, char *url);
+void goBackTab(Tab *tab);
+void goForwardTab(Tab *tab);
+void reloadTab(Tab *tab);
 
 #endif

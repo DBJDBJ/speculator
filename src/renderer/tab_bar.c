@@ -9,6 +9,7 @@ ImageElms borderIcons = {
     .src4 = "assets/icons/right.png",
     .src5 = "assets/icons/x.png",
     .src6 = "assets/icons/add.png",
+    .src8 = "assets/icons/settings.png",
     .t1 = NULL,
     .t2 = NULL,
     .t3 = NULL,
@@ -39,6 +40,15 @@ void drawBorder(Tab *tabHead, int tabOffset)
 
     SDL_RenderFillRect(renderer, &border_rect);
 
+    SDL_Rect menuRect = {
+        (MENU_BUTTON_WIDTH - BORDER_ICON_H) / 2,
+        BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
+        BORDER_ICON_H,
+        BORDER_ICON_H};
+    if (borderIcons.r8)
+        filledCircleRGBA(renderer, menuRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
+    SDL_RenderCopy(renderer, borderIcons.t8, NULL, &menuRect);
+
     Tab *temp = tabHead;
     int i = 0;
 
@@ -46,7 +56,7 @@ void drawBorder(Tab *tabHead, int tabOffset)
     while (temp != NULL)
     {
         SDL_Rect r = {
-            TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) - tabOffset,
+            MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) - tabOffset,
             BORDER_PADDING * 1.3,
             TAB_WIDTH,
             BORDER_HEIGHT - 2.6 * BORDER_PADDING};

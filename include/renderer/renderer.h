@@ -65,6 +65,7 @@ extern int BORDER_HEIGHT;
 extern int BORDER_PADDING;
 extern int BORDER_ICON_H;
 extern int TAB_WIDTH;
+extern int MENU_BUTTON_WIDTH;
 
 extern TTF_Font* poppins_regular;
 extern TTF_Font* poppins_bold;
@@ -87,5 +88,7 @@ void drawBorder(Tab* tabHead, int tabOffset);
 void drawSearchBar(void);
 void renderPage(Tab* tab);
 void renderSetting(void);
+int settingsRowHeight(void);
+SDL_Rect settingsMenuRect(void);
 
 #endif
