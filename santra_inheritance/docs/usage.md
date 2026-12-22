@@ -21,12 +21,12 @@ These bundled pages cover different parts of the renderer. Open them from the ad
 
 | Page | What to look at |
 | --- | --- |
-| [default0.html](../pages/default0.html) | Linked stylesheet and class selectors |
-| [default1.html](../pages/default1.html) | Embedded stylesheet and a long, scrollable page |
-| [default2.html](../pages/default2.html) | Nested flex layouts |
-| [default3.html](../pages/default3.html) | Inline styles and horizontal box placement |
-| [default4.html](../pages/default4.html) | Embedded styles with a longer page layout |
-| [default5.html](../pages/default5.html) | Inline text with different font sizes and colors |
+| [default0.html](../../pages/default0.html) | Linked stylesheet and class selectors |
+| [default1.html](../../pages/default1.html) | Embedded stylesheet and a long, scrollable page |
+| [default2.html](../../pages/default2.html) | Nested flex layouts |
+| [default3.html](../../pages/default3.html) | Inline styles and horizontal box placement |
+| [default4.html](../../pages/default4.html) | Embedded styles with a longer page layout |
+| [default5.html](../../pages/default5.html) | Inline text with different font sizes and colors |
 
 To try your own page, save this as `/tmp/santra-example.html` and open `file:///tmp/santra-example.html`.
 

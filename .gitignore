@@ -68,4 +68,4 @@ config.status
 # Test Pages
 # pages/
 # Local application executable
-/main
+/speculator

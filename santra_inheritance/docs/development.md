@@ -6,16 +6,16 @@ For installation and keyboard shortcuts, see the [user guide](usage.md).
 
 | Path | Responsibility |
 | --- | --- |
-| [src/main.c](../src/main.c) | Initializes SDL and libcurl, polls events, and presents frames. |
-| [src/browser](../src/browser/) | SDL input handlers, tab list, navigation, and loader lifetime. |
-| [src/network](../src/network/) | Reads local files, fetches remote content with libcurl, and resolves linked addresses. |
-| [src/HTML](../src/HTML/) | Tokenizes HTML, parses tags and attributes, builds the DOM, computes layout, and serializes the parsed document. |
-| [src/CSS](../src/CSS/) | Parses and merges stylesheet rules, matches selectors, and computes declared and inherited styles. |
-| [src/renderer](../src/renderer/) | Owns SDL drawing resources and paints the page, tab strip, address bar, suggestions, and settings menu. |
-| [src/utils](../src/utils/) | Attribute hash map and shared SDL mouse state. |
-| [include](../include/) | All project headers, grouped by subsystem to mirror the C source directories under `src/`. Project includes use paths relative to `include/`. |
-| [assets](../assets/), [pages](../pages/), [screenshots](../screenshots/) | Runtime fonts and images, bundled HTML and CSS, and project previews. |
-| [userdata](../userdata/) | Reserved storage. Suggestions currently come from the list in `src/renderer/suggestions.c`. |
+| [src/main.c](../../src/main.c) | Initializes SDL and libcurl, polls events, and presents frames. |
+| [src/browser](../../src/browser/) | SDL input handlers, tab list, navigation, and loader lifetime. |
+| [src/network](../../src/network/) | Reads local files, fetches remote content with libcurl, and resolves linked addresses. |
+| [src/HTML](../../src/HTML/) | Tokenizes HTML, parses tags and attributes, builds the DOM, computes layout, and serializes the parsed document. |
+| [src/CSS](../../src/CSS/) | Parses and merges stylesheet rules, matches selectors, and computes declared and inherited styles. |
+| [src/renderer](../../src/renderer/) | Owns SDL drawing resources and paints the page, tab strip, address bar, suggestions, and settings menu. |
+| [src/utils](../../src/utils/) | Attribute hash map and shared SDL mouse state. |
+| [include](../../include/) | All project headers, grouped by subsystem to mirror the C source directories under `src/`. Project includes use paths relative to `include/`. |
+| [assets](../../assets/), [pages](../../pages/), [screenshots](../screenshots/) | Runtime fonts and images, bundled HTML and CSS, and project previews. |
+| [userdata](../../userdata/) | Reserved storage. Suggestions currently come from the list in `src/renderer/suggestions.c`. |
 
 Make writes the `main` executable at the repository root and mirrors the source tree under `build/` for object and dependency files. The generated dependency files let Make rebuild objects when a header changes.
 
@@ -52,15 +52,15 @@ The main thread sets the tab to `TAB_LOADING` when it starts a worker. The worke
 
 | Change | Start here |
 | --- | --- |
-| Keyboard shortcuts or pointer handling | [src/browser/events.c](../src/browser/events.c) |
-| Page replacement or loader state | [src/browser/tabs.c](../src/browser/tabs.c) |
-| Local file loading or URL resolution | [src/network/network.c](../src/network/network.c) |
-| Token boundaries or ignored HTML content | [src/HTML/tokenizer.c](../src/HTML/tokenizer.c) |
-| Element names, attributes, or stylesheet attachment | [src/HTML/tag.c](../src/HTML/tag.c) and [src/HTML/parser.c](../src/HTML/parser.c) |
-| Selector matching or supported declarations | [src/CSS/selectors.c](../src/CSS/selectors.c) and [src/CSS/declarations.c](../src/CSS/declarations.c) |
-| Box sizing, word wrapping, or flex placement | [src/HTML/layout.c](../src/HTML/layout.c), [src/HTML/inline_layout.c](../src/HTML/inline_layout.c), and [src/HTML/flex_layout.c](../src/HTML/flex_layout.c) |
-| Page paint or clipping | [src/renderer/layout.c](../src/renderer/layout.c) |
-| Clipboard output | [src/HTML/serialize.c](../src/HTML/serialize.c) |
+| Keyboard shortcuts or pointer handling | [src/browser/events.c](../../src/browser/events.c) |
+| Page replacement or loader state | [src/browser/tabs.c](../../src/browser/tabs.c) |
+| Local file loading or URL resolution | [src/network/network.c](../../src/network/network.c) |
+| Token boundaries or ignored HTML content | [src/HTML/tokenizer.c](../../src/HTML/tokenizer.c) |
+| Element names, attributes, or stylesheet attachment | [src/HTML/tag.c](../../src/HTML/tag.c) and [src/HTML/parser.c](../../src/HTML/parser.c) |
+| Selector matching or supported declarations | [src/CSS/selectors.c](../../src/CSS/selectors.c) and [src/CSS/declarations.c](../../src/CSS/declarations.c) |
+| Box sizing, word wrapping, or flex placement | [src/HTML/layout.c](../../src/HTML/layout.c), [src/HTML/inline_layout.c](../../src/HTML/inline_layout.c), and [src/HTML/flex_layout.c](../../src/HTML/flex_layout.c) |
+| Page paint or clipping | [src/renderer/layout.c](../../src/renderer/layout.c) |
+| Clipboard output | [src/HTML/serialize.c](../../src/HTML/serialize.c) |
 
 ## Verifying a change
 

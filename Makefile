@@ -6,7 +6,7 @@ LDLIBS += -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lm -lcurl -pthread
 
 SRC_DIR := src
 OBJ_DIR ?= build
-TARGET ?= main
+TARGET ?= speculator
 
 SRCS := $(sort $(shell find $(SRC_DIR) -name '*.c'))
 OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
