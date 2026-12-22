@@ -81,6 +81,7 @@ extern SDL_Color tab_fg;
 extern int SHOW_SETTINGS_MENU;
 extern int hoveredSettingsRow;
 extern int SHOW_SEARCH_SUGGESTION;
+extern int selectedSuggestion;
 
 int initRenderer(void);
 void shutdownRenderer(void);
@@ -88,10 +89,14 @@ void updateWindowSize(void);
 void drawBorder(Tab* tabHead, int tabOffset);
 void drawSearchBar(void);
 void renderPage(Tab* tab);
+int verticalScrollbarRect(const Tab *tab, SDL_Rect *thumbOut);
+void drawVerticalScrollbar(const Tab *tab);
 void renderSetting(void);
 int settingsRowHeight(void);
 SDL_Rect settingsMenuRect(void);
 SDL_Rect addressBarRect(void);
 char *suggestionAt(int x, int y);
+size_t suggestionCount(void);
+char *suggestionTextAt(int index);
 
 #endif

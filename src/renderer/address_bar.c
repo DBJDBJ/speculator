@@ -32,6 +32,7 @@ SearchBar searchBar = {
     .t2 = NULL};
 
 int SHOW_SEARCH_SUGGESTION = 0;
+int selectedSuggestion = -1;
 
 static void renderSearchSuggestion(void);
 
@@ -74,6 +75,26 @@ char *suggestionAt(int x, int y)
         return NULL;
 
     return strdup(filtered[row]);
+}
+
+size_t suggestionCount(void)
+{
+    const char *filtered[6];
+    SDL_Rect rect;
+    int height;
+    return visibleSuggestions(filtered, 6, &rect, &height);
+}
+
+char *suggestionTextAt(int index)
+{
+    const char *filtered[6];
+    SDL_Rect rect;
+    int height;
+    size_t count = visibleSuggestions(filtered, 6, &rect, &height);
+    if (index < 0 || (size_t)index >= count)
+        return NULL;
+
+    return strdup(filtered[index]);
 }
 
 SDL_Rect addressBarRect(void)
@@ -163,7 +184,7 @@ void drawSearchBar()
         SDL_RenderCopy(renderer, searchBar.t2, NULL, &textR);
     }
 
-    if (searchBar.r1 && !searchBar.selected)
+    if (searchBar.r1 && !searchBar.selected && (SDL_GetTicks() / 500) % 2 == 0)
     {
         SDL_Rect r = {
             17 * BORDER_PADDING + 4 * BORDER_ICON_H + searchBar.tw + 1,
@@ -247,6 +268,14 @@ static void renderSearchSuggestion(void)
         r.h = heights[0];
         r.y = suggestionRect.y + (int)i * suggestionHeight + suggestionHeight / 2 - r.h / 2;
         icon_r.y = suggestionRect.y + (int)i * suggestionHeight + suggestionHeight / 2 - BORDER_ICON_H / 2;
+
+        if ((int)i == selectedSuggestion)
+        {
+            SDL_SetRenderDrawColor(renderer, 71, 71, 71, 255);
+            SDL_Rect rowRect = {suggestionRect.x + 2, suggestionRect.y + (int)i * suggestionHeight, suggestionRect.w - 4, suggestionHeight};
+            SDL_RenderFillRect(renderer, &rowRect);
+        }
+
         SDL_RenderCopy(renderer, searchIcons.t7, NULL, &icon_r);
         SDL_RenderCopy(renderer, textures[i], NULL, &r);
     }

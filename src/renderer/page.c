@@ -13,6 +13,7 @@ void renderPage(Tab *tab)
 
     tab->hoveredElement = NULL;
     renderLayout(tab->LAYOUT, tab);
+    drawVerticalScrollbar(tab);
 
     LayoutNode *element = tab->hoveredElement;
     if (element && !strcasecmp(element->tag->name, "a"))

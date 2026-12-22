@@ -1,6 +1,7 @@
 #include "browser/tabs.h"
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
+#include <math.h>
 
 ImageElms borderIcons = {
     .src1 = "assets/icons/logo.png",
@@ -22,6 +23,40 @@ ImageElms borderIcons = {
     .r4 = 0,
     .r5 = 0,
     .r6 = 0};
+
+static void drawLoadingIndicator(SDL_Rect area)
+{
+    static SDL_Texture *glyph = NULL;
+    static int glyphW = 0, glyphH = 0;
+
+    if (!glyph)
+    {
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_bold, "*", tab_fg);
+        if (!surface)
+            return;
+        glyph = SDL_CreateTextureFromSurface(renderer, surface);
+        glyphW = surface->w;
+        glyphH = surface->h;
+        SDL_FreeSurface(surface);
+    }
+    if (!glyph)
+        return;
+
+    const float periodMs = 900.0f;
+    float phase = fmodf((float)SDL_GetTicks(), periodMs) / periodMs;
+    float bounce = phase < 0.5f ? phase * 2.0f : 2.0f - phase * 2.0f;
+
+    int travel = area.w - glyphW;
+    if (travel < 0)
+        travel = 0;
+
+    SDL_Rect glyphRect = {
+        area.x + (int)(bounce * travel),
+        area.y + (area.h - glyphH) / 2,
+        glyphW,
+        glyphH};
+    SDL_RenderCopy(renderer, glyph, NULL, &glyphRect);
+}
 
 void drawBorder(Tab *tabHead, int tabOffset)
 {
@@ -95,14 +130,21 @@ void drawBorder(Tab *tabHead, int tabOffset)
         SDL_QueryTexture(temp->titleTexture, NULL, NULL, &w, &h);
         int FAVICON_WIDTH = 20;
 
-        SDL_SetRenderDrawColor(renderer, temp->faviconColor.r, temp->faviconColor.g, temp->faviconColor.b, 255);
         SDL_Rect faviconRect = {
             r.x + BORDER_PADDING * 2,
             BORDER_HEIGHT / 2 - (FAVICON_WIDTH) / 2,
             FAVICON_WIDTH,
             FAVICON_WIDTH};
 
-        SDL_RenderFillRect(renderer, &faviconRect);
+        if (temp->state == TAB_LOADING)
+        {
+            drawLoadingIndicator(faviconRect);
+        }
+        else
+        {
+            SDL_SetRenderDrawColor(renderer, temp->faviconColor.r, temp->faviconColor.g, temp->faviconColor.b, 255);
+            SDL_RenderFillRect(renderer, &faviconRect);
+        }
 
         int wdth = w > TAB_WIDTH - 40 - FAVICON_WIDTH ? TAB_WIDTH - 40 - FAVICON_WIDTH : w;
         SDL_Rect textRect = {

@@ -52,6 +52,50 @@ static void renderInlineLines(const LayoutNode *node, const Tab *tab)
     }
 }
 
+#define SCROLLBAR_WIDTH 8
+#define SCROLLBAR_MIN_THUMB 30
+
+int verticalScrollbarRect(const Tab *tab, SDL_Rect *thumbOut)
+{
+    if (!tab)
+        return 0;
+
+    int viewTop = 2 * BORDER_HEIGHT;
+    int viewHeight = WINDOW_H - viewTop;
+    if (viewHeight <= 0 || tab->MAXHEIGHT <= viewHeight)
+        return 0;
+
+    int thumbHeight = (int)((double)viewHeight * viewHeight / tab->MAXHEIGHT);
+    if (thumbHeight < SCROLLBAR_MIN_THUMB)
+        thumbHeight = SCROLLBAR_MIN_THUMB;
+    if (thumbHeight > viewHeight)
+        thumbHeight = viewHeight;
+
+    int scrollRange = tab->MAXHEIGHT - viewHeight;
+    int trackRange = viewHeight - thumbHeight;
+    int thumbY = viewTop + (scrollRange > 0 && trackRange > 0 ? (int)((double)tab->scrollY / scrollRange * trackRange) : 0);
+
+    if (thumbOut)
+        *thumbOut = (SDL_Rect){WINDOW_W - SCROLLBAR_WIDTH, thumbY, SCROLLBAR_WIDTH, thumbHeight};
+    return 1;
+}
+
+void drawVerticalScrollbar(const Tab *tab)
+{
+    SDL_Rect thumb;
+    if (!verticalScrollbarRect(tab, &thumb))
+        return;
+
+    int viewTop = 2 * BORDER_HEIGHT;
+    SDL_Rect track = {WINDOW_W - SCROLLBAR_WIDTH, viewTop, SCROLLBAR_WIDTH, WINDOW_H - viewTop};
+
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 60);
+    SDL_RenderFillRect(renderer, &track);
+
+    SDL_SetRenderDrawColor(renderer, 150, 150, 150, 180);
+    SDL_RenderFillRect(renderer, &thumb);
+}
+
 void renderLayout(LayoutNode *root, Tab *tab)
 {
     if (!root)

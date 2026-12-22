@@ -5,6 +5,10 @@
 #include "network/network.h"
 #include "utils/mouse.h"
 
+static int draggingScrollbar = 0;
+static int dragStartMouseY = 0;
+static int dragStartScrollY = 0;
+
 static void updateAddressTexture(void)
 {
     SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, searchBar.text,
@@ -19,6 +23,7 @@ static void updateAddressTexture(void)
     searchBar.th = surface->h;
     SDL_FreeSurface(surface);
     SHOW_SEARCH_SUGGESTION = 1;
+    selectedSuggestion = -1;
 }
 
 static Tab *lastSyncedTab = NULL;
@@ -90,6 +95,7 @@ static void clearSearchBarText(void)
     searchBar.t2 = NULL;
     searchBar.tw = 0;
     searchBar.selected = 0;
+    selectedSuggestion = -1;
 }
 
 static void textInput(SDL_Event event)
@@ -165,6 +171,7 @@ static void keyDown(SDL_Event event, int *running)
                         SDL_DestroyTexture(searchBar.t2);
                         searchBar.t2 = 0;
                         searchBar.tw = 0;
+                        selectedSuggestion = -1;
                     }
                     else
                     {
@@ -174,9 +181,28 @@ static void keyDown(SDL_Event event, int *running)
             }
         }
 
+        if (SHOW_SEARCH_SUGGESTION && (key == SDLK_DOWN || key == SDLK_UP))
+        {
+            size_t count = suggestionCount();
+            if (count > 0)
+            {
+                if (key == SDLK_DOWN)
+                {
+                    if (selectedSuggestion + 1 < (int)count)
+                        selectedSuggestion++;
+                }
+                else if (selectedSuggestion > -1)
+                {
+                    selectedSuggestion--;
+                }
+            }
+        }
+
         if (key == SDLK_RETURN && searchBar.text && currentTab)
         {
-            char *url = strdup(searchBar.text);
+            char *url = selectedSuggestion >= 0 ? suggestionTextAt(selectedSuggestion) : NULL;
+            if (!url)
+                url = strdup(searchBar.text);
             if (url)
                 navigateTab(currentTab, url);
         }
@@ -186,6 +212,8 @@ static void keyDown(SDL_Event event, int *running)
     {
         searchBar.r1 = 0;
         searchBar.selected = 0;
+        SHOW_SEARCH_SUGGESTION = 0;
+        selectedSuggestion = -1;
         SHOW_SETTINGS_MENU = 0;
     }
 
@@ -357,6 +385,18 @@ static void mouseDown(SDL_Event event, int *running)
         else
             free(suggestion);
         SHOW_SEARCH_SUGGESTION = 0;
+        selectedSuggestion = -1;
+        return;
+    }
+
+    SDL_Rect scrollThumb;
+    if (currentTab && verticalScrollbarRect(currentTab, &scrollThumb) &&
+        x >= scrollThumb.x && x < scrollThumb.x + scrollThumb.w &&
+        y >= scrollThumb.y && y < scrollThumb.y + scrollThumb.h)
+    {
+        draggingScrollbar = 1;
+        dragStartMouseY = y;
+        dragStartScrollY = currentTab->scrollY;
         return;
     }
 
@@ -365,7 +405,7 @@ static void mouseDown(SDL_Event event, int *running)
         SDL_Rect addressRect = addressBarRect();
         if (x > addressRect.x && x < addressRect.x + addressRect.w && y > addressRect.y && y < addressRect.y + addressRect.h)
         {
-            if (!searchBar.r1)
+            if (!searchBar.r1 && searchBar.text[0])
                 searchBar.selected = 1;
             searchBar.r1 = 1;
         }
@@ -374,6 +414,7 @@ static void mouseDown(SDL_Event event, int *running)
             searchBar.r1 = 0;
             searchBar.selected = 0;
             SHOW_SEARCH_SUGGESTION = 0;
+            selectedSuggestion = -1;
         }
 
         SDL_Rect backRect = {2 * BORDER_PADDING, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
@@ -403,6 +444,7 @@ static void mouseDown(SDL_Event event, int *running)
         searchBar.r1 = 0;
         searchBar.selected = 0;
         SHOW_SEARCH_SUGGESTION = 0;
+        selectedSuggestion = -1;
     }
 
     if (y < BORDER_HEIGHT)
@@ -499,6 +541,28 @@ static void mouseMotion(SDL_Event event)
     int x = event.motion.x, y = event.motion.y;
     MouseX = x;
     MouseY = y;
+
+    if (draggingScrollbar && currentTab)
+    {
+        SDL_Rect thumb;
+        if (verticalScrollbarRect(currentTab, &thumb))
+        {
+            int viewHeight = WINDOW_H - 2 * BORDER_HEIGHT;
+            int trackRange = viewHeight - thumb.h;
+            int scrollRange = currentTab->MAXHEIGHT - viewHeight;
+            if (trackRange > 0 && scrollRange > 0)
+            {
+                int deltaY = y - dragStartMouseY;
+                int newScrollY = dragStartScrollY + (int)((double)deltaY / trackRange * scrollRange);
+                if (newScrollY < 0)
+                    newScrollY = 0;
+                if (newScrollY > scrollRange)
+                    newScrollY = scrollRange;
+                currentTab->scrollY = newScrollY;
+            }
+        }
+        return;
+    }
 
     if (y < BORDER_HEIGHT)
     {
@@ -617,6 +681,7 @@ void handleEvent(SDL_Event event, int *running)
         break;
     case SDL_MOUSEBUTTONUP:
         IsMouseDown = 0;
+        draggingScrollbar = 0;
         break;
     case SDL_MOUSEMOTION:
         mouseMotion(event);
