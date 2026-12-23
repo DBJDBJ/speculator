@@ -391,12 +391,13 @@ static void copyParsedHTML(void)
         DBJ_ERR_LOG("Cannot copy parsed HTML: no page is ready");
         return;
     }
-    char *html = serializeParsedHTML(currentTab);
-    if (!html)
+    SerializedHtmlPtrResult htmlResult = serializeParsedHTML(currentTab);
+    if (dbj_result_is_err(htmlResult))
     {
-        DBJ_ERR_LOG("Failed to serialize parsed HTML");
+        DBJ_ERR_LOG("Failed to serialize parsed HTML: %s", dbj_result_message(SerializedHtmlPtr, htmlResult));
         return;
     }
+    char *html = htmlResult.SerializedHtmlPtr_OK.my_value;
     if (SDL_SetClipboardText(html) < 0)
         DBJ_ERR_LOG("Failed to copy parsed HTML: %s", SDL_GetError());
     free(html);
@@ -513,7 +514,11 @@ static void openPageContextMenu(int x, int y)
         !strcasecmp(currentTab->hoveredElement->tag->name, "a") &&
         currentTab->hoveredElement->tag->attr_href)
     {
-        contextMenuLinkHref = resolveURL(currentTab->src, currentTab->hoveredElement->tag->attr_href);
+        ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, currentTab->hoveredElement->tag->attr_href);
+        if (dbj_result_is_ok(resolved))
+            contextMenuLinkHref = resolved.ResolvedUrlPtr_OK.my_value;
+        else
+            DBJ_ERR_LOG("openPageContextMenu: resolveURL failed: %s", dbj_result_message(ResolvedUrlPtr, resolved));
     }
 
     int row = 0;
@@ -838,7 +843,15 @@ static void mouseDown(SDL_Event event, int *running)
             if (currentTab && currentTab->hoveredElement->tag->attr_href)
             {
                 char *href = currentTab->hoveredElement->tag->attr_href;
-                char *url = href ? resolveURL(currentTab->src, href) : NULL;
+                char *url = NULL;
+                if (href)
+                {
+                    ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, href);
+                    if (dbj_result_is_ok(resolved))
+                        url = resolved.ResolvedUrlPtr_OK.my_value;
+                    else
+                        DBJ_ERR_LOG("mouseDown: resolveURL failed: %s", dbj_result_message(ResolvedUrlPtr, resolved));
+                }
 
                 if (url)
                 {

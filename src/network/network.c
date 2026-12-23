@@ -1,9 +1,14 @@
 #include "network/network.h"
 #include <curl/curl.h>
+#include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
+   flag -- see the comment in src/utils/hashmap.c for why. */
+DBJ_MAKERESULT_IMPL(ResolvedUrlPtr);
 
 void networkInit(void)
 {
@@ -131,10 +136,15 @@ static char *errorPage(const char *url, const char *detail)
     return html;
 }
 
-char *resolveURL(const char *base, const char *href)
+ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
 {
     if (strstr(href, "://"))
-        return strdup(href);
+    {
+        char *copy = strdup(href);
+        if (!copy)
+            return ResolvedUrlPtr_make_err_coded(__func__, "failed to allocate resolved URL", RESOLVE_ERR_ALLOC_FAILED);
+        return ResolvedUrlPtr_make_ok(copy);
+    }
 
     /* Speculator's own file:// convention (file://pages/default0.html) is
        not a valid RFC 8089 file URL -- fetchUrlSync() above loads it by
@@ -151,11 +161,11 @@ char *resolveURL(const char *base, const char *href)
 
         char *resolved = malloc(7 + dirLen + strlen(href) + 1);
         if (!resolved)
-            return NULL;
+            return ResolvedUrlPtr_make_err_coded(__func__, "failed to allocate resolved file:// URL", RESOLVE_ERR_ALLOC_FAILED);
         memcpy(resolved, "file://", 7);
         memcpy(resolved + 7, basePath, dirLen);
         strcpy(resolved + 7 + dirLen, href);
-        return resolved;
+        return ResolvedUrlPtr_make_ok(resolved);
     }
 
     CURLU *u = curl_url();
@@ -169,7 +179,10 @@ char *resolveURL(const char *base, const char *href)
 
     curl_free(out);
     curl_url_cleanup(u);
-    return result;
+
+    if (!result)
+        return ResolvedUrlPtr_make_err_coded(__func__, "failed to resolve URL", RESOLVE_ERR_CURL_FAILED);
+    return ResolvedUrlPtr_make_ok(result);
 }
 
 static char *readLocalFile(const char *path)

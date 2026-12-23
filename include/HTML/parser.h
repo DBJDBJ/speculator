@@ -2,6 +2,7 @@
 #define HTML_PARSER_H
 
 #include <stdatomic.h>
+#include <dbj_result.h>
 
 #include "HTML/layout.h"
 #include "CSS/parser.h"
@@ -38,9 +39,21 @@ typedef struct TagNode{
     Text* text;
 } TagNode;
 
+/* a bare char* return can't be pasted into an identifier, so it is
+   given a name first, same reason dbj_tlsf_pool.h names dbj_tlsf_block. */
+typedef char *SerializedHtmlPtr;
+DBJ_MAKERESULT_DECL(SerializedHtmlPtr);
+
+typedef enum : unsigned short
+{
+    SERIALIZE_ERR_NONE = 0,
+    SERIALIZE_ERR_NULL_TAB,
+    SERIALIZE_ERR_ALLOC_FAILED,
+} SerializeErrorCode;
+
 void parseTag(TagNode *tag);
 void freePage(Tab *tab);
 void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled);
-char *serializeParsedHTML(const Tab *tab);
+SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab);
 
 #endif

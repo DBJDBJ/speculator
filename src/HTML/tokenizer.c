@@ -1,9 +1,13 @@
 #include "HTML/tokenizer.h"
-#include "utils/dbj_browser_log.h"
 
+#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
+   flag -- see the comment in src/utils/hashmap.c for why. */
+DBJ_MAKERESULT_IMPL(ItemNodePtr);
 
 static int appendToken(ItemNode **head, ItemNode **tail, const char *content,
                        int isText, int isClosing)
@@ -40,7 +44,7 @@ void freeTokens(ItemNode *tokens)
     }
 }
 
-ItemNode *tokenizeHTML(const char *file_content)
+ItemNodePtrResult tokenizeHTML(const char *file_content)
 {
     int i = 0;
     size_t length = strlen(file_content);
@@ -52,10 +56,7 @@ ItemNode *tokenizeHTML(const char *file_content)
     int currentTextIndex = 0;
     char *currentText = malloc(currentTextLen + 1);
     if (!currentText)
-    {
-        DBJ_ERR_LOG("createDOM: failed to allocate currentText");
-        return NULL;
-    }
+        return ItemNodePtr_make_err_coded(__func__, "failed to allocate currentText", TOKENIZER_ERR_ALLOC_FAILED);
 
     currentText[currentTextIndex] = '\0';
 
@@ -64,9 +65,8 @@ ItemNode *tokenizeHTML(const char *file_content)
     char *currentTagText = malloc(currentTagLen + 1);
     if (!currentTagText)
     {
-        DBJ_ERR_LOG("createDOM: failed to allocate currentTagText");
         free(currentText);
-        return NULL;
+        return ItemNodePtr_make_err_coded(__func__, "failed to allocate currentTagText", TOKENIZER_ERR_ALLOC_FAILED);
     }
 
     currentTagText[currentTagIndex] = '\0';
@@ -220,12 +220,11 @@ ItemNode *tokenizeHTML(const char *file_content)
     free(currentText);
     free(currentTagText);
 
-    return tokens;
+    return ItemNodePtr_make_ok(tokens);
 
 failed:
-    DBJ_ERR_LOG("createDOM: failed to allocate HTML token storage");
     free(currentText);
     free(currentTagText);
     freeTokens(tokens);
-    return NULL;
+    return ItemNodePtr_make_err_coded(__func__, "failed to allocate HTML token storage", TOKENIZER_ERR_ALLOC_FAILED);
 }

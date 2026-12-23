@@ -1,4 +1,5 @@
 #include "HTML/parser.h"
+#include "utils/dbj_browser_log.h"
 
 #include <stdlib.h>
 
@@ -146,9 +147,22 @@ void parseTag(TagNode *tag)
         char *attrValue = SDL_strdup(v);
 
         if (!tag->attributes)
-            tag->attributes = createHashmap();
-        if (!insertIntoHashmap(tag->attributes, attrName, attrValue))
         {
+            HashMapPtrResult hashmapResult = createHashmap();
+            if (dbj_result_is_err(hashmapResult))
+            {
+                DBJ_ERR_LOG("createHashmap failed: %s", dbj_result_message(HashMapPtr, hashmapResult));
+                SDL_free(attrName);
+                SDL_free(attrValue);
+                break;
+            }
+            tag->attributes = hashmapResult.HashMapPtr_OK.my_value;
+        }
+
+        HashEntryPtrResult insertResult = insertIntoHashmap(tag->attributes, attrName, attrValue);
+        if (dbj_result_is_err(insertResult))
+        {
+            DBJ_ERR_LOG("insertIntoHashmap failed: %s", dbj_result_message(HashEntryPtr, insertResult));
             SDL_free(attrName);
             SDL_free(attrValue);
             break;

@@ -1,11 +1,27 @@
 #include "utils/hashmap.h"
+
+#include <assert.h>
+#include <stdio.h>
 #include <strings.h>
 #include <stdlib.h>
 #include <SDL2/SDL_stdinc.h>
 
-HashMap* createHashmap(){
-    HashMap* hashmap = calloc(1, sizeof(HashMap));
-    return hashmap;
+/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
+   flag: this file transitively pulls in other headers that also
+   declare (but do not implement) their own result types, and that
+   flag's effect is fixed for the whole translation unit the first
+   time <dbj_result.h> is entered -- it would implement every result
+   type visible here, not just this file's own, and collide at link
+   time with their real owners. */
+DBJ_MAKERESULT_IMPL(HashMapPtr);
+DBJ_MAKERESULT_IMPL(HashEntryPtr);
+
+HashMapPtrResult createHashmap(void)
+{
+    HashMap *hashmap = calloc(1, sizeof(HashMap));
+    if (!hashmap)
+        return HashMapPtr_make_err_coded(__func__, "calloc failed for HashMap", HASHMAP_ERR_ALLOC_FAILED);
+    return HashMapPtr_make_ok(hashmap);
 }
 
 uint64_t hashString(const char *str)
@@ -21,20 +37,20 @@ uint64_t hashString(const char *str)
     return hash;
 }
 
-int insertIntoHashmap(HashMap* hashmap, char* key, char* value){
+HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, char *key, char *value)
+{
     if (!hashmap || !key || !value)
-        return 0;
+        return HashEntryPtr_make_err_coded(__func__, "null hashmap, key or value", HASHMAP_ERR_INVALID_ARGS);
     int index = hashString(key) % HASHMAP_SIZE;
-    HashEntry* entry = calloc(1, sizeof(HashEntry));
+    HashEntry *entry = calloc(1, sizeof(HashEntry));
     if (!entry)
-        return 0;
+        return HashEntryPtr_make_err_coded(__func__, "calloc failed for HashEntry", HASHMAP_ERR_ALLOC_FAILED);
     entry->key = key;
     entry->value = value;
 
     entry->next = hashmap->entries[index];
     hashmap->entries[index] = entry;
-    return 1;
-
+    return HashEntryPtr_make_ok(entry);
 }
 
 char* getFromHashmap(HashMap* hashmap, char* key){

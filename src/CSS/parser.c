@@ -1,7 +1,13 @@
 #include "CSS/parser.h"
 
+#include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
+   flag -- see the comment in src/utils/hashmap.c for why. */
+DBJ_MAKERESULT_IMPL(CSSBlockNodePtr);
 
 static int pushGroupHead(CSSBlockNode ***heads, int *count, int *cap, CSSBlockNode *node)
 {
@@ -18,10 +24,10 @@ static int pushGroupHead(CSSBlockNode ***heads, int *count, int *cap, CSSBlockNo
     return 1;
 }
 
-CSSBlockNode *parseFromStyle(const char *source)
+CSSBlockNodePtrResult parseFromStyle(const char *source)
 {
     if (!source)
-        return NULL;
+        return CSSBlockNodePtr_make_err_coded(__func__, "null source", CSS_PARSER_ERR_NULL_SOURCE);
 
     int i = 0;
     int skip = 0;
@@ -32,7 +38,7 @@ CSSBlockNode *parseFromStyle(const char *source)
     int currentWordIndex = 0;
     char *currentWord = malloc(currentWordLen + 1);
     if (!currentWord)
-        return NULL;
+        return CSSBlockNodePtr_make_err_coded(__func__, "failed to allocate currentWord", CSS_PARSER_ERR_ALLOC_FAILED);
     currentWord[currentWordIndex] = '\0';
 
     CSSBlockNode *list = NULL;
@@ -196,13 +202,13 @@ CSSBlockNode *parseFromStyle(const char *source)
     free(currentWord);
     free(groupHeads);
 
-    return list;
+    return CSSBlockNodePtr_make_ok(list);
 
 failed:
     free(currentWord);
     free(groupHeads);
     freeCSS(list);
-    return NULL;
+    return CSSBlockNodePtr_make_err_coded(__func__, "failed to allocate CSS parse storage", CSS_PARSER_ERR_ALLOC_FAILED);
 }
 
 CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)

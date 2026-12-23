@@ -4,6 +4,7 @@
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "HTML/tokenizer.h"
+#include "utils/dbj_browser_log.h"
 
 static void freeContentNodes(ContentNode *nodes, int ownsContent)
 {
@@ -89,7 +90,15 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
             return 0;
 
         char *href = getFromHashmap(tag->attributes, "href");
-        char *url = href ? resolveURL(tab->src, href) : NULL;
+        char *url = NULL;
+        if (href)
+        {
+            ResolvedUrlPtrResult resolved = resolveURL(tab->src, href);
+            if (dbj_result_is_ok(resolved))
+                url = resolved.ResolvedUrlPtr_OK.my_value;
+            else
+                DBJ_ERR_LOG("collectStylesheet: resolveURL failed: %s", dbj_result_message(ResolvedUrlPtr, resolved));
+        }
         text->contentStorage = url ? fetchUrlSync(url, cancelled) : NULL;
         text->content = text->contentStorage;
         free(url);
@@ -209,7 +218,13 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
                 *p = ' ';
         }
 
-        CSSBlockNode *rules = parseFromStyle(style->normalizedCSS);
+        CSSBlockNodePtrResult rulesResult = parseFromStyle(style->normalizedCSS);
+        if (dbj_result_is_err(rulesResult))
+        {
+            DBJ_ERR_LOG("applyStyles: parseFromStyle failed: %s", dbj_result_message(CSSBlockNodePtr, rulesResult));
+            continue;
+        }
+        CSSBlockNode *rules = rulesResult.CSSBlockNodePtr_OK.my_value;
         tab->CSOM = insertToCSS(tab->CSOM, rules);
         freeCSS(rules);
     }
@@ -222,13 +237,21 @@ void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
     if (!source || (cancelled && atomic_load(cancelled)))
         return;
 
-    ItemNode *tokens = tokenizeHTML(source);
+    ItemNodePtrResult tokensResult = tokenizeHTML(source);
+    if (dbj_result_is_err(tokensResult))
+    {
+        DBJ_ERR_LOG("createDOM: tokenizeHTML failed: %s", dbj_result_message(ItemNodePtr, tokensResult));
+        freePage(tab);
+        return;
+    }
+
+    ItemNode *tokens = tokensResult.ItemNodePtr_OK.my_value;
     int built = buildDOM(tab, tokens, cancelled);
     freeTokens(tokens);
     if (!built)
     {
         if (!cancelled || !atomic_load(cancelled))
-            fprintf(stderr, "createDOM: failed to build document\n");
+            DBJ_ERR_LOG("createDOM: failed to build document");
         freePage(tab);
         return;
     }

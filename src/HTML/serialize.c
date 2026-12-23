@@ -2,6 +2,13 @@
 #include "browser/tabs.h"
 #include "HTML/parser.h"
 
+#include <assert.h>
+#include <stdio.h>
+
+/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
+   flag -- see the comment in src/utils/hashmap.c for why. */
+DBJ_MAKERESULT_IMPL(SerializedHtmlPtr);
+
 typedef struct
 {
     char *data;
@@ -213,10 +220,10 @@ static int appendParsedNode(HtmlBuffer *buffer, const TagNode *node,
     return 1;
 }
 
-char *serializeParsedHTML(const Tab *tab)
+SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
 {
     if (!tab || !tab->DOM)
-        return NULL;
+        return SerializedHtmlPtr_make_err_coded(__func__, "null tab or DOM", SERIALIZE_ERR_NULL_TAB);
 
     HtmlBuffer buffer = {0};
     int hasHtml = 0;
@@ -290,8 +297,8 @@ char *serializeParsedHTML(const Tab *tab)
     if (!ok)
     {
         free(buffer.data);
-        return NULL;
+        return SerializedHtmlPtr_make_err_coded(__func__, "failed to allocate serialization buffer", SERIALIZE_ERR_ALLOC_FAILED);
     }
 
-    return buffer.data;
+    return SerializedHtmlPtr_make_ok(buffer.data);
 }
