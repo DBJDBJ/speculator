@@ -3,6 +3,9 @@
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
+
+#include <dbj_defer.h>
+
 #include <stdatomic.h>
 
 Tab *tabHead = NULL;
@@ -272,22 +275,21 @@ void startTabLoad(Tab *tab)
     TabLoad *load = calloc(1, sizeof(*load));
     if (!load)
         return;
+    int ok = 0;
+    defer { if (!ok) free(load); }
+
     load->page.src = strdup(tab->src);
     if (!load->page.src)
-    {
-        free(load);
         return;
-    }
+    defer { if (!ok) free(load->page.src); }
 
     atomic_init(&load->cancelled, 0);
     atomic_init(&load->finished, 0);
     load->thread = SDL_CreateThread(loadTab, "page loader", load);
     if (!load->thread)
-    {
-        free(load->page.src);
-        free(load);
         return;
-    }
+
+    ok = 1;
     tab->load = load;
     tab->state = TAB_LOADING;
 }

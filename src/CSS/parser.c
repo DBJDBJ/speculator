@@ -1,5 +1,7 @@
 #include "CSS/parser.h"
 
+#include <dbj_defer.h>
+
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +41,7 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
     char *currentWord = malloc(currentWordLen + 1);
     if (!currentWord)
         return CSSBlockNodePtr_make_err_coded(__func__, "failed to allocate currentWord", CSS_PARSER_ERR_ALLOC_FAILED);
+    defer { free(currentWord); }
     currentWord[currentWordIndex] = '\0';
 
     CSSBlockNode *list = NULL;
@@ -55,6 +58,7 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
     // declaration block, so every top-level selector finalized since the
     // last '}' is tracked here and stamped with content/length together.
     CSSBlockNode **groupHeads = NULL;
+    defer { free(groupHeads); }
     int groupHeadCount = 0;
     int groupHeadCap = 0;
     while (i <= len)
@@ -199,14 +203,9 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
         continue;
     }
 
-    free(currentWord);
-    free(groupHeads);
-
     return CSSBlockNodePtr_make_ok(list);
 
 failed:
-    free(currentWord);
-    free(groupHeads);
     freeCSS(list);
     return CSSBlockNodePtr_make_err_coded(__func__, "failed to allocate CSS parse storage", CSS_PARSER_ERR_ALLOC_FAILED);
 }

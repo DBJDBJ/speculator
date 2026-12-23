@@ -1,6 +1,8 @@
 #include "HTML/parser.h"
 #include "utils/dbj_browser_log.h"
 
+#include <dbj_defer.h>
+
 #include <stdlib.h>
 
 static void appendClasses(TagNode *tag, const char *value, int length)
@@ -63,6 +65,7 @@ void parseTag(TagNode *tag)
 
     if (!v)
         return;
+    defer { free(v); }
 
     while (tag->content[ind] && tag->content[ind] != '>')
     {
@@ -81,10 +84,7 @@ void parseTag(TagNode *tag)
                 vLen *= 2;
                 char *vr = realloc(v, vLen);
                 if (!vr)
-                {
-                    free(v);
                     return;
-                }
                 v = vr;
             }
             v[vInd++] = tag->content[ind];
@@ -129,7 +129,6 @@ void parseTag(TagNode *tag)
                     if (!vr)
                     {
                         SDL_free(attrName);
-                        free(v);
                         return;
                     }
                     v = vr;
@@ -184,6 +183,4 @@ void parseTag(TagNode *tag)
             appendClasses(tag, attrValue, attrLen);
         }
     }
-
-    free(v);
 }

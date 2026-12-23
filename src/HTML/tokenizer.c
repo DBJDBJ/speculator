@@ -1,5 +1,7 @@
 #include "HTML/tokenizer.h"
 
+#include <dbj_defer.h>
+
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,6 +59,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     char *currentText = malloc(currentTextLen + 1);
     if (!currentText)
         return ItemNodePtr_make_err_coded(__func__, "failed to allocate currentText", TOKENIZER_ERR_ALLOC_FAILED);
+    defer { free(currentText); }
 
     currentText[currentTextIndex] = '\0';
 
@@ -64,10 +67,8 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     int currentTagIndex = 0;
     char *currentTagText = malloc(currentTagLen + 1);
     if (!currentTagText)
-    {
-        free(currentText);
         return ItemNodePtr_make_err_coded(__func__, "failed to allocate currentTagText", TOKENIZER_ERR_ALLOC_FAILED);
-    }
+    defer { free(currentTagText); }
 
     currentTagText[currentTagIndex] = '\0';
 
@@ -217,14 +218,9 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
         i++;
     }
 
-    free(currentText);
-    free(currentTagText);
-
     return ItemNodePtr_make_ok(tokens);
 
 failed:
-    free(currentText);
-    free(currentTagText);
     freeTokens(tokens);
     return ItemNodePtr_make_err_coded(__func__, "failed to allocate HTML token storage", TOKENIZER_ERR_ALLOC_FAILED);
 }
