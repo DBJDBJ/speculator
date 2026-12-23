@@ -1,8 +1,78 @@
 #include "CSS/parser.h"
 
 #include <ctype.h>
+#include <string.h>
+#include <strings.h>
 
 static int letterToIntColor(char value);
+
+typedef struct
+{
+    const char *name;
+    unsigned char r, g, b;
+} NamedColor;
+
+// Common CSS named colors. Not the full 147-keyword list, but enough to
+// cover real-world markup that uses "red"/"blue"/... instead of hex/rgb().
+static const NamedColor NAMED_COLORS[] = {
+    {"black", 0, 0, 0}, {"silver", 192, 192, 192}, {"gray", 128, 128, 128},
+    {"grey", 128, 128, 128}, {"white", 255, 255, 255}, {"maroon", 128, 0, 0},
+    {"red", 255, 0, 0}, {"purple", 128, 0, 128}, {"fuchsia", 255, 0, 255},
+    {"green", 0, 128, 0}, {"lime", 0, 255, 0}, {"olive", 128, 128, 0},
+    {"yellow", 255, 255, 0}, {"navy", 0, 0, 128}, {"blue", 0, 0, 255},
+    {"teal", 0, 128, 128}, {"aqua", 0, 255, 255}, {"cyan", 0, 255, 255},
+    {"magenta", 255, 0, 255}, {"orange", 255, 165, 0}, {"pink", 255, 192, 203},
+    {"brown", 165, 42, 42}, {"gold", 255, 215, 0}, {"indigo", 75, 0, 130},
+    {"violet", 238, 130, 238}, {"coral", 255, 127, 80}, {"salmon", 250, 128, 114},
+    {"khaki", 240, 230, 140}, {"beige", 245, 245, 220}, {"ivory", 255, 255, 240},
+    {"lavender", 230, 230, 250}, {"turquoise", 64, 224, 208}, {"tan", 210, 180, 140},
+    {"crimson", 220, 20, 60}, {"chocolate", 210, 105, 30}, {"orchid", 218, 112, 214},
+    {"plum", 221, 160, 221}, {"skyblue", 135, 206, 235}, {"steelblue", 70, 130, 180},
+    {"slategray", 112, 128, 144}, {"slategrey", 112, 128, 144},
+    {"darkred", 139, 0, 0}, {"darkgreen", 0, 100, 0}, {"darkblue", 0, 0, 139},
+    {"darkgray", 169, 169, 169}, {"darkgrey", 169, 169, 169},
+    {"darkorange", 255, 140, 0}, {"darkviolet", 148, 0, 211},
+    {"lightblue", 173, 216, 230}, {"lightgray", 211, 211, 211}, {"lightgrey", 211, 211, 211},
+    {"lightgreen", 144, 238, 144}, {"lightpink", 255, 182, 193}, {"lightyellow", 255, 255, 224},
+    {"lightcoral", 240, 128, 128}, {"lightcyan", 224, 255, 255},
+    {"mediumblue", 0, 0, 205}, {"midnightblue", 25, 25, 112},
+    {"forestgreen", 34, 139, 34}, {"seagreen", 46, 139, 87},
+    {"royalblue", 65, 105, 225}, {"dodgerblue", 30, 144, 255},
+    {"firebrick", 178, 34, 34}, {"hotpink", 255, 105, 180}, {"deeppink", 255, 20, 147},
+    {"mediumpurple", 147, 112, 219}, {"rebeccapurple", 102, 51, 153},
+};
+
+static int lookupNamedColor(const char *str, int start, int end, int *r, int *g, int *b, int *a)
+{
+    int length = end - start;
+    if (length <= 0 || length >= 32)
+        return 0;
+
+    char name[32];
+    memcpy(name, str + start, (size_t)length);
+    name[length] = '\0';
+
+    if (!strcasecmp(name, "transparent"))
+    {
+        *r = *g = *b = 0;
+        *a = 0;
+        return 1;
+    }
+
+    for (size_t i = 0; i < sizeof(NAMED_COLORS) / sizeof(NAMED_COLORS[0]); i++)
+    {
+        if (!strcasecmp(name, NAMED_COLORS[i].name))
+        {
+            *r = NAMED_COLORS[i].r;
+            *g = NAMED_COLORS[i].g;
+            *b = NAMED_COLORS[i].b;
+            *a = 255;
+            return 1;
+        }
+    }
+
+    return 0;
+}
 
 void parseRGB(char *str, int start, int end, int *r, int *g, int *b)
 {
@@ -103,6 +173,10 @@ void parseColor(char *str, int start, int end, int *r, int *g, int *b, int *a)
     else if (str[start] == '#')
     {
         parseHex(str, start + 1, end, r, g, b, a);
+    }
+    else
+    {
+        lookupNamedColor(str, start, end, r, g, b, a);
     }
 }
 
