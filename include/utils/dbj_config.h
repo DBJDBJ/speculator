@@ -17,7 +17,6 @@ typedef struct
     /* Nonzero: speculator.log is truncated at startup. Zero: appended
        to, across runs. */
     int reset_log_on_start;
-    char semver[32];
     char copyright[128];
     /* Nonzero: the first tab opens on pages/chapter.html, the local
        test-pages list, instead of a blank New Tab. */
@@ -25,6 +24,11 @@ typedef struct
 } DbjConfig;
 
 extern DbjConfig dbj_config;
+
+/* App semver -- set once by main.c's semver_constructor, before main()
+   runs. Not read from speculator.ini: a build-time constant, not a
+   runtime setting. */
+extern char SPECULATOR_SEMVER_STR[32];
 
 /* Call once, before anything logs -- the very first statement of
    main(), so every DBJ_LOG/DBJ_ERR_LOG call anywhere in the program,

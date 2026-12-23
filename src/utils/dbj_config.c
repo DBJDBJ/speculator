@@ -9,7 +9,6 @@
 
 DbjConfig dbj_config = {
     .reset_log_on_start = 1,
-    .semver = "0.0.0",
     .copyright = "",
     .load_local_tests = 0,
 };
@@ -34,8 +33,6 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
         dbj_config.reset_log_on_start = (strcmp(unquoted, "true") == 0);
     else if (strcmp(name, "load_local_tests") == 0)
         dbj_config.load_local_tests = (strcmp(unquoted, "true") == 0);
-    else if (strcmp(name, "speculator_semver") == 0)
-        snprintf(dbj_config.semver, sizeof dbj_config.semver, "%.*s", (int)sizeof dbj_config.semver - 1, unquoted);
     else if (strcmp(name, "speculator_copyright") == 0)
         snprintf(dbj_config.copyright, sizeof dbj_config.copyright, "%.*s", (int)sizeof dbj_config.copyright - 1, unquoted);
 

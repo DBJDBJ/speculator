@@ -15,7 +15,16 @@ SRCS := $(sort $(shell find $(SRC_DIR) -name '*.c'))
 OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 DEPS := $(OBJS:.o=.d)
 
-all: $(TARGET)
+CPPFLAGS += -I$(OBJ_DIR)
+
+# VERSION holds the released semver (major.minor.patch) as plain text.
+# Every build bumps its patch digit and regenerates dbj_version_gen.h
+# from the result, so SPECULATOR_SEMVER_STR (src/main.c) always reflects
+# how many times this tree has been built since VERSION was last hand-edited.
+VERSION_FILE := VERSION
+VERSION_HEADER := $(OBJ_DIR)/dbj_version_gen.h
+
+all: bump-version $(TARGET)
 
 $(TARGET): $(OBJS) Makefile
 	$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
@@ -23,6 +32,17 @@ $(TARGET): $(OBJS) Makefile
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+bump-version:
+	@mkdir -p $(OBJ_DIR)
+	@ver=$$(cat $(VERSION_FILE)); \
+	major=$$(echo $$ver | cut -d. -f1); \
+	minor=$$(echo $$ver | cut -d. -f2); \
+	patch=$$(echo $$ver | cut -d. -f3); \
+	patch=$$((patch + 1)); \
+	newver="$$major.$$minor.$$patch"; \
+	echo "$$newver" > $(VERSION_FILE); \
+	printf '#define SPECULATOR_SEMVER_STR_LITERAL "%s"\n' "$$newver" > $(VERSION_HEADER)
 
 run: all
 	./$(TARGET)
@@ -32,4 +52,4 @@ clean:
 
 -include $(DEPS)
 
-.PHONY: all run clean
+.PHONY: all run clean bump-version

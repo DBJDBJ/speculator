@@ -5,6 +5,19 @@
 #include "utils/dbj_browser_log.h"
 #include "utils/dbj_config.h"
 
+#include "dbj_version_gen.h"
+
+#include <stdio.h>
+#include <string.h>
+
+char SPECULATOR_SEMVER_STR[32];
+
+__attribute__((constructor))
+static void semver_constructor(void)
+{
+    snprintf(SPECULATOR_SEMVER_STR, sizeof SPECULATOR_SEMVER_STR, "%s", SPECULATOR_SEMVER_STR_LITERAL);
+}
+
 static void drawFrame(void)
 {
     updateTabLoads();
@@ -30,10 +43,16 @@ static void drawFrame(void)
     SDL_Delay(16);
 }
 
-int main(void)
+int main(int argc, char *argv[static argc + 1])
 {
+    if (argc > 1 && strcmp(argv[1], "--version") == 0)
+    {
+        printf("%s\n", SPECULATOR_SEMVER_STR);
+        return 0;
+    }
+
     dbj_config_load();
-    DBJ_LOG("speculator %s (%s) starting", dbj_config.semver, dbj_config.copyright);
+    DBJ_LOG("speculator %s (%s) starting", SPECULATOR_SEMVER_STR, dbj_config.copyright);
 
     srand(1000);
     if (!initRenderer())
