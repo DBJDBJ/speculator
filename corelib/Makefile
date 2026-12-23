@@ -8,15 +8,19 @@ $(error DBJ_BUILDS is not set -- point it at a build output folder)
 endif
 BUILD_DIR := $(subst \,/,$(DBJ_BUILDS))
 TARGET    := $(BUILD_DIR)/corelib_smoke_test
+INI_SRC   := corelib_smoke_test.ini
+INI_OUT   := $(BUILD_DIR)/corelib_smoke_test.ini
 
 # Windows/MinGW ships plain gcc.exe (gcc 15+); Linux distros still default
 # `gcc` to an older version, so pin the versioned binary there.
 ifeq ($(OS),Windows_NT)
 CC      := gcc
 MKDIR   := if not exist $(subst /,\,$(BUILD_DIR)) mkdir $(subst /,\,$(BUILD_DIR))
+COPY    := copy /Y $(subst /,\,$(INI_SRC)) $(subst /,\,$(INI_OUT))
 else
 CC      := gcc-15
 MKDIR   := mkdir -p $(BUILD_DIR)
+COPY    := cp $(INI_SRC) $(INI_OUT)
 endif
 
 .PHONY: all clean
@@ -26,8 +30,13 @@ all: $(TARGET)
 $(BUILD_DIR):
 	$(MKDIR)
 
-$(TARGET): corelib_smoke_test.c corelib_smoke_test.ini dbj_defer.h dbj_result.h dbj_simple_log.h dbj_macros.h dbj_clintro.h dbj_required_compile_time.h third_party/tau/tau/tau.h third_party/inifile/inifile.h | $(BUILD_DIR)
+# corelib_smoke_test.ini must live next to the built binary: the program
+# looks for it beside its own executable path, not the caller's cwd.
+$(INI_OUT): $(INI_SRC) | $(BUILD_DIR)
+	$(COPY)
+
+$(TARGET): corelib_smoke_test.c $(INI_OUT) dbj_defer.h dbj_result.h dbj_simple_log.h dbj_macros.h dbj_clintro.h dbj_required_compile_time.h third_party/tau/tau/tau.h third_party/inifile/inifile.h | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $(TARGET) corelib_smoke_test.c
 
 clean:
-	rm -f $(TARGET) $(TARGET).exe
+	rm -f $(TARGET) $(TARGET).exe $(INI_OUT)

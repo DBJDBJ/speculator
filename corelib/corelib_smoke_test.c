@@ -14,11 +14,22 @@
         gcc -std=c23 -Wall -Wextra -Wswitch -Werror -I. -Ithird_party/tau -o corelib_smoke_test.exe corelib_smoke_test.c
 */
 
+// -std=c23 is strict ISO C, which hides glibc's readlink() by default;
+// this must come before any system header pulls in <features.h>.
+#if !defined(_WIN32)
+#define _POSIX_C_SOURCE 200809L
+#endif
+
 #include <dbj_required_compile_time.h>
 
 #include <stdio.h>
 #include <string.h>
 #include <errno.h>
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 #include <dbj_defer.h>
 #include <dbj_simple_log.h>
@@ -125,10 +136,14 @@ static void show_midget_result(MidgetResult r) {
     WidgetResult: show_widget_result,         \
     MidgetResult: show_midget_result)(x_)
 // -----------------------------------------------------------------------------
-static int run_demo(void) {
-
+// Demonstrates defer, DBJ_LOOP and SHOW_RESULT's _Generic dispatch together,
+// as a TAU test rather than a separate pre-main function -- that way its
+// output is a normal "[ RUN ]"/"[ OK ]" test-suite line like every other
+// TEST() here, instead of banner-like output printed before TAU's own
+// "Running N test suites" line even starts.
+TEST(Demo, defer_and_loop) {
     defer {
-        DBJ_SIMPLE_LOG("run_demo(): leaving scope");
+        DBJ_SIMPLE_LOG("Demo.defer_and_loop: leaving scope");
     }
 
     SHOW_RESULT(make_widget(1, "gizmo"));
@@ -143,50 +158,109 @@ static int run_demo(void) {
     SHOW_RESULT(Midget_make_err(__func__, "bad midget"));
 
     DBJ_LOOP(3) {
-        SHOW_RESULT(make_widget((int)loop_counter, "looped-widget"));
+        WidgetResult r = make_widget((int)loop_counter, "looped-widget");
+        CHECK_EQ(r.tag, DBJ_RESULT_OK);
+        CHECK_EQ(r.Widget_OK.my_value.id, (int)loop_counter);
+        SHOW_RESULT(r);
     }
-
-    return 0;
 }
 
 // -----------------------------------------------------------------------------
+// corelib_smoke_test.ini must live in the same folder as the built binary
+// (the Makefile copies it there) -- looking for it relative to the
+// caller's current working directory, as an earlier version of this file
+// did, breaks the moment the binary is run from anywhere else. Looking
+// next to the running executable's own path instead works regardless of
+// the caller's cwd.
+#define INI_FILENAME        "corelib_smoke_test.ini"
+#define INI_SEMVER_KEY      "corelib_smoke_test_semver"
+#define INI_SEMVER_SENTINEL "UNKNOWN" // obviously-wrong: never a real version
+#define SEMVER_BUFFER_SIZE  32
+#define PATH_BUFFER_SIZE    4096
+
+// Directory the running binary lives in, no trailing separator; empty
+// string if it can't be determined (caller then falls back to cwd).
+static void executable_dir(char out[static PATH_BUFFER_SIZE]) {
+#if defined(_WIN32)
+    DWORD length = GetModuleFileNameA(NULL, out, PATH_BUFFER_SIZE);
+    out[length < PATH_BUFFER_SIZE ? length : PATH_BUFFER_SIZE - 1] = '\0';
+#else
+    ssize_t length = readlink("/proc/self/exe", out, PATH_BUFFER_SIZE - 1);
+    out[length > 0 ? length : 0] = '\0';
+#endif
+
+    char *last_separator = strrchr(out, '/');
+#if defined(_WIN32)
+    char *last_backslash = strrchr(out, '\\');
+    if (last_backslash > last_separator)
+        last_separator = last_backslash;
+#endif
+    if (last_separator)
+        *last_separator = '\0';
+    else
+        out[0] = '\0';
+}
+
+typedef struct {
+    char *semver;
+    bool  found;
+} SemverParse;
+
+// ini_parse's callback contract (see its line-loop in inifile.h): return
+// nonzero to say this name/value line was handled successfully, or 0 to
+// mark this line a parse error (its number then surfaces as
+// Inifile_result.optional_line_no_). Either way ini_parse keeps reading to
+// the end of the file -- the return value does not stop it. This handler
+// is a filter, not a validator: a line whose name isn't INI_SEMVER_KEY is
+// still a successfully-parsed line, just one with nothing for this handler
+// to do, so it returns 1 unconditionally rather than only when it matches.
 static int ini_semver_handler(void *user, const char section[static MAX_SECTION],
                                const char name[static MAX_NAME],
                                const char value[static DBJ_INIFILE_MAX_LINE]) {
     (void)section;
-    if (strcmp(name, "corelib_smoke_test_semver") != 0)
+    if (strcmp(name, INI_SEMVER_KEY) != 0)
         return 1;
 
-    char *out = (char *)user;
+    SemverParse *parse = (SemverParse *)user;
     size_t len = strlen(value);
     if (len >= 2 && value[0] == '"' && value[len - 1] == '"')
-        snprintf(out, 32, "%.*s", (int)(len - 2), value + 1);
+        snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%.*s", (int)(len - 2), value + 1);
     else
-        snprintf(out, 32, "%s", value);
+        snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%s", value);
+    parse->found = true;
     return 1;
 }
 
-// corelib_smoke_test.ini sits next to this source file, so look for it both
-// as the current directory (running from corelib/) and as a subdirectory
-// (running from the repo root, where the build drops the binary).
-static void read_semver(char out[static 32]) {
-    snprintf(out, 32, "%s", "0.5.0");
+// out is set to INI_SEMVER_SENTINEL up front, and stays that way if the ini
+// file is missing, unreadable, or simply does not contain INI_SEMVER_KEY --
+// a plausible-looking fallback (a real-looking version number) would
+// silently pass for a genuine one in the banner, so this default is
+// deliberately not a valid semver.
+static void read_semver(char out[static SEMVER_BUFFER_SIZE]) {
+    snprintf(out, SEMVER_BUFFER_SIZE, "%s", INI_SEMVER_SENTINEL);
 
-    Inifile_result result = ini_parse("corelib_smoke_test.ini", ini_semver_handler, out);
-    if (result.error_ == ENOENT)
-        result = ini_parse("corelib/corelib_smoke_test.ini", ini_semver_handler, out);
+    char exe_dir[PATH_BUFFER_SIZE] = {};
+    executable_dir(exe_dir);
+
+    char ini_path[PATH_BUFFER_SIZE + sizeof INI_FILENAME + 1] = {};
+    snprintf(ini_path, sizeof ini_path, "%s%s%s",
+             exe_dir, exe_dir[0] ? "/" : "", INI_FILENAME);
+
+    SemverParse parse = {.semver = out, .found = false};
+    Inifile_result result = ini_parse(ini_path, ini_semver_handler, &parse);
 
     if (result.error_)
-        DBJ_SIMPLE_ERR_LOG("could not open corelib_smoke_test.ini (errno %d), using default version %s", result.error_, out);
+        DBJ_SIMPLE_ERR_LOG("could not open %s (errno %d), using default version %s", ini_path, result.error_, out);
     else if (result.optional_line_no_)
-        DBJ_SIMPLE_ERR_LOG("parse error at line %d in corelib_smoke_test.ini", result.optional_line_no_);
+        DBJ_SIMPLE_ERR_LOG("parse error at line %d in %s, using default version %s", result.optional_line_no_, ini_path, out);
+    else if (!parse.found)
+        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default version %s", INI_SEMVER_KEY, ini_path, out);
 }
 
 __attribute__((constructor))
 static void smoke_test_banner(void) {
-    char semver[32];
+    char semver[SEMVER_BUFFER_SIZE] = {};
     read_semver(semver);
 
     dbj_clintro("corelib_smoke_test", semver);
-    (void)run_demo();
 }
