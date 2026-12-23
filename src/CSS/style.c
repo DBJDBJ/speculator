@@ -88,6 +88,8 @@ void parseStyle(TagNode *tag)
     {
         tag->style.color = (SDL_Color){50, 50, 255, 255};
         tag->style.fontweight = makeCSSLength(400, CSS_PX);
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
     }
     else if (tag->name && strcasecmp(tag->name, "h1") == 0)
     {
@@ -119,9 +121,11 @@ void parseStyle(TagNode *tag)
         tag->style.fontsize = makeCSSLength(14, CSS_PX);
         tag->style.fontweight = makeCSSLength(400, CSS_PX);
     }
-    else if (tag->name && strcasecmp(tag->name, "b") == 0)
+    else if (tag->name && (strcasecmp(tag->name, "b") == 0 || strcasecmp(tag->name, "strong") == 0))
     {
-        tag->style.fontweight = makeCSSLength(400, CSS_PX);
+        tag->style.fontweight = makeCSSLength(700, CSS_PX);
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
     }
     else if (tag->name && strcasecmp(tag->name, "p") == 0)
     {
@@ -139,7 +143,7 @@ void parseStyle(TagNode *tag)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
     }
-    else if (tag->name && (!strcasecmp(tag->name, "span") || !strcasecmp(tag->name, "a") || !strcasecmp(tag->name, "b") || !strcasecmp(tag->name, "i") || !strcasecmp(tag->name, "u")))
+    else if (tag->name && (!strcasecmp(tag->name, "span") || !strcasecmp(tag->name, "i") || !strcasecmp(tag->name, "em") || !strcasecmp(tag->name, "u")))
     {
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
