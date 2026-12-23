@@ -40,6 +40,12 @@
 #define DBJ_INIFILE_IMPLEMENTATION
 #include <third_party/inifile/inifile.h>
 
+// tlsf.c is a plain .c file with no implementation-guard macro of its
+// own (unlike tau.h/inifile.h above) -- folded in once here, unity-
+// build style, so the whole smoke test still builds as one gcc
+// invocation on this one file.
+#include <third_party/tlsf/tlsf.c>
+
 // TAU owns main(); the banner/demo below runs first via a constructor
 // function, the same pre-main mechanism TAU itself uses to register tests.
 #include <tau/tau.h>
@@ -57,6 +63,7 @@ typedef struct {
 
 #define DBJ_MAKERESULT_IMPLEMENTATION
 #include <dbj_result.h>
+#include <dbj_tlsf_pool.h>
 
 // -----------------------------------------------------------------------------
 DBJ_MAKERESULT(Widget);
@@ -209,6 +216,106 @@ TEST(dbj_str, delete_zeroes_data) {
     unsigned char dest[16] = {};
     str16_read(&s, dest);
     REQUIRE_TRUE(memcmp(dest, zero, 16) == 0, "delete must zero-fill the data");
+}
+
+// -----------------------------------------------------------------------------
+// TLSF (corelib/dbj_tlsf_pool.h, third_party/tlsf) is the real-free()
+// counterpart to dbj_arena.h's bump allocator: one pool per independent
+// lifetime scope. The planned use in speculator itself is one pool per
+// browser tab, created when the tab opens and destroyed when it closes --
+// these tests stand in for that with two pools from two separate blocks.
+#define DBJ_TLSF_TEST_BLOCK_BYTES     16384
+#define DBJ_TLSF_TEST_TOO_SMALL_BYTES 1024
+
+TEST(dbj_tlsf, too_small_block_is_err) {
+    static unsigned char block[DBJ_TLSF_TEST_TOO_SMALL_BYTES];
+    dbj_tlsf_pool pool;
+    dbj_tlsf_result result = dbj_tlsf_pool_create(&pool, block, sizeof block);
+    REQUIRE_EQ(result.tag, DBJ_RESULT_ERR);
+    CHECK_EQ(dbj_tlsf_result_type_of(result), DBJ_TLSF_ERR_TOO_SMALL);
+}
+
+TEST(dbj_tlsf, create_and_alloc) {
+    static unsigned char block[DBJ_TLSF_TEST_BLOCK_BYTES];
+    dbj_tlsf_pool pool;
+    REQUIRE_EQ(dbj_tlsf_pool_create(&pool, block, sizeof block).tag, DBJ_RESULT_OK);
+
+    dbj_tlsf_result alloc = dbj_tlsf_pool_alloc(&pool, 128);
+    REQUIRE_EQ(alloc.tag, DBJ_RESULT_OK);
+    int *value = dbj_tlsf_ptr(alloc, int);
+    *value = 42;
+    CHECK_EQ(*value, 42);
+
+    dbj_tlsf_pool_free(&pool, value);
+    dbj_tlsf_pool_destroy(&pool);
+}
+
+TEST(dbj_tlsf, free_reclaims_space) {
+    static unsigned char block[DBJ_TLSF_TEST_BLOCK_BYTES];
+    dbj_tlsf_pool pool;
+    REQUIRE_EQ(dbj_tlsf_pool_create(&pool, block, sizeof block).tag, DBJ_RESULT_OK);
+
+    dbj_tlsf_result first = dbj_tlsf_pool_alloc(&pool, 4096);
+    REQUIRE_EQ(first.tag, DBJ_RESULT_OK);
+    void *first_ptr = dbj_tlsf_result_block(first);
+
+    dbj_tlsf_pool_free(&pool, first_ptr);
+
+    // Same size, right after freeing the only other large block: this
+    // only succeeds if free() actually returned the space to the pool --
+    // a bump allocator (dbj_arena.h) could never do this.
+    dbj_tlsf_result second = dbj_tlsf_pool_alloc(&pool, 4096);
+    REQUIRE_EQ(second.tag, DBJ_RESULT_OK);
+    CHECK_EQ(dbj_tlsf_result_block(second), first_ptr);
+
+    dbj_tlsf_pool_free(&pool, dbj_tlsf_result_block(second));
+    dbj_tlsf_pool_destroy(&pool);
+}
+
+TEST(dbj_tlsf, exhaustion_is_an_answer) {
+    static unsigned char block[DBJ_TLSF_TEST_BLOCK_BYTES];
+    dbj_tlsf_pool pool;
+    REQUIRE_EQ(dbj_tlsf_pool_create(&pool, block, sizeof block).tag, DBJ_RESULT_OK);
+
+    int successes = 0;
+    dbj_tlsf_result result = {};
+    DBJ_LOOP(DBJ_TLSF_TEST_BLOCK_BYTES) {
+        result = dbj_tlsf_pool_alloc(&pool, 256);
+        if (dbj_result_is_err(result))
+            break;
+        successes++;
+    }
+    REQUIRE_EQ(result.tag, DBJ_RESULT_ERR);
+    CHECK_EQ(dbj_tlsf_result_type_of(result), DBJ_TLSF_ERR_EXHAUSTED);
+    CHECK_TRUE(successes > 0, "at least one 256-byte allocation must fit a 16KB pool");
+
+    dbj_tlsf_pool_destroy(&pool);
+}
+
+TEST(dbj_tlsf, pools_are_independent) {
+    // Stands in for "one pool per tab": tab_a and tab_b never see each
+    // other's allocations, and closing one (destroy) cannot affect the
+    // other -- the whole reason for a pool per tab rather than one pool
+    // shared by every tab.
+    static unsigned char block_a[DBJ_TLSF_TEST_BLOCK_BYTES];
+    static unsigned char block_b[DBJ_TLSF_TEST_BLOCK_BYTES];
+    dbj_tlsf_pool tab_a, tab_b;
+    REQUIRE_EQ(dbj_tlsf_pool_create(&tab_a, block_a, sizeof block_a).tag, DBJ_RESULT_OK);
+    REQUIRE_EQ(dbj_tlsf_pool_create(&tab_b, block_b, sizeof block_b).tag, DBJ_RESULT_OK);
+
+    dbj_tlsf_result a_alloc = dbj_tlsf_pool_alloc(&tab_a, 64);
+    dbj_tlsf_result b_alloc = dbj_tlsf_pool_alloc(&tab_b, 64);
+    REQUIRE_EQ(a_alloc.tag, DBJ_RESULT_OK);
+    REQUIRE_EQ(b_alloc.tag, DBJ_RESULT_OK);
+    CHECK_TRUE(dbj_tlsf_result_block(a_alloc) != dbj_tlsf_result_block(b_alloc),
+               "two independent pools must never hand out the same address");
+
+    dbj_tlsf_pool_destroy(&tab_a); // closing tab_a's pool...
+
+    dbj_tlsf_result still_ok = dbj_tlsf_pool_alloc(&tab_b, 64); // ...must not disturb tab_b
+    REQUIRE_EQ(still_ok.tag, DBJ_RESULT_OK);
+
+    dbj_tlsf_pool_destroy(&tab_b);
 }
 
 // -----------------------------------------------------------------------------
