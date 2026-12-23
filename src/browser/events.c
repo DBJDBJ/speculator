@@ -691,13 +691,13 @@ void handleEvent(SDL_Event event, int *running)
             event.window.event == SDL_WINDOWEVENT_MAXIMIZED ||
             event.window.event == SDL_WINDOWEVENT_RESTORED)
         {
+            updateWindowSize();
             if (currentTab && currentTab->state == TAB_READY)
             {
-                currentTab->MAXHEIGHT = 0;
                 double width = 0, height = 0;
                 BFCLayout(currentTab->LAYOUT, 0, 0, &width, &height, 0, 0);
+                currentTab->MAXHEIGHT = currentTab->LAYOUT ? currentTab->LAYOUT->layout.h : 0;
             }
-            updateWindowSize();
         }
         break;
     }
