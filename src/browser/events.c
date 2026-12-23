@@ -1,5 +1,6 @@
 #include "browser/events.h"
 #include "renderer/renderer.h"
+#include "renderer/chrome.h"
 #include "browser/tabs.h"
 #include "HTML/parser.h"
 #include "network/network.h"
@@ -132,6 +133,66 @@ static void textInput(SDL_Event event)
     }
 }
 
+/* Address-bar edit actions, shared by their Ctrl+key shortcuts and by
+   the address-bar right-click context menu. */
+static void addressBarSelectAll(void)
+{
+    if (searchBar.text && searchBar.text[0])
+        searchBar.selected = 1;
+}
+
+static void addressBarCopy(void)
+{
+    if (searchBar.text)
+        SDL_SetClipboardText(searchBar.text);
+}
+
+static void addressBarCut(void)
+{
+    if (searchBar.text)
+        SDL_SetClipboardText(searchBar.text);
+    pushAddressUndo();
+    clearSearchBarText();
+}
+
+static void addressBarPaste(void)
+{
+    char *clip = SDL_GetClipboardText();
+    if (clip && clip[0])
+    {
+        pushAddressUndo();
+        if (searchBar.selected)
+            clearSearchBarText();
+
+        size_t len = strlen(searchBar.text);
+        size_t clipLen = strlen(clip);
+        char *txt = realloc(searchBar.text, len + clipLen + 1);
+        if (txt)
+        {
+            searchBar.text = txt;
+            strcat(searchBar.text, clip);
+            updateAddressTexture();
+        }
+    }
+    SDL_free(clip);
+}
+
+static void addressBarUndo(void)
+{
+    if (addressUndoText)
+    {
+        char *previous = strdup(searchBar.text ? searchBar.text : "");
+        free(searchBar.text);
+        searchBar.text = addressUndoText;
+        addressUndoText = previous;
+        searchBar.selected = 0;
+        updateAddressTexture();
+    }
+}
+
+static void copyParsedHTML(void);
+static void closeContextMenu(void);
+
 static void keyDown(SDL_Event event, int *running)
 {
     SDL_KeyCode key = event.key.keysym.sym;
@@ -139,24 +200,7 @@ static void keyDown(SDL_Event event, int *running)
         (event.key.keysym.mod & KMOD_SHIFT) &&
         key == SDLK_c)
     {
-        if (!currentTab || currentTab->state != TAB_READY)
-        {
-            fprintf(stderr, "Cannot copy parsed HTML: no page is ready\n");
-        }
-        else
-        {
-            char *html = serializeParsedHTML(currentTab);
-            if (!html)
-            {
-                fprintf(stderr, "Failed to serialize parsed HTML\n");
-            }
-            else
-            {
-                if (SDL_SetClipboardText(html) < 0)
-                    fprintf(stderr, "Failed to copy parsed HTML: %s\n", SDL_GetError());
-                free(html);
-            }
-        }
+        copyParsedHTML();
     }
 
     if (searchBar.r1)
@@ -224,60 +268,20 @@ static void keyDown(SDL_Event event, int *running)
         }
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_a)
-        {
-            if (searchBar.text && searchBar.text[0])
-                searchBar.selected = 1;
-        }
+            addressBarSelectAll();
 
         if ((event.key.keysym.mod & KMOD_CTRL) && !(event.key.keysym.mod & KMOD_SHIFT) &&
             key == SDLK_c)
-        {
-            if (searchBar.text)
-                SDL_SetClipboardText(searchBar.text);
-        }
+            addressBarCopy();
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_x)
-        {
-            if (searchBar.text)
-                SDL_SetClipboardText(searchBar.text);
-            pushAddressUndo();
-            clearSearchBarText();
-        }
+            addressBarCut();
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_v)
-        {
-            char *clip = SDL_GetClipboardText();
-            if (clip && clip[0])
-            {
-                pushAddressUndo();
-                if (searchBar.selected)
-                    clearSearchBarText();
-
-                size_t len = strlen(searchBar.text);
-                size_t clipLen = strlen(clip);
-                char *txt = realloc(searchBar.text, len + clipLen + 1);
-                if (txt)
-                {
-                    searchBar.text = txt;
-                    strcat(searchBar.text, clip);
-                    updateAddressTexture();
-                }
-            }
-            SDL_free(clip);
-        }
+            addressBarPaste();
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_z)
-        {
-            if (addressUndoText)
-            {
-                char *previous = strdup(searchBar.text ? searchBar.text : "");
-                free(searchBar.text);
-                searchBar.text = addressUndoText;
-                addressUndoText = previous;
-                searchBar.selected = 0;
-                updateAddressTexture();
-            }
-        }
+            addressBarUndo();
     }
 
     if (key == SDLK_ESCAPE)
@@ -287,6 +291,7 @@ static void keyDown(SDL_Event event, int *running)
         SHOW_SEARCH_SUGGESTION = 0;
         selectedSuggestion = -1;
         SHOW_SETTINGS_MENU = 0;
+        closeContextMenu();
     }
 
     if ((event.key.keysym.mod & KMOD_CTRL) &&
@@ -396,6 +401,212 @@ static void copyParsedHTML(void)
     free(html);
 }
 
+/* Right-click context menus: one shared renderer/hit-test for a small
+   list of text rows, fed by whichever "open" function matches where
+   the right-click landed (address bar vs. page content). */
+typedef enum
+{
+    CONTEXT_MENU_NONE,
+    CONTEXT_MENU_ADDRESS,
+    CONTEXT_MENU_PAGE
+} ContextMenuKind;
+
+typedef enum
+{
+    CTX_ACTION_NONE,
+    CTX_CUT,
+    CTX_COPY,
+    CTX_PASTE,
+    CTX_SELECT_ALL,
+    CTX_BACK,
+    CTX_FORWARD,
+    CTX_RELOAD,
+    CTX_COPY_LINK,
+    CTX_VIEW_SOURCE
+} ContextMenuAction;
+
+#define MAX_CONTEXT_MENU_ITEMS 5
+#define CONTEXT_MENU_WIDTH 170
+#define CONTEXT_MENU_ROW_HEIGHT 32
+
+static ContextMenuKind contextMenuKind = CONTEXT_MENU_NONE;
+static int contextMenuX = 0;
+static int contextMenuY = 0;
+static int contextMenuHoveredRow = -1;
+static int contextMenuItemCount = 0;
+static const char *contextMenuLabels[MAX_CONTEXT_MENU_ITEMS];
+static ContextMenuAction contextMenuActions[MAX_CONTEXT_MENU_ITEMS];
+static SDL_Texture *contextMenuTextures[MAX_CONTEXT_MENU_ITEMS];
+static char *contextMenuLinkHref = NULL;
+
+static void closeContextMenu(void)
+{
+    contextMenuKind = CONTEXT_MENU_NONE;
+    contextMenuHoveredRow = -1;
+    free(contextMenuLinkHref);
+    contextMenuLinkHref = NULL;
+}
+
+static SDL_Rect contextMenuRect(void)
+{
+    int height = contextMenuItemCount * CONTEXT_MENU_ROW_HEIGHT;
+    int x = contextMenuX;
+    int y = contextMenuY;
+    if (x + CONTEXT_MENU_WIDTH > WINDOW_W)
+        x = WINDOW_W - CONTEXT_MENU_WIDTH;
+    if (y + height > WINDOW_H)
+        y = WINDOW_H - height;
+    return (SDL_Rect){x, y, CONTEXT_MENU_WIDTH, height};
+}
+
+static void rebuildContextMenuTextures(void)
+{
+    for (int row = 0; row < MAX_CONTEXT_MENU_ITEMS; row++)
+    {
+        SDL_DestroyTexture(contextMenuTextures[row]);
+        contextMenuTextures[row] = NULL;
+    }
+    for (int row = 0; row < contextMenuItemCount; row++)
+    {
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, contextMenuLabels[row],
+                                                      (SDL_Color){225, 225, 225, 255});
+        if (!surface)
+            continue;
+        contextMenuTextures[row] = SDL_CreateTextureFromSurface(renderer, surface);
+        SDL_FreeSurface(surface);
+    }
+}
+
+static void openAddressContextMenu(int x, int y)
+{
+    contextMenuKind = CONTEXT_MENU_ADDRESS;
+    contextMenuX = x;
+    contextMenuY = y;
+    contextMenuHoveredRow = -1;
+
+    int row = 0;
+    contextMenuLabels[row] = "Cut";
+    contextMenuActions[row++] = CTX_CUT;
+    contextMenuLabels[row] = "Copy";
+    contextMenuActions[row++] = CTX_COPY;
+    contextMenuLabels[row] = "Paste";
+    contextMenuActions[row++] = CTX_PASTE;
+    contextMenuLabels[row] = "Select All";
+    contextMenuActions[row++] = CTX_SELECT_ALL;
+    contextMenuItemCount = row;
+    rebuildContextMenuTextures();
+
+    searchBar.r1 = 1;
+}
+
+static void openPageContextMenu(int x, int y)
+{
+    contextMenuKind = CONTEXT_MENU_PAGE;
+    contextMenuX = x;
+    contextMenuY = y;
+    contextMenuHoveredRow = -1;
+
+    free(contextMenuLinkHref);
+    contextMenuLinkHref = NULL;
+    if (currentTab && currentTab->hoveredElement &&
+        !strcasecmp(currentTab->hoveredElement->tag->name, "a") &&
+        currentTab->hoveredElement->tag->attr_href)
+    {
+        contextMenuLinkHref = resolveURL(currentTab->src, currentTab->hoveredElement->tag->attr_href);
+    }
+
+    int row = 0;
+    contextMenuLabels[row] = "Back";
+    contextMenuActions[row++] = CTX_BACK;
+    contextMenuLabels[row] = "Forward";
+    contextMenuActions[row++] = CTX_FORWARD;
+    contextMenuLabels[row] = "Reload";
+    contextMenuActions[row++] = CTX_RELOAD;
+    if (contextMenuLinkHref)
+    {
+        contextMenuLabels[row] = "Copy Link";
+        contextMenuActions[row++] = CTX_COPY_LINK;
+    }
+    contextMenuLabels[row] = "View Source";
+    contextMenuActions[row++] = CTX_VIEW_SOURCE;
+    contextMenuItemCount = row;
+    rebuildContextMenuTextures();
+}
+
+static void activateContextMenuRow(int row)
+{
+    if (row < 0 || row >= contextMenuItemCount)
+        return;
+
+    switch (contextMenuActions[row])
+    {
+    case CTX_ACTION_NONE:
+        break;
+    case CTX_CUT:
+        addressBarCut();
+        break;
+    case CTX_COPY:
+        addressBarCopy();
+        break;
+    case CTX_PASTE:
+        addressBarPaste();
+        break;
+    case CTX_SELECT_ALL:
+        addressBarSelectAll();
+        break;
+    case CTX_BACK:
+        goBackTab(currentTab);
+        break;
+    case CTX_FORWARD:
+        goForwardTab(currentTab);
+        break;
+    case CTX_RELOAD:
+        reloadTab(currentTab);
+        break;
+    case CTX_COPY_LINK:
+        if (contextMenuLinkHref)
+            SDL_SetClipboardText(contextMenuLinkHref);
+        break;
+    case CTX_VIEW_SOURCE:
+        copyParsedHTML();
+        break;
+    }
+}
+
+void drawContextMenu(void)
+{
+    if (contextMenuKind == CONTEXT_MENU_NONE)
+        return;
+
+    SDL_Rect menu = contextMenuRect();
+
+    roundedBoxRGBA(renderer, menu.x, menu.y, menu.x + menu.w, menu.y + menu.h, 6,
+                   MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
+    roundedRectangleRGBA(renderer, menu.x, menu.y, menu.x + menu.w, menu.y + menu.h, 6,
+                         ACCENT_COLOR.r, ACCENT_COLOR.g, ACCENT_COLOR.b, ACCENT_COLOR.a);
+
+    for (int row = 0; row < contextMenuItemCount; row++)
+    {
+        SDL_Rect rowRect = {menu.x + 2, menu.y + row * CONTEXT_MENU_ROW_HEIGHT, menu.w - 4, CONTEXT_MENU_ROW_HEIGHT};
+        if (row == contextMenuHoveredRow)
+        {
+            SDL_SetRenderDrawColor(renderer, 71, 71, 71, 255);
+            SDL_RenderFillRect(renderer, &rowRect);
+        }
+
+        if (!contextMenuTextures[row])
+            continue;
+        int textWidth, textHeight;
+        SDL_QueryTexture(contextMenuTextures[row], NULL, NULL, &textWidth, &textHeight);
+        SDL_Rect textRect = {
+            rowRect.x + BORDER_PADDING * 2,
+            rowRect.y + (CONTEXT_MENU_ROW_HEIGHT - textHeight) / 2,
+            textWidth,
+            textHeight};
+        SDL_RenderCopy(renderer, contextMenuTextures[row], NULL, &textRect);
+    }
+}
+
 static int handleSettingsMenuClick(int x, int y, int *running)
 {
     if (!SHOW_SETTINGS_MENU)
@@ -443,6 +654,29 @@ static int handleSettingsMenuClick(int x, int y, int *running)
 static void mouseDown(SDL_Event event, int *running)
 {
     int x = event.motion.x, y = event.motion.y;
+
+    if (event.button.button == SDL_BUTTON_RIGHT)
+    {
+        SDL_Rect addressRect = addressBarRect();
+        if (y > BORDER_HEIGHT && y < 2 * BORDER_HEIGHT &&
+            x > addressRect.x && x < addressRect.x + addressRect.w &&
+            y > addressRect.y && y < addressRect.y + addressRect.h)
+            openAddressContextMenu(x, y);
+        else if (currentTab && y > 2 * BORDER_HEIGHT)
+            openPageContextMenu(x, y);
+        else
+            closeContextMenu();
+        return;
+    }
+
+    if (contextMenuKind != CONTEXT_MENU_NONE)
+    {
+        SDL_Rect menu = contextMenuRect();
+        if (x >= menu.x && x < menu.x + menu.w && y >= menu.y && y < menu.y + menu.h)
+            activateContextMenuRow((y - menu.y) / CONTEXT_MENU_ROW_HEIGHT);
+        closeContextMenu();
+        return;
+    }
 
     IsMouseDown = 1;
 
@@ -662,6 +896,15 @@ static void mouseMotion(SDL_Event event)
     else
     {
         hoveredSettingsRow = -1;
+    }
+
+    if (contextMenuKind != CONTEXT_MENU_NONE)
+    {
+        SDL_Rect menu = contextMenuRect();
+        if (x >= menu.x && x < menu.x + menu.w && y >= menu.y && y < menu.y + menu.h)
+            contextMenuHoveredRow = (y - menu.y) / CONTEXT_MENU_ROW_HEIGHT;
+        else
+            contextMenuHoveredRow = -1;
     }
 
     if (y > BORDER_HEIGHT && y < 2 * BORDER_HEIGHT)

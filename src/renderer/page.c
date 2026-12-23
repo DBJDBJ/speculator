@@ -2,6 +2,26 @@
 #include "browser/tabs.h"
 #include "HTML/parser.h"
 
+static SDL_Cursor *handCursor = NULL;
+static SDL_Cursor *arrowCursor = NULL;
+static int cursorIsHand = 0;
+
+static void setLinkCursor(int hovering)
+{
+    if (!handCursor)
+        handCursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+    if (!arrowCursor)
+        arrowCursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
+
+    if (hovering == cursorIsHand)
+        return;
+
+    SDL_Cursor *next = hovering ? handCursor : arrowCursor;
+    if (next)
+        SDL_SetCursor(next);
+    cursorIsHand = hovering;
+}
+
 void renderPage(Tab *tab)
 {
     if (!tab || !tab->titleTexture)
@@ -16,11 +36,14 @@ void renderPage(Tab *tab)
     drawVerticalScrollbar(tab);
 
     LayoutNode *element = tab->hoveredElement;
-    if (element && !strcasecmp(element->tag->name, "a"))
+    int hoveringLink = element && !strcasecmp(element->tag->name, "a");
+    setLinkCursor(hoveringLink);
+
+    if (hoveringLink)
     {
         SDL_Rect rect = element->layout.r;
         rect.y -= tab->scrollY - 2 * BORDER_HEIGHT;
-        SDL_SetRenderDrawColor(renderer, rand() % 255, rand() % 255, rand() % 255, 255);
+        SDL_SetRenderDrawColor(renderer, 80, 110, 230, 255);
         SDL_RenderDrawRect(renderer, &rect);
     }
 }

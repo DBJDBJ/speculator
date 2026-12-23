@@ -23,6 +23,7 @@ static void drawFrame(void)
     drawBorder(tabHead, tabOffset);
     drawSearchBar();
     renderSetting();
+    drawContextMenu();
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_RenderPresent(renderer);
