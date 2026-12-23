@@ -2,6 +2,8 @@
 #include "browser/tabs.h"
 #include "HTML/parser.h"
 
+#include <dbj_defer.h>
+
 #include <assert.h>
 #include <stdio.h>
 
@@ -226,6 +228,9 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
         return SerializedHtmlPtr_make_err_coded(__func__, "null tab or DOM", SERIALIZE_ERR_NULL_TAB);
 
     HtmlBuffer buffer = {0};
+    int ok = 1;
+    defer { if (!ok) free(buffer.data); }
+
     int hasHtml = 0;
     int hasHead = 0;
     int hasBody = 0;
@@ -240,7 +245,7 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
         }
     }
 
-    int ok = appendHTMLString(&buffer, "<!doctype html>\n");
+    ok = appendHTMLString(&buffer, "<!doctype html>\n");
     if (ok && !hasHtml)
     {
         ok = appendHTMLString(&buffer, "<html>\n");
@@ -295,10 +300,7 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
     }
 
     if (!ok)
-    {
-        free(buffer.data);
         return SerializedHtmlPtr_make_err_coded(__func__, "failed to allocate serialization buffer", SERIALIZE_ERR_ALLOC_FAILED);
-    }
 
     return SerializedHtmlPtr_make_ok(buffer.data);
 }
