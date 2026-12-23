@@ -44,6 +44,12 @@ int main(void)
     networkInit();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     addTab("New Tab", "");
+    if (dbj_config.load_local_tests)
+    {
+        char *url = strdup("file://pages/chapter.html");
+        if (url)
+            navigateTab(currentTab, url);
+    }
 
     int running = 1;
     SDL_Event event;

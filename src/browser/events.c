@@ -9,6 +9,20 @@ static int draggingScrollbar = 0;
 static int dragStartMouseY = 0;
 static int dragStartScrollY = 0;
 
+/* One-level undo for the address bar: holds the text as it was just
+   before the edit in progress, so Ctrl+Z can swap it back in (and,
+   pressed again, swap forward -- a toggle rather than a full stack). */
+static char *addressUndoText = NULL;
+
+static void pushAddressUndo(void)
+{
+    char *copy = strdup(searchBar.text ? searchBar.text : "");
+    if (!copy)
+        return;
+    free(addressUndoText);
+    addressUndoText = copy;
+}
+
 static void updateAddressTexture(void)
 {
     SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, searchBar.text,
@@ -103,6 +117,7 @@ static void textInput(SDL_Event event)
     SDL_Keymod mods = SDL_GetModState();
     if (searchBar.r1 == 1 && !(mods & KMOD_CTRL))
     {
+        pushAddressUndo();
         if (searchBar.selected)
             clearSearchBarText();
 
@@ -148,6 +163,7 @@ static void keyDown(SDL_Event event, int *running)
     {
         if (event.key.keysym.scancode == SDL_SCANCODE_BACKSPACE)
         {
+            pushAddressUndo();
             if (searchBar.selected)
             {
                 clearSearchBarText();
@@ -205,6 +221,62 @@ static void keyDown(SDL_Event event, int *running)
                 url = strdup(searchBar.text);
             if (url)
                 navigateTab(currentTab, url);
+        }
+
+        if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_a)
+        {
+            if (searchBar.text && searchBar.text[0])
+                searchBar.selected = 1;
+        }
+
+        if ((event.key.keysym.mod & KMOD_CTRL) && !(event.key.keysym.mod & KMOD_SHIFT) &&
+            key == SDLK_c)
+        {
+            if (searchBar.text)
+                SDL_SetClipboardText(searchBar.text);
+        }
+
+        if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_x)
+        {
+            if (searchBar.text)
+                SDL_SetClipboardText(searchBar.text);
+            pushAddressUndo();
+            clearSearchBarText();
+        }
+
+        if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_v)
+        {
+            char *clip = SDL_GetClipboardText();
+            if (clip && clip[0])
+            {
+                pushAddressUndo();
+                if (searchBar.selected)
+                    clearSearchBarText();
+
+                size_t len = strlen(searchBar.text);
+                size_t clipLen = strlen(clip);
+                char *txt = realloc(searchBar.text, len + clipLen + 1);
+                if (txt)
+                {
+                    searchBar.text = txt;
+                    strcat(searchBar.text, clip);
+                    updateAddressTexture();
+                }
+            }
+            SDL_free(clip);
+        }
+
+        if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_z)
+        {
+            if (addressUndoText)
+            {
+                char *previous = strdup(searchBar.text ? searchBar.text : "");
+                free(searchBar.text);
+                searchBar.text = addressUndoText;
+                addressUndoText = previous;
+                searchBar.selected = 0;
+                updateAddressTexture();
+            }
         }
     }
 

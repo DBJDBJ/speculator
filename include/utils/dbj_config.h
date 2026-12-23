@@ -19,6 +19,9 @@ typedef struct
     int reset_log_on_start;
     char semver[32];
     char copyright[128];
+    /* Nonzero: the first tab opens on pages/chapter.html, the local
+       test-pages list, instead of a blank New Tab. */
+    int load_local_tests;
 } DbjConfig;
 
 extern DbjConfig dbj_config;

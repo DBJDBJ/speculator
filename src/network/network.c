@@ -136,6 +136,28 @@ char *resolveURL(const char *base, const char *href)
     if (strstr(href, "://"))
         return strdup(href);
 
+    /* Speculator's own file:// convention (file://pages/default0.html) is
+       not a valid RFC 8089 file URL -- fetchUrlSync() above loads it by
+       stripping the "file://" prefix and opening the rest as a plain
+       relative path, so libcurl's strict URL parser rejects it as a base
+       (CURLUE_BAD_FILE_URL) before it ever gets to resolve href against
+       it. Resolve file:// bases the same simple way they're loaded,
+       instead of through the URL API below. */
+    if (!strncasecmp(base, "file://", 7))
+    {
+        const char *basePath = base + 7;
+        const char *lastSlash = strrchr(basePath, '/');
+        size_t dirLen = lastSlash ? (size_t)(lastSlash - basePath + 1) : 0;
+
+        char *resolved = malloc(7 + dirLen + strlen(href) + 1);
+        if (!resolved)
+            return NULL;
+        memcpy(resolved, "file://", 7);
+        memcpy(resolved + 7, basePath, dirLen);
+        strcpy(resolved + 7 + dirLen, href);
+        return resolved;
+    }
+
     CURLU *u = curl_url();
     char *out = NULL, *result = NULL;
 
