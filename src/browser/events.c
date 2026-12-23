@@ -7,6 +7,8 @@
 #include "utils/mouse.h"
 #include "utils/dbj_browser_log.h"
 
+#include <dbj_defer.h>
+
 static int draggingScrollbar = 0;
 static int dragStartMouseY = 0;
 static int dragStartScrollY = 0;
@@ -31,13 +33,13 @@ static void updateAddressTexture(void)
                                                   (SDL_Color){205, 205, 205, 255});
     if (!surface)
         return;
+    defer { SDL_FreeSurface(surface); }
 
     SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
     SDL_DestroyTexture(searchBar.t2);
     searchBar.t2 = texture;
     searchBar.tw = surface->w;
     searchBar.th = surface->h;
-    SDL_FreeSurface(surface);
     SHOW_SEARCH_SUGGESTION = 1;
     selectedSuggestion = -1;
 }
@@ -159,6 +161,7 @@ static void addressBarCut(void)
 static void addressBarPaste(void)
 {
     char *clip = SDL_GetClipboardText();
+    defer { SDL_free(clip); }
     if (clip && clip[0])
     {
         pushAddressUndo();
@@ -175,7 +178,6 @@ static void addressBarPaste(void)
             updateAddressTexture();
         }
     }
-    SDL_free(clip);
 }
 
 static void addressBarUndo(void)
@@ -398,9 +400,9 @@ static void copyParsedHTML(void)
         return;
     }
     char *html = htmlResult.SerializedHtmlPtr_OK.my_value;
+    defer { free(html); }
     if (SDL_SetClipboardText(html) < 0)
         DBJ_ERR_LOG("Failed to copy parsed HTML: %s", SDL_GetError());
-    free(html);
 }
 
 /* Right-click context menus: one shared renderer/hit-test for a small
@@ -474,8 +476,8 @@ static void rebuildContextMenuTextures(void)
                                                       (SDL_Color){225, 225, 225, 255});
         if (!surface)
             continue;
+        defer { SDL_FreeSurface(surface); }
         contextMenuTextures[row] = SDL_CreateTextureFromSurface(renderer, surface);
-        SDL_FreeSurface(surface);
     }
 }
 
@@ -692,10 +694,10 @@ static void mouseDown(SDL_Event event, int *running)
     char *suggestion = suggestionAt(x, y);
     if (suggestion)
     {
-        if (currentTab)
+        int taken = currentTab != NULL;
+        defer { if (!taken) free(suggestion); }
+        if (taken)
             navigateTab(currentTab, suggestion);
-        else
-            free(suggestion);
         SHOW_SEARCH_SUGGESTION = 0;
         selectedSuggestion = -1;
         return;

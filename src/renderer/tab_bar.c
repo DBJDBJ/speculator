@@ -1,6 +1,9 @@
 #include "browser/tabs.h"
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
+
+#include <dbj_defer.h>
+
 #include <math.h>
 
 ImageElms borderIcons = {
@@ -34,10 +37,10 @@ static void drawLoadingIndicator(SDL_Rect area)
         SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_bold, "*", tab_fg);
         if (!surface)
             return;
+        defer { SDL_FreeSurface(surface); }
         glyph = SDL_CreateTextureFromSurface(renderer, surface);
         glyphW = surface->w;
         glyphH = surface->h;
-        SDL_FreeSurface(surface);
     }
     if (!glyph)
         return;

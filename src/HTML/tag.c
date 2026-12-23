@@ -21,13 +21,13 @@ static void appendClasses(TagNode *tag, const char *value, int length)
         ContentNode *entry = malloc(sizeof(*entry));
         if (!entry)
             return;
+        int entryOk = 0;
+        defer { if (!entryOk) free(entry); }
         entry->len = i - start;
         entry->content = strndup(value + start, entry->len);
         if (!entry->content)
-        {
-            free(entry);
             return;
-        }
+        entryOk = 1;
         entry->next = tag->classes;
         tag->classes = entry;
     }
@@ -94,6 +94,8 @@ void parseTag(TagNode *tag)
         v[vInd] = '\0';
 
         char *attrName = SDL_strdup(v);
+        int attrOwned = 0;
+        defer { if (!attrOwned) SDL_free(attrName); }
 
         v[0] = '\0';
         vInd = 0;
@@ -127,10 +129,7 @@ void parseTag(TagNode *tag)
                     vLen *= 2;
                     char *vr = realloc(v, vLen);
                     if (!vr)
-                    {
-                        SDL_free(attrName);
                         return;
-                    }
                     v = vr;
                 }
                 v[vInd++] = tag->content[ind];
@@ -144,6 +143,7 @@ void parseTag(TagNode *tag)
         v[vInd] = '\0';
 
         char *attrValue = SDL_strdup(v);
+        defer { if (!attrOwned) SDL_free(attrValue); }
 
         if (!tag->attributes)
         {
@@ -151,8 +151,6 @@ void parseTag(TagNode *tag)
             if (dbj_result_is_err(hashmapResult))
             {
                 DBJ_ERR_LOG("createHashmap failed: %s", dbj_result_message(HashMapPtr, hashmapResult));
-                SDL_free(attrName);
-                SDL_free(attrValue);
                 break;
             }
             tag->attributes = hashmapResult.HashMapPtr_OK.my_value;
@@ -162,10 +160,9 @@ void parseTag(TagNode *tag)
         if (dbj_result_is_err(insertResult))
         {
             DBJ_ERR_LOG("insertIntoHashmap failed: %s", dbj_result_message(HashEntryPtr, insertResult));
-            SDL_free(attrName);
-            SDL_free(attrValue);
             break;
         }
+        attrOwned = 1;
 
         if (vInd > 0 && !strcasecmp(attrName, "href"))
         {

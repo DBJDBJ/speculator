@@ -45,6 +45,8 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
     currentWord[currentWordIndex] = '\0';
 
     CSSBlockNode *list = NULL;
+    int ok = 0;
+    defer { if (!ok) freeCSS(list); }
     CSSBlockNode *listTail = NULL;
 
     int newLine = 1;
@@ -102,12 +104,12 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
             currentWord[currentWordIndex] = '\0';
             if (!temp)
                 goto failed;
+            int tempOk = 0;
+            defer { if (!tempOk) free(temp); }
             temp->name = strdup(currentWord);
             if (!temp->name)
-            {
-                free(temp);
                 goto failed;
-            }
+            tempOk = 1;
 
             currentWordIndex = 0;
             currentWord[0] = '\0';
@@ -203,10 +205,10 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
         continue;
     }
 
+    ok = 1;
     return CSSBlockNodePtr_make_ok(list);
 
 failed:
-    freeCSS(list);
     return CSSBlockNodePtr_make_err_coded(__func__, "failed to allocate CSS parse storage", CSS_PARSER_ERR_ALLOC_FAILED);
 }
 
@@ -230,12 +232,12 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
                 CSSBlockNode *temp = calloc(1, sizeof(*temp));
                 if (!temp)
                     return final;
+                int tempOk = 0;
+                defer { if (!tempOk) free(temp); }
                 temp->name = strdup(child->name);
                 if (!temp->name)
-                {
-                    free(temp);
                     return final;
-                }
+                tempOk = 1;
                 temp->length = child->length;
                 if (child->content && child->length)
                     temp->content = child->content;

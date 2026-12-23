@@ -1,8 +1,11 @@
-#include <stdlib.h>
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 #include "renderer/suggestions.h"
 #include "browser/tabs.h"
+
+#include <dbj_defer.h>
+
+#include <stdlib.h>
 
 ImageElms searchIcons = {
     .src1 = "assets/icons/back.png",
@@ -267,12 +270,12 @@ static void renderSearchSuggestion(void)
             SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, filtered[i], tab_fg);
             if (!surface)
                 continue;
+            defer { SDL_FreeSurface(surface); }
             SDL_DestroyTexture(textures[i]);
             textures[i] = SDL_CreateTextureFromSurface(renderer, surface);
             widths[i] = surface->w;
             heights[i] = surface->h;
             labels[i] = textures[i] ? filtered[i] : NULL;
-            SDL_FreeSurface(surface);
         }
         r.w = widths[i];
         r.h = heights[0];

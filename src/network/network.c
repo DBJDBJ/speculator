@@ -1,5 +1,8 @@
 #include "network/network.h"
 #include <curl/curl.h>
+
+#include <dbj_defer.h>
+
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -75,11 +78,14 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
 
     if (!curl)
         return NULL;
+    defer { curl_easy_cleanup(curl); }
 
     Response response = {
         .data = NULL,
         .size = 0
     };
+    int ok = 0;
+    defer { if (!ok) free(response.data); }
 
     curl_easy_setopt(curl, CURLOPT_URL, url);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeResponse);
@@ -100,14 +106,10 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
     if (result == CURLE_OK)
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, statusOut);
 
-    curl_easy_cleanup(curl);
-
     if (result != CURLE_OK)
-    {
-        free(response.data);
         return NULL;
-    }
 
+    ok = 1;
     return response.data;
 }
 
@@ -121,6 +123,7 @@ static char *errorPage(const char *url, const char *detail)
     char *safeUrl = malloc(len);
     if (!safeUrl)
         return NULL;
+    defer { free(safeUrl); }
     size_t j = 0;
     for (size_t i = 0; url[i]; i++)
         if (url[i] != '<' && url[i] != '>')
@@ -132,7 +135,6 @@ static char *errorPage(const char *url, const char *detail)
     char *html = malloc(needed);
     if (html)
         snprintf(html, needed, fmt, safeUrl, detail);
-    free(safeUrl);
     return html;
 }
 
@@ -169,16 +171,16 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
     }
 
     CURLU *u = curl_url();
-    char *out = NULL, *result = NULL;
+    defer { curl_url_cleanup(u); }
+    char *out = NULL;
+    defer { curl_free(out); }
+    char *result = NULL;
 
     if (u &&
         curl_url_set(u, CURLUPART_URL, base, CURLU_GUESS_SCHEME) == CURLUE_OK &&
         curl_url_set(u, CURLUPART_URL, href, 0) == CURLUE_OK &&
         curl_url_get(u, CURLUPART_URL, &out, 0) == CURLUE_OK)
         result = strdup(out);
-
-    curl_free(out);
-    curl_url_cleanup(u);
 
     if (!result)
         return ResolvedUrlPtr_make_err_coded(__func__, "failed to resolve URL", RESOLVE_ERR_CURL_FAILED);
@@ -190,6 +192,7 @@ static char *readLocalFile(const char *path)
     FILE *file = fopen(path, "r");
     if (!file)
         return NULL;
+    defer { fclose(file); }
 
     long length = -1;
     if (fseek(file, 0, SEEK_END) == 0)
@@ -205,7 +208,6 @@ static char *readLocalFile(const char *path)
             content[count] = '\0';
         }
     }
-    fclose(file);
     return content;
 }
 
@@ -232,10 +234,11 @@ char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
     char *body = fetchSite(target, cancelled, &status);
     if (!body)
         return errorPage(url, "Could not connect");
+    int ok = status == 200;
+    defer { if (!ok) free(body); }
 
-    if (status != 200)
+    if (!ok)
     {
-        free(body);
         char detail[32];
         snprintf(detail, sizeof(detail), "HTTP %ld", status);
         return errorPage(url, detail);

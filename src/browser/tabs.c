@@ -39,6 +39,8 @@ static void cancelTabLoad(Tab *tab)
 
 static void finishTabLoad(TabLoad *load, Tab *tab)
 {
+    defer { free(load->page.src); free(load); }
+
     SDL_WaitThread(load->thread, NULL);
     if (tab)
     {
@@ -56,8 +58,6 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
     {
         freePage(&load->page);
     }
-    free(load->page.src);
-    free(load);
 }
 
 static void collectCancelledLoads(int wait)
@@ -90,18 +90,19 @@ void updateTabLoads(void)
 
 static void pushHistory(char ***stack, int *count, int *cap, char *url)
 {
+    int taken = 0;
+    defer { if (!taken) free(url); }
+
     if (*count == *cap)
     {
         int newCap = *cap ? *cap * 2 : 8;
         char **grown = realloc(*stack, newCap * sizeof(char *));
         if (!grown)
-        {
-            free(url);
             return;
-        }
         *stack = grown;
         *cap = newCap;
     }
+    taken = 1;
     (*stack)[(*count)++] = url;
 }
 
@@ -137,9 +138,8 @@ static SDL_Texture *loadTabTexture(SDL_Surface *surface)
 {
     if (!surface)
         return NULL;
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_FreeSurface(surface);
-    return texture;
+    defer { SDL_FreeSurface(surface); }
+    return SDL_CreateTextureFromSurface(renderer, surface);
 }
 
 void addTab(const char *title, const char *logoSrc)
@@ -198,17 +198,18 @@ void addTab(const char *title, const char *logoSrc)
 
 void navigateTab(Tab *tab, char *url)
 {
+    int taken = 0;
+    defer { if (!taken) free(url); }
+
     if (!tab || !url || (tab->load && strcmp(url, tab->src) == 0))
-    {
-        free(url);
         return;
-    }
 
     pushHistory(&tab->backStack, &tab->backCount, &tab->backCap, tab->src);
     clearHistory(tab->forwardStack, &tab->forwardCount);
 
     cancelTabLoad(tab);
     freePage(tab);
+    taken = 1;
     tab->src = url;
     tab->state = TAB_UNINITIALIZED;
 }
@@ -255,8 +256,8 @@ static int loadTab(void *arg)
 {
     TabLoad *load = arg;
     char *source = fetchUrlSync(load->page.src, &load->cancelled);
+    defer { free(source); }
     createDOM(source, &load->page, &load->cancelled);
-    free(source);
     atomic_store(&load->finished, 1);
     return 0;
 }

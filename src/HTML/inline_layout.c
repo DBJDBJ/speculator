@@ -1,5 +1,7 @@
 #include "HTML/formatting.h"
 
+#include <dbj_defer.h>
+
 static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
 {
     int i = 0;
@@ -12,6 +14,7 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
     char *currentWord = malloc(maxlen);
     if (!currentWord)
         return NULL;
+    defer { free(currentWord); }
     currentWord[0] = '\0';
 
     while (i <= len)
@@ -23,13 +26,13 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
                 currentWord[wordlen] = '\0';
 
                 SDL_Surface *s = TTF_RenderUTF8_Blended(font, currentWord, fg);
+                int sOwned = 0;
+                defer { if (!sOwned) SDL_FreeSurface(s); }
 
                 Text *node = malloc(sizeof(*node));
                 if (!node)
-                {
-                    SDL_FreeSurface(s);
                     break;
-                }
+                sOwned = 1;
 
                 node->content = SDL_strdup(currentWord);
                 if (s)
@@ -76,7 +79,6 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
         currentWord[wordlen++] = content[i];
         i++;
     }
-    free(currentWord);
     return text;
 }
 
@@ -127,11 +129,10 @@ static void loadText(TagNode *tag)
         font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", CSSPX(tag, fontsize));
     }
 
-    if (font)
-    {
-        tag->text = parseText(tag->content, font, tag->style.color);
-        TTF_CloseFont(font);
-    }
+    if (!font)
+        return;
+    defer { TTF_CloseFont(font); }
+    tag->text = parseText(tag->content, font, tag->style.color);
 }
 
 static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitContent)
@@ -181,6 +182,8 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
         PositionedWord *wd = calloc(1, sizeof(*wd));
         if (!wd)
             return;
+        int wdOwned = 0;
+        defer { if (!wdOwned) free(wd); }
 
         wd->word = word;
         wd->layout.w = word->width;
@@ -192,10 +195,7 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
                 line->lastWord->next = NULL;
             LineNode *l = calloc(1, sizeof(*l));
             if (!l)
-            {
-                free(wd);
                 return;
-            }
             parent->lastLine = l;
             line->next = l;
             line = l;
@@ -207,6 +207,7 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
             if (line->lastWord)
                 line->lastWord->next = wd;
         }
+        wdOwned = 1;
 
         if (line->text)
         {

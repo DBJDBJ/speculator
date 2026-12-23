@@ -17,13 +17,13 @@ static int appendToken(ItemNode **head, ItemNode **tail, const char *content,
     ItemNode *token = calloc(1, sizeof(*token));
     if (!token)
         return 0;
+    int ok = 0;
+    defer { if (!ok) free(token); }
 
     token->content = strdup(content);
     if (!token->content)
-    {
-        free(token);
         return 0;
-    }
+    ok = 1;
 
     token->isText = isText;
     token->isClosing = isClosing;
@@ -51,6 +51,8 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     int i = 0;
     size_t length = strlen(file_content);
     ItemNode *tokens = NULL;
+    int ok = 0;
+    defer { if (!ok) freeTokens(tokens); }
     ItemNode *lastToken = NULL;
 
     int isTag = 0;
@@ -218,9 +220,9 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
         i++;
     }
 
+    ok = 1;
     return ItemNodePtr_make_ok(tokens);
 
 failed:
-    freeTokens(tokens);
     return ItemNodePtr_make_err_coded(__func__, "failed to allocate HTML token storage", TOKENIZER_ERR_ALLOC_FAILED);
 }

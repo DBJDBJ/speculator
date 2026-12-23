@@ -102,6 +102,7 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
         for (const StyleNode *node = styles; node; node = node->next)
             ordered[i++] = node;
     }
+    defer { free(ordered); }
 
     int ok = appendHTMLString(buffer, "<style>\n");
     for (size_t i = count; ok && i > 0; i--)
@@ -128,7 +129,6 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
     if (ok)
         ok = appendHTMLString(buffer, "</style>\n");
 
-    free(ordered);
     return ok;
 }
 

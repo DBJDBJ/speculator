@@ -6,6 +6,8 @@
 #include "HTML/tokenizer.h"
 #include "utils/dbj_browser_log.h"
 
+#include <dbj_defer.h>
+
 static void freeContentNodes(ContentNode *nodes, int ownsContent)
 {
     while (nodes)
@@ -91,6 +93,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
 
         char *href = getFromHashmap(tag->attributes, "href");
         char *url = NULL;
+        defer { free(url); }
         if (href)
         {
             ResolvedUrlPtrResult resolved = resolveURL(tab->src, href);
@@ -101,7 +104,6 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
         }
         text->contentStorage = url ? fetchUrlSync(url, cancelled) : NULL;
         text->content = text->contentStorage;
-        free(url);
         tag->child = text;
     }
     else if (strcasecmp(tag->name, "style"))
@@ -129,9 +131,9 @@ static int updateTitle(Tab *tab, TagNode *parent)
     TTF_Font *font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", BORDER_ICON_H + 1);
     if (!font)
         return 0;
+    defer { TTF_CloseFont(font); }
     SDL_Surface *title = TTF_RenderUTF8_Blended(font, parent->child->content,
                                                (SDL_Color){255, 255, 255, 255});
-    TTF_CloseFont(font);
     if (!title)
         return 0;
     SDL_FreeSurface(tab->titleSurface);
@@ -225,8 +227,8 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
             continue;
         }
         CSSBlockNode *rules = rulesResult.CSSBlockNodePtr_OK.my_value;
+        defer { freeCSS(rules); }
         tab->CSOM = insertToCSS(tab->CSOM, rules);
-        freeCSS(rules);
     }
     applyCSOMtoDOM(tab->DOM, tab->CSOM);
     parseCSS(tab->DOM);
@@ -246,8 +248,8 @@ void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
     }
 
     ItemNode *tokens = tokensResult.ItemNodePtr_OK.my_value;
+    defer { freeTokens(tokens); }
     int built = buildDOM(tab, tokens, cancelled);
-    freeTokens(tokens);
     if (!built)
     {
         if (!cancelled || !atomic_load(cancelled))
