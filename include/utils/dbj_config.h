@@ -1,0 +1,31 @@
+#ifndef DBJ_CONFIG_H
+#define DBJ_CONFIG_H
+
+/*
+    dbj_config.h -- speculator.ini, read once at startup.
+
+    speculator.ini sits in the process's current working directory
+    (make run launches from the repo root, so that is where it lands --
+    same assumption dbj_browser_log.h makes about speculator.log). A
+    missing file, a missing key, or a value that fails to parse all
+    leave dbj_config at the default already set below -- never a
+    crash, never a magic/invalid value.
+*/
+
+typedef struct
+{
+    /* Nonzero: speculator.log is truncated at startup. Zero: appended
+       to, across runs. */
+    int reset_log_on_start;
+    char semver[32];
+    char copyright[128];
+} DbjConfig;
+
+extern DbjConfig dbj_config;
+
+/* Call once, before anything logs -- the very first statement of
+   main(), so every DBJ_LOG/DBJ_ERR_LOG call anywhere in the program,
+   including the very first one, sees the real config. */
+void dbj_config_load(void);
+
+#endif // DBJ_CONFIG_H

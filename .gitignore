@@ -69,6 +69,7 @@ config.status
 # pages/
 # Local application executable
 /speculator
+/speculator.log
 
 # corelib smoke test binary, and its ini copied alongside it (built to
 # repo root via DBJ_BUILDS)

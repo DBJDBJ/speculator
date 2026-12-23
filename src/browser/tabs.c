@@ -2,6 +2,7 @@
 #include "HTML/parser.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
+#include "utils/dbj_browser_log.h"
 #include <stdatomic.h>
 
 Tab *tabHead = NULL;
@@ -143,7 +144,7 @@ void addTab(const char *title, const char *logoSrc)
     Tab *tab = calloc(1, sizeof(*tab));
     if (!tab)
     {
-        fprintf(stderr, "addTab: failed to allocate tab\n");
+        DBJ_ERR_LOG("addTab: failed to allocate tab");
         return;
     }
 
@@ -151,7 +152,7 @@ void addTab(const char *title, const char *logoSrc)
     tab->titleTexture = loadTabTexture(TTF_RenderUTF8_Blended(poppins_bold, title, tab_fg));
     if (!tab->titleTexture)
     {
-        fprintf(stderr, "addTab: failed to create title texture: %s\n", SDL_GetError());
+        DBJ_ERR_LOG("addTab: failed to create title texture: %s", SDL_GetError());
         destroyTab(tab);
         return;
     }
@@ -166,7 +167,7 @@ void addTab(const char *title, const char *logoSrc)
         tab->logoTexture = loadTabTexture(IMG_Load(logoSrc));
         if (!tab->logoTexture)
         {
-            fprintf(stderr, "addTab: failed to load logo '%s': %s\n", logoSrc, IMG_GetError());
+            DBJ_ERR_LOG("addTab: failed to load logo '%s': %s", logoSrc, IMG_GetError());
             destroyTab(tab);
             return;
         }
@@ -175,7 +176,7 @@ void addTab(const char *title, const char *logoSrc)
     tab->src = calloc(1, 1);
     if (!tab->src)
     {
-        fprintf(stderr, "addTab: failed to allocate URL\n");
+        DBJ_ERR_LOG("addTab: failed to allocate URL");
         destroyTab(tab);
         return;
     }
@@ -188,6 +189,8 @@ void addTab(const char *title, const char *logoSrc)
         tabHead = tab;
     tabTail = tab;
     currentTab = tab;
+
+    DBJ_LOG("addTab: new tab ready, title='%s'", title);
 }
 
 void navigateTab(Tab *tab, char *url)

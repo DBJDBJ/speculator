@@ -2,6 +2,8 @@
 #include "browser/tabs.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
+#include "utils/dbj_browser_log.h"
+#include "utils/dbj_config.h"
 
 static void drawFrame(void)
 {
@@ -29,6 +31,9 @@ static void drawFrame(void)
 
 int main(void)
 {
+    dbj_config_load();
+    DBJ_LOG("speculator %s (%s) starting", dbj_config.semver, dbj_config.copyright);
+
     srand(1000);
     if (!initRenderer())
     {

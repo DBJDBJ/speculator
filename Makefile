@@ -1,7 +1,10 @@
-CC = gcc
-CPPFLAGS += -Iinclude
+CC = gcc-15
+# -std=c23 is strict ISO C, which hides glibc's POSIX/BSD extensions
+# (strncasecmp, strdup, ...) used throughout src/ -- restore them here,
+# once, rather than in every .c file that happens to need one.
+CPPFLAGS += -Iinclude -Icorelib -D_DEFAULT_SOURCE
 CFLAGS ?= -g
-CFLAGS += -std=gnu11 -Wall -pthread
+CFLAGS += -std=c23 -Wall -pthread
 LDLIBS += -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lm -lcurl -pthread
 
 SRC_DIR := src
