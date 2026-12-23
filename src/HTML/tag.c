@@ -1,11 +1,12 @@
 #include "HTML/parser.h"
 #include "utils/dbj_browser_log.h"
+#include "utils/dbj_tab_pool.h"
 
 #include <dbj_defer.h>
 
 #include <stdlib.h>
 
-static void appendClasses(TagNode *tag, const char *value, int length)
+static void appendClasses(TagNode *tag, dbj_tlsf_pool *pool, const char *value, int length)
 {
     int i = 0;
     while (i < length)
@@ -18,13 +19,13 @@ static void appendClasses(TagNode *tag, const char *value, int length)
         if (start == i)
             break;
 
-        ContentNode *entry = malloc(sizeof(*entry));
+        ContentNode *entry = tabAlloc(pool, sizeof(*entry));
         if (!entry)
             return;
         int entryOk = 0;
-        defer { if (!entryOk) free(entry); }
+        defer { if (!entryOk) tabFree(pool, entry); }
         entry->len = i - start;
-        entry->content = strndup(value + start, entry->len);
+        entry->content = tabStrndup(pool, value + start, entry->len);
         if (!entry->content)
             return;
         entryOk = 1;
@@ -33,7 +34,7 @@ static void appendClasses(TagNode *tag, const char *value, int length)
     }
 }
 
-void parseTag(TagNode *tag)
+void parseTag(TagNode *tag, dbj_tlsf_pool *pool)
 {
     if (tag->isText)
         return;
@@ -53,7 +54,7 @@ void parseTag(TagNode *tag)
             break;
         }
     }
-    tag->name = strndup(start, length);
+    tag->name = tabStrndup(pool, start, length);
 
     if (!tag->content[0] || tag->content[0] == '>')
         return;
@@ -93,9 +94,9 @@ void parseTag(TagNode *tag)
 
         v[vInd] = '\0';
 
-        char *attrName = SDL_strdup(v);
+        char *attrName = tabStrdup(pool, v);
         int attrOwned = 0;
-        defer { if (!attrOwned) SDL_free(attrName); }
+        defer { if (!attrOwned) tabFree(pool, attrName); }
 
         v[0] = '\0';
         vInd = 0;
@@ -142,12 +143,12 @@ void parseTag(TagNode *tag)
         int attrLen = vInd;
         v[vInd] = '\0';
 
-        char *attrValue = SDL_strdup(v);
-        defer { if (!attrOwned) SDL_free(attrValue); }
+        char *attrValue = tabStrdup(pool, v);
+        defer { if (!attrOwned) tabFree(pool, attrValue); }
 
         if (!tag->attributes)
         {
-            HashMapPtrResult hashmapResult = createHashmap();
+            HashMapPtrResult hashmapResult = createHashmap(pool);
             if (dbj_result_is_err(hashmapResult))
             {
                 DBJ_ERR_LOG("createHashmap failed: %s", dbj_result_message(HashMapPtr, hashmapResult));
@@ -156,7 +157,7 @@ void parseTag(TagNode *tag)
             tag->attributes = hashmapResult.HashMapPtr_OK.my_value;
         }
 
-        HashEntryPtrResult insertResult = insertIntoHashmap(tag->attributes, attrName, attrValue);
+        HashEntryPtrResult insertResult = insertIntoHashmap(tag->attributes, pool, attrName, attrValue);
         if (dbj_result_is_err(insertResult))
         {
             DBJ_ERR_LOG("insertIntoHashmap failed: %s", dbj_result_message(HashEntryPtr, insertResult));
@@ -177,7 +178,7 @@ void parseTag(TagNode *tag)
 
         if (vInd > 0 && !strcasecmp(attrName, "class"))
         {
-            appendClasses(tag, attrValue, attrLen);
+            appendClasses(tag, pool, attrValue, attrLen);
         }
     }
 }

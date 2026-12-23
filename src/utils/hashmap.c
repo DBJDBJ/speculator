@@ -1,10 +1,10 @@
 #include "utils/hashmap.h"
+#include "utils/dbj_tab_pool.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <strings.h>
 #include <stdlib.h>
-#include <SDL2/SDL_stdinc.h>
 
 /* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
    flag: this file transitively pulls in other headers that also
@@ -16,11 +16,11 @@
 DBJ_MAKERESULT_IMPL(HashMapPtr);
 DBJ_MAKERESULT_IMPL(HashEntryPtr);
 
-HashMapPtrResult createHashmap(void)
+HashMapPtrResult createHashmap(dbj_tlsf_pool *pool)
 {
-    HashMap *hashmap = calloc(1, sizeof(HashMap));
+    HashMap *hashmap = tabCalloc(pool, 1, sizeof(HashMap));
     if (!hashmap)
-        return HashMapPtr_make_err_coded(__func__, "calloc failed for HashMap", HASHMAP_ERR_ALLOC_FAILED);
+        return HashMapPtr_make_err_coded(__func__, "pool alloc failed for HashMap", HASHMAP_ERR_ALLOC_FAILED);
     return HashMapPtr_make_ok(hashmap);
 }
 
@@ -37,14 +37,14 @@ uint64_t hashString(const char *str)
     return hash;
 }
 
-HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, char *key, char *value)
+HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, dbj_tlsf_pool *pool, char *key, char *value)
 {
     if (!hashmap || !key || !value)
         return HashEntryPtr_make_err_coded(__func__, "null hashmap, key or value", HASHMAP_ERR_INVALID_ARGS);
     int index = hashString(key) % HASHMAP_SIZE;
-    HashEntry *entry = calloc(1, sizeof(HashEntry));
+    HashEntry *entry = tabCalloc(pool, 1, sizeof(HashEntry));
     if (!entry)
-        return HashEntryPtr_make_err_coded(__func__, "calloc failed for HashEntry", HASHMAP_ERR_ALLOC_FAILED);
+        return HashEntryPtr_make_err_coded(__func__, "pool alloc failed for HashEntry", HASHMAP_ERR_ALLOC_FAILED);
     entry->key = key;
     entry->value = value;
 
@@ -69,22 +69,3 @@ char* getFromHashmap(HashMap* hashmap, char* key){
     return NULL;
 }
 
-void freeHashmap(HashMap *hashmap)
-{
-    if (!hashmap)
-        return;
-
-    for (size_t i = 0; i < HASHMAP_SIZE; i++)
-    {
-        HashEntry *entry = hashmap->entries[i];
-        while (entry)
-        {
-            HashEntry *next = entry->next;
-            SDL_free(entry->key);
-            SDL_free(entry->value);
-            free(entry);
-            entry = next;
-        }
-    }
-    free(hashmap);
-}

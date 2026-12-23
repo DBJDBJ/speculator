@@ -5,35 +5,26 @@
 #include "renderer/renderer.h"
 #include "HTML/tokenizer.h"
 #include "utils/dbj_browser_log.h"
+#include "utils/dbj_tab_pool.h"
 
 #include <dbj_defer.h>
 
-static void freeContentNodes(ContentNode *nodes, int ownsContent)
-{
-    while (nodes)
-    {
-        ContentNode *next = nodes->next;
-        if (ownsContent)
-            free(nodes->content);
-        free(nodes);
-        nodes = next;
-    }
-}
-
-static void freeDOM(TagNode *node)
+/* classes, styleContentNodes, attributes and the TagNode itself all
+   come out of tab->pool now, and are reclaimed in one shot when the
+   pool is destroyed below -- walking the tree to free them one at a
+   time would be pointless work undone by that single destroy. text
+   and contentStorage are the two fields still sourced from the plain
+   heap (word/glyph layout stays off the pool by design; contentStorage
+   is handed over from the tokenizer's own heap buffer), so those are
+   the only ones a teardown walk still has to release. */
+static void freeDOMLeaves(TagNode *node)
 {
     while (node)
     {
-        TagNode *next = node->next;
-        freeDOM(node->child);
+        freeDOMLeaves(node->child);
         freeText(node->text);
-        freeContentNodes(node->classes, 1);
-        freeContentNodes(node->styleContentNodes, 0);
-        freeHashmap(node->attributes);
-        free(node->name);
         free(node->contentStorage);
-        free(node);
-        node = next;
+        node = node->next;
     }
 }
 
@@ -44,9 +35,8 @@ void freePage(Tab *tab)
     tab->LAYOUT = NULL;
     tab->hoveredElement = NULL;
 
-    freeDOM(tab->DOM);
+    freeDOMLeaves(tab->DOM);
     tab->DOM = NULL;
-    freeCSS(tab->CSOM);
     tab->CSOM = NULL;
     while (tab->stylenodes)
     {
@@ -55,6 +45,8 @@ void freePage(Tab *tab)
         free(style->normalizedCSS);
         free(style);
     }
+
+    tabPoolDestroy(&tab->pool, &tab->poolBlock);
 
     SDL_FreeSurface(tab->titleSurface);
     tab->titleSurface = NULL;
@@ -87,7 +79,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
         if (!rel || strcasecmp(rel, "stylesheet"))
             return 1;
 
-        TagNode *text = calloc(1, sizeof(*text));
+        TagNode *text = tabCalloc(&tab->pool, 1, sizeof(*text));
         if (!text)
             return 0;
 
@@ -159,7 +151,7 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
         if (cancelled && atomic_load(cancelled))
             return 0;
 
-        TagNode *tag = calloc(1, sizeof(*tag));
+        TagNode *tag = tabCalloc(&tab->pool, 1, sizeof(*tag));
         if (!tag)
             return 0;
 
@@ -169,7 +161,7 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
         tag->contentStorage = token->content;
         token->content = NULL;
         tag->content = tag->contentStorage;
-        parseTag(tag);
+        parseTag(tag, &tab->pool);
 
         if (!tab->DOM)
         {
@@ -193,7 +185,17 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
             int titleReady = updateTitle(tab, parent);
             parent = closingParent(parent, tag->name);
             if (tag->isClosing)
-                freeDOM(tag);
+            {
+                /* A closing tag is a standalone marker, never linked
+                   into the tree: parseTag returns right after setting
+                   its name for one of these, so name and
+                   contentStorage are the only two fields it can have
+                   acquired. Release both now instead of waiting for
+                   the tab's pool to be torn down at page end. */
+                free(tag->contentStorage);
+                tabFree(&tab->pool, tag->name);
+                tabFree(&tab->pool, tag);
+            }
             if (!titleReady)
                 return 0;
         }
@@ -228,9 +230,9 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
         }
         CSSBlockNode *rules = rulesResult.CSSBlockNodePtr_OK.my_value;
         defer { freeCSS(rules); }
-        tab->CSOM = insertToCSS(tab->CSOM, rules);
+        tab->CSOM = insertToCSS(tab->CSOM, rules, &tab->pool);
     }
-    applyCSOMtoDOM(tab->DOM, tab->CSOM);
+    applyCSOMtoDOM(tab->DOM, tab->CSOM, &tab->pool);
     parseCSS(tab->DOM);
 }
 

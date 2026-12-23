@@ -3,6 +3,8 @@
 
 #include "HTML/layout.h"
 
+#include <dbj_tlsf_pool.h>
+
 typedef struct TagNode TagNode;
 typedef struct CSSBlockNode CSSBlockNode;
 
@@ -33,6 +35,8 @@ typedef struct Tab{
     CSSBlockNode* CSOM;
     LayoutNode* LAYOUT;
     LayoutNode* layoutAllocations;
+    dbj_tlsf_pool pool;
+    void* poolBlock;
     char** backStack;
     int backCount;
     int backCap;
