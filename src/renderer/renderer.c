@@ -36,11 +36,26 @@ int initRenderer(void)
     SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "0"); // allow native backing pixels
     SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
 
-    SDL_Init(0);
+    SDL_Init(SDL_INIT_VIDEO);
     IMG_Init(IMG_INIT_PNG);
     TTF_Init();
 
-    window = SDL_CreateWindow("DBJ Speculator", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, WINDOW_W, WINDOW_H, SDL_WINDOW_MAXIMIZED | SDL_WINDOW_RESIZABLE);
+    // Open on whichever display currently has the mouse cursor, not always
+    // the primary display, and not maximized/fullscreen.
+    int displayIndex = 0;
+    int mouseX, mouseY;
+    SDL_GetGlobalMouseState(&mouseX, &mouseY);
+    for (int i = 0; i < SDL_GetNumVideoDisplays(); i++)
+    {
+        SDL_Rect bounds;
+        if (SDL_GetDisplayBounds(i, &bounds) == 0 && SDL_PointInRect(&(SDL_Point){mouseX, mouseY}, &bounds))
+        {
+            displayIndex = i;
+            break;
+        }
+    }
+
+    window = SDL_CreateWindow("DBJ Speculator", SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), WINDOW_W, WINDOW_H, SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
     if (!window || !renderer)
