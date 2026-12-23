@@ -64,7 +64,7 @@ static int checkCancellation(void *context, curl_off_t downloadTotal, curl_off_t
     return atomic_load(cancelled);
 }
 
-static char *fetchSite(const char *url, const atomic_bool *cancelled)
+static char *fetchSite(const char *url, const atomic_bool *cancelled, long *statusOut)
 {
     CURL *curl = curl_easy_init();
 
@@ -92,6 +92,9 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled)
 
     CURLcode result = curl_easy_perform(curl);
 
+    if (result == CURLE_OK)
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, statusOut);
+
     curl_easy_cleanup(curl);
 
     if (result != CURLE_OK)
@@ -101,6 +104,31 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled)
     }
 
     return response.data;
+}
+
+/* Builds a minimal HTML page reporting a load failure, so it renders through
+ * the normal page pipeline. Strips '<'/'>' from the interpolated text since
+ * the tokenizer has no entity-decoding support, so escaping to &lt;/&gt;
+ * would just show up literally instead of being neutralized. */
+static char *errorPage(const char *url, const char *detail)
+{
+    size_t len = strlen(url) + 1;
+    char *safeUrl = malloc(len);
+    if (!safeUrl)
+        return NULL;
+    size_t j = 0;
+    for (size_t i = 0; url[i]; i++)
+        if (url[i] != '<' && url[i] != '>')
+            safeUrl[j++] = url[i];
+    safeUrl[j] = '\0';
+
+    const char *fmt = "<html><body>Failed to load %s<br>%s</body></html>";
+    size_t needed = strlen(fmt) + strlen(safeUrl) + strlen(detail) + 1;
+    char *html = malloc(needed);
+    if (html)
+        snprintf(html, needed, fmt, safeUrl, detail);
+    free(safeUrl);
+    return html;
 }
 
 char *resolveURL(const char *base, const char *href)
@@ -150,11 +178,33 @@ char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
 {
     if (!url || (cancelled && atomic_load(cancelled)))
         return NULL;
+
     if (!strncasecmp(url, "file://", 7))
-        return readLocalFile(url + 7);
+    {
+        char *content = readLocalFile(url + 7);
+        if (!content)
+            return errorPage(url, "File not found");
+        return content;
+    }
+
+    const char *target = url;
     if (!strncasecmp(url, "http://", 7))
-        url += 7;
+        target += 7;
     else if (!strncasecmp(url, "https://", 8))
-        url += 8;
-    return fetchSite(url, cancelled);
+        target += 8;
+
+    long status = 0;
+    char *body = fetchSite(target, cancelled, &status);
+    if (!body)
+        return errorPage(url, "Could not connect");
+
+    if (status != 200)
+    {
+        free(body);
+        char detail[32];
+        snprintf(detail, sizeof(detail), "HTTP %ld", status);
+        return errorPage(url, detail);
+    }
+
+    return body;
 }
