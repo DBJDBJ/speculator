@@ -40,11 +40,8 @@
 #define DBJ_INIFILE_IMPLEMENTATION
 #include <third_party/inifile/inifile.h>
 
-// tlsf.c is a plain .c file with no implementation-guard macro of its
-// own (unlike tau.h/inifile.h above) -- folded in once here, unity-
-// build style, so the whole smoke test still builds as one gcc
-// invocation on this one file.
-#include <third_party/tlsf/tlsf.c>
+#define DBJ_POOLS_IMPLEMENTATION
+#include <dbj_pools.h>
 
 // TAU owns main(); the banner/demo below runs first via a constructor
 // function, the same pre-main mechanism TAU itself uses to register tests.
