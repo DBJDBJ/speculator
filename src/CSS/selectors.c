@@ -50,7 +50,8 @@ void applyCSOMtoDOM(TagNode *DOM, CSSBlockNode *CSSOM)
                     addRule(node, rule, &tail, &level);
             }
 
-            if (node->attr_id && rule->name && !strcasecmp(node->attr_id, rule->name + 1))
+            if (node->attr_id && rule->name && rule->name[0] == '#' &&
+                !strcasecmp(node->attr_id, rule->name + 1))
                 addRule(node, rule, &tail, &level);
         }
 

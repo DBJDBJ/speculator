@@ -3,6 +3,21 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int pushGroupHead(CSSBlockNode ***heads, int *count, int *cap, CSSBlockNode *node)
+{
+    if (*count >= *cap)
+    {
+        int newCap = *cap ? *cap * 2 : 4;
+        CSSBlockNode **grown = realloc(*heads, newCap * sizeof(CSSBlockNode *));
+        if (!grown)
+            return 0;
+        *heads = grown;
+        *cap = newCap;
+    }
+    (*heads)[(*count)++] = node;
+    return 1;
+}
+
 CSSBlockNode *parseFromStyle(const char *source)
 {
     if (!source)
@@ -29,6 +44,13 @@ CSSBlockNode *parseFromStyle(const char *source)
     int currentStart = 0;
 
     int isComment = 0;
+
+    // Comma-separated selectors (e.g. "h1, h2 {}") each need the same
+    // declaration block, so every top-level selector finalized since the
+    // last '}' is tracked here and stamped with content/length together.
+    CSSBlockNode **groupHeads = NULL;
+    int groupHeadCount = 0;
+    int groupHeadCap = 0;
     while (i <= len)
     {
         char cc = source[i];
@@ -57,10 +79,12 @@ CSSBlockNode *parseFromStyle(const char *source)
             continue;
         }
 
-        if (!skip && (cc == ' ' || cc == '{'))
+        if (!skip && (cc == ' ' || cc == '{' || cc == ','))
         {
-            if (cc == ' ' && !currentWordIndex)
+            if ((cc == ' ' || cc == ',') && !currentWordIndex)
             {
+                if (cc == ',')
+                    newLine = 1;
                 i++;
                 continue;
             }
@@ -92,10 +116,18 @@ CSSBlockNode *parseFromStyle(const char *source)
                 listTail = temp;
 
                 newLine = 0;
+
+                if (!pushGroupHead(&groupHeads, &groupHeadCount, &groupHeadCap, temp))
+                    goto failed;
             }
 
             if (!list)
                 list = temp;
+
+            if (cc == ',')
+            {
+                newLine = 1;
+            }
 
             if (cc == '{')
             {
@@ -104,6 +136,8 @@ CSSBlockNode *parseFromStyle(const char *source)
                     lineTail->content = (char *)(source + i + 1);
                     skip = 1;
                     currentStart = i;
+                    for (int g = 0; g < groupHeadCount; g++)
+                        groupHeads[g]->content = lineTail->content;
                 }
                 else
                     bracedepth++;
@@ -131,6 +165,9 @@ CSSBlockNode *parseFromStyle(const char *source)
                     skip = 0;
                     newLine = 1;
                     lineTail->length = i - currentStart - 1;
+                    for (int g = 0; g < groupHeadCount; g++)
+                        groupHeads[g]->length = lineTail->length;
+                    groupHeadCount = 0;
                 }
             }
 
@@ -157,11 +194,13 @@ CSSBlockNode *parseFromStyle(const char *source)
     }
 
     free(currentWord);
+    free(groupHeads);
 
     return list;
 
 failed:
     free(currentWord);
+    free(groupHeads);
     freeCSS(list);
     return NULL;
 }
