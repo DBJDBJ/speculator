@@ -1,4 +1,4 @@
-CFLAGS    := -std=c23 -Wall -Wextra -Wswitch -Werror -I.
+CFLAGS    := -std=c23 -Wall -Wextra -Wswitch -Werror -I. -Ithird_party/tau
 # DBJ_BUILDS must be set in the environment and is where every folder's
 # build output goes. Not optional and no fallback, as everywhere else in
 # the repo. DBJ_CORELIB is not required here: this folder is corelib and
@@ -26,7 +26,7 @@ all: $(TARGET)
 $(BUILD_DIR):
 	$(MKDIR)
 
-$(TARGET): corelib_smoke_test.c dbj_defer.h dbj_result.h dbj_simple_log.h dbj_macros.h dbj_clintro.h dbj_required_compile_time.h | $(BUILD_DIR)
+$(TARGET): corelib_smoke_test.c corelib_smoke_test.ini dbj_defer.h dbj_result.h dbj_simple_log.h dbj_macros.h dbj_clintro.h dbj_required_compile_time.h third_party/tau/tau/tau.h third_party/inifile/inifile.h | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $(TARGET) corelib_smoke_test.c
 
 clean:

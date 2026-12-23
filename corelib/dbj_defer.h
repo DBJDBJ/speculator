@@ -42,7 +42,7 @@ gcc’s legacy __attribute__((...)) syntax without problems.
 
 */
 
-#elif defined(__GNUC__) || __GNUC__ < 15
+#if defined(__GNUC__) || __GNUC__ < 15
 // For  GCC < 15 
 
 #define __DEFER__(F, V)      \
