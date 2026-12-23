@@ -104,6 +104,29 @@ static void layoutBlock(LayoutNode *node, int x, int y, int fitContent)
     }
 }
 
+// text-align only ever reaches an IFC box through the real block ancestor
+// that owns it (node->parent), since the box itself is an anonymous
+// wrapper with no TagNode/style of its own.
+static void applyTextAlign(LayoutNode *node)
+{
+    if (!node->parent || !node->parent->tag)
+        return;
+
+    double alignment = node->parent->tag->style.textalign.value;
+    if (alignment <= 0)
+        return;
+
+    double factor = alignment >= 2 ? 1.0 : 0.5;
+    for (LineNode *line = node->lines; line; line = line->next)
+    {
+        double offset = (node->layout.w - line->width) * factor;
+        if (offset <= 0)
+            continue;
+        for (PositionedWord *word = line->text; word; word = word->next)
+            word->layout.x += offset;
+    }
+}
+
 static void layoutInlineBlock(LayoutNode *node, int x, int y, int fitContent)
 {
     node->layout.h = 0;
@@ -121,6 +144,7 @@ static void layoutInlineBlock(LayoutNode *node, int x, int y, int fitContent)
         double wdth = 0, hgth = 0;
 
         IFCLayout(node->child, node, node->layout.x, node->layout.y, &wdth, &hgth, fitContent);
+        applyTextAlign(node);
     }
     else
     {
@@ -129,6 +153,7 @@ static void layoutInlineBlock(LayoutNode *node, int x, int y, int fitContent)
         IFCLayout(node->child, node, node->layout.x, node->layout.y, &wdth, &hgth, fitContent);
 
         node->layout.w = wdth;
+        applyTextAlign(node);
     }
 }
 
