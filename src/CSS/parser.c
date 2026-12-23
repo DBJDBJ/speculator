@@ -1,4 +1,5 @@
 #include "CSS/parser.h"
+#include "utils/dbj_tab_pool.h"
 
 #include <dbj_defer.h>
 
@@ -212,7 +213,7 @@ failed:
     return CSSBlockNodePtr_make_err_coded(__func__, "failed to allocate CSS parse storage", CSS_PARSER_ERR_ALLOC_FAILED);
 }
 
-CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
+CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current, dbj_tlsf_pool *pool)
 {
 
     CSSBlockNode *node = current;
@@ -229,12 +230,12 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
             if (child->name)
             {
 
-                CSSBlockNode *temp = calloc(1, sizeof(*temp));
+                CSSBlockNode *temp = tabCalloc(pool, 1, sizeof(*temp));
                 if (!temp)
                     return final;
                 int tempOk = 0;
-                defer { if (!tempOk) free(temp); }
-                temp->name = strdup(child->name);
+                defer { if (!tempOk) tabFree(pool, temp); }
+                temp->name = tabStrdup(pool, child->name);
                 if (!temp->name)
                     return final;
                 tempOk = 1;
@@ -296,8 +297,8 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
                         list->length = temp->length;
                     }
 
-                    free(temp->name);
-                    free(temp);
+                    tabFree(pool, temp->name);
+                    tabFree(pool, temp);
                     listParent = list;
                     list = list->child;
                 }

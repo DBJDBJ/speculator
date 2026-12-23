@@ -4,6 +4,7 @@
 #define HASHMAP_SIZE 200
 
 #include <dbj_result.h>
+#include <dbj_tlsf_pool.h>
 
 #include <stdio.h>
 #include <stdint.h>
@@ -36,10 +37,9 @@ typedef enum : unsigned short
     HASHMAP_ERR_INVALID_ARGS,
 } HashMapErrorCode;
 
-HashMapPtrResult createHashmap(void);
+HashMapPtrResult createHashmap(dbj_tlsf_pool *pool);
 uint64_t hashString(const char *str);
-HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, char *key, char *value);
-void freeHashmap(HashMap *hashmap);
+HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, dbj_tlsf_pool *pool, char *key, char *value);
 char* getFromHashmap(HashMap* hashmap, char* key);
 
 #endif

@@ -3,6 +3,7 @@
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
+#include "utils/dbj_tab_pool.h"
 
 #include <dbj_defer.h>
 
@@ -51,6 +52,15 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
         tab->stylenodes = load->page.stylenodes;
         tab->titleSurface = load->page.titleSurface;
         tab->MAXHEIGHT = load->page.MAXHEIGHT;
+        /* load->page had its own pool, created before the background
+           thread started (TLSF is not thread-safe, so the load and
+           the live tab can never share one). The tab's previous pool
+           was already torn down by freePage when it was sent back to
+           TAB_UNINITIALIZED, but destroy defensively anyway before
+           taking ownership of the freshly loaded one. */
+        tabPoolDestroy(&tab->pool, &tab->poolBlock);
+        tab->pool = load->page.pool;
+        tab->poolBlock = load->page.poolBlock;
         tab->load = NULL;
         tab->state = TAB_READY;
     }
@@ -283,6 +293,10 @@ void startTabLoad(Tab *tab)
     if (!load->page.src)
         return;
     defer { if (!ok) free(load->page.src); }
+
+    if (!tabPoolCreate(&load->page.pool, &load->page.poolBlock))
+        return;
+    defer { if (!ok) tabPoolDestroy(&load->page.pool, &load->page.poolBlock); }
 
     atomic_init(&load->cancelled, 0);
     atomic_init(&load->finished, 0);
