@@ -1,4 +1,5 @@
 #include "HTML/tokenizer.h"
+#include "utils/dbj_browser_log.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,7 +53,7 @@ ItemNode *tokenizeHTML(const char *file_content)
     char *currentText = malloc(currentTextLen + 1);
     if (!currentText)
     {
-        fprintf(stderr, "createDOM: failed to allocate currentText");
+        DBJ_ERR_LOG("createDOM: failed to allocate currentText");
         return NULL;
     }
 
@@ -63,7 +64,7 @@ ItemNode *tokenizeHTML(const char *file_content)
     char *currentTagText = malloc(currentTagLen + 1);
     if (!currentTagText)
     {
-        fprintf(stderr, "createDOM: failed to allocate currentTagText");
+        DBJ_ERR_LOG("createDOM: failed to allocate currentTagText");
         free(currentText);
         return NULL;
     }
@@ -222,7 +223,7 @@ ItemNode *tokenizeHTML(const char *file_content)
     return tokens;
 
 failed:
-    fprintf(stderr, "createDOM: failed to allocate HTML token storage\n");
+    DBJ_ERR_LOG("createDOM: failed to allocate HTML token storage");
     free(currentText);
     free(currentTagText);
     freeTokens(tokens);

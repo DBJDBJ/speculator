@@ -5,6 +5,7 @@
 #include "HTML/parser.h"
 #include "network/network.h"
 #include "utils/mouse.h"
+#include "utils/dbj_browser_log.h"
 
 static int draggingScrollbar = 0;
 static int dragStartMouseY = 0;
@@ -375,29 +376,29 @@ static void printHistory(void)
 {
     if (!currentTab)
         return;
-    printf("History for current tab:\n");
+    DBJ_LOG("History for current tab:");
     for (int k = 0; k < currentTab->backCount; k++)
-        printf("  %s\n", currentTab->backStack[k]);
-    printf("  %s (current)\n", currentTab->src);
+        DBJ_LOG("  %s", currentTab->backStack[k]);
+    DBJ_LOG("  %s (current)", currentTab->src);
     for (int k = currentTab->forwardCount - 1; k >= 0; k--)
-        printf("  %s\n", currentTab->forwardStack[k]);
+        DBJ_LOG("  %s", currentTab->forwardStack[k]);
 }
 
 static void copyParsedHTML(void)
 {
     if (!currentTab || currentTab->state != TAB_READY)
     {
-        fprintf(stderr, "Cannot copy parsed HTML: no page is ready\n");
+        DBJ_ERR_LOG("Cannot copy parsed HTML: no page is ready");
         return;
     }
     char *html = serializeParsedHTML(currentTab);
     if (!html)
     {
-        fprintf(stderr, "Failed to serialize parsed HTML\n");
+        DBJ_ERR_LOG("Failed to serialize parsed HTML");
         return;
     }
     if (SDL_SetClipboardText(html) < 0)
-        fprintf(stderr, "Failed to copy parsed HTML: %s\n", SDL_GetError());
+        DBJ_ERR_LOG("Failed to copy parsed HTML: %s", SDL_GetError());
     free(html);
 }
 
@@ -841,7 +842,7 @@ static void mouseDown(SDL_Event event, int *running)
 
                 if (url)
                 {
-                    printf("%s\n", url);
+                    DBJ_LOG("navigating to %s", url);
                     navigateTab(currentTab, url);
                 }
             }

@@ -1,6 +1,9 @@
 #include "HTML/layout.h"
 #include "HTML/parser.h"
 #include "browser/tabs.h"
+#include "utils/dbj_browser_log.h"
+
+#include <string.h>
 
 static LayoutNode *allocateLayoutNode(Tab *tab)
 {
@@ -204,40 +207,37 @@ void printLayoutTree(LayoutNode *root, int off)
 {
     if (!root)
         return;
-    int i = 0;
-    while (i < off)
-    {
-        printf("  ");
-        i++;
-    }
+
+    char indent[64];
+    int indentLen = off < 31 ? off : 31;
+    memset(indent, ' ', indentLen * 2);
+    indent[indentLen * 2] = '\0';
+
     if (root->type == 2)
     {
-        printf("<Anonymous Tag %.1f %.1f %.1f %.1f>\n", root->layout.x, root->layout.y, root->layout.w, root->layout.h);
+        DBJ_LOG("%s<Anonymous Tag %.1f %.1f %.1f %.1f>", indent, root->layout.x, root->layout.y, root->layout.w, root->layout.h);
         LineNode *line = root->lines;
         while (line)
         {
+            char words[512];
+            words[0] = '\0';
             PositionedWord *word = line->text;
             while (word)
             {
-                printf(" %s", word->word->content);
-
+                strncat(words, " ", sizeof(words) - strlen(words) - 1);
+                strncat(words, word->word->content, sizeof(words) - strlen(words) - 1);
                 word = word->next;
             }
-
-            printf("\n");
-
+            DBJ_LOG("%s", words);
             line = line->next;
         }
     }
     else if (root->tag && root->tag->name)
-        printf("%s <%.1f %.1f %.1f %.1f>", root->tag->name, root->layout.x, root->layout.y, root->layout.w, root->layout.h);
+        DBJ_LOG("%s%s <%.1f %.1f %.1f %.1f>", indent, root->tag->name, root->layout.x, root->layout.y, root->layout.w, root->layout.h);
     else if (root->tag && root->tag->isText)
-    {
-        printf("<Text: %.*s>", 10, root->tag->content);
-    }
+        DBJ_LOG("%s<Text: %.*s>", indent, 10, root->tag->content);
     else
-        printf("<NULL>");
-    printf("\n");
+        DBJ_LOG("%s<NULL>", indent);
     printLayoutTree(root->child, off + 1);
     printLayoutTree(root->next, off);
 }

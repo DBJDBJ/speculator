@@ -1,4 +1,7 @@
 #include "HTML/utils.h"
+#include "utils/dbj_browser_log.h"
+
+#include <string.h>
 
 int isVoidTag(char *name)
 {
@@ -20,18 +23,17 @@ void printlist(TagNode *list, StyleNode *stylenodes, int x)
 
     while (node)
     {
-        int i = 0;
-        while (i < x)
-        {
-            i++;
-            printf(" ");
-        }
+        char indent[64];
+        int indentLen = x < 63 ? x : 63;
+        memset(indent, ' ', indentLen);
+        indent[indentLen] = '\0';
+
         if (!node->isText)
-            printf("%s - x: %f y: %f w: %f h: %f\n", node->name, node->layout.x, node->layout.y, node->layout.w, node->layout.h);
+            DBJ_LOG("%s%s - x: %f y: %f w: %f h: %f", indent, node->name, node->layout.x, node->layout.y, node->layout.w, node->layout.h);
         else if (node->text)
-            printf("%s %s - x: %f y: %f w: %f h: %f\n", node->name, node->text->content, node->layout.x, node->layout.y, node->layout.w, node->layout.h);
+            DBJ_LOG("%s%s %s - x: %f y: %f w: %f h: %f", indent, node->name, node->text->content, node->layout.x, node->layout.y, node->layout.w, node->layout.h);
         else
-            printf("%s - x: %f y: %f w: %f h: %f\n", node->name, node->layout.x, node->layout.y, node->layout.w, node->layout.h);
+            DBJ_LOG("%s%s - x: %f y: %f w: %f h: %f", indent, node->name, node->layout.x, node->layout.y, node->layout.w, node->layout.h);
         if (node->child)
             printlist(node->child, NULL, x + 2);
         node = node->next;
@@ -41,7 +43,7 @@ void printlist(TagNode *list, StyleNode *stylenodes, int x)
     while (temp)
     {
         if (temp->node && temp->node->child)
-            printf("%s\n", temp->node->child->content);
+            DBJ_LOG("%s", temp->node->child->content);
         temp = temp->next;
     }
 }
