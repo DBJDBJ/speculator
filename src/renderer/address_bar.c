@@ -13,6 +13,7 @@ ImageElms searchIcons = {
     .src6 = "assets/icons/settings.png",
     .src7 = "assets/icons/search.png",
     .src8 = "assets/icons/star_filled.png",
+    .src9 = "assets/icons/home.png",
     .t1 = NULL,
     .t2 = NULL,
     .t3 = NULL,
@@ -47,7 +48,7 @@ static size_t visibleSuggestions(const char **filtered, size_t capacity, SDL_Rec
 
     int suggestionHeight = BORDER_HEIGHT - 4;
     SDL_Rect suggestionRect = {
-        8 * BORDER_PADDING + BORDER_ICON_H + 3 * BORDER_ICON_H,
+        11 * BORDER_PADDING + 5 * BORDER_ICON_H,
         2 * BORDER_HEIGHT + 5,
         WINDOW_W - (4 * BORDER_PADDING + BORDER_ICON_H),
         suggestionHeight * (int)count};
@@ -99,7 +100,7 @@ char *suggestionTextAt(int index)
 
 SDL_Rect addressBarRect(void)
 {
-    int x1 = 11 * BORDER_PADDING + 3 * BORDER_ICON_H;
+    int x1 = 14 * BORDER_PADDING + 4 * BORDER_ICON_H;
     int y1 = 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H - 1;
     int x2 = WINDOW_W - (4 * BORDER_PADDING + BORDER_ICON_H);
     int y2 = 3 * BORDER_HEIGHT / 2 + BORDER_ICON_H + 1;
@@ -147,11 +148,20 @@ void drawSearchBar()
         filledCircleRGBA(renderer, r3.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, searchIcons.t4, NULL, &r3);
 
+    SDL_Rect homeIconRect = {
+        11 * BORDER_PADDING + 3 * BORDER_ICON_H,
+        3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
+        BORDER_ICON_H,
+        BORDER_ICON_H};
+    if (searchIcons.r9)
+        filledCircleRGBA(renderer, homeIconRect.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
+    SDL_RenderCopy(renderer, searchIcons.t9, NULL, &homeIconRect);
+
     SDL_Rect addressRect = addressBarRect();
     roundedBoxRGBA(renderer, addressRect.x, addressRect.y, addressRect.x + addressRect.w, addressRect.y + addressRect.h, BORDER_ICON_H/2, MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
 
     SDL_Rect r4 = {
-        14 * BORDER_PADDING + 3 * BORDER_ICON_H,
+        17 * BORDER_PADDING + 4 * BORDER_ICON_H,
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
@@ -161,7 +171,7 @@ void drawSearchBar()
     if (strcmp(searchBar.text, "") == 0)
     {
         SDL_Rect textR = {
-            17 * BORDER_PADDING + 4 * BORDER_ICON_H,
+            20 * BORDER_PADDING + 5 * BORDER_ICON_H,
             3 * BORDER_HEIGHT / 2 - searchBar.dth / 2,
             searchBar.dtw,
             searchBar.dth};
@@ -170,7 +180,7 @@ void drawSearchBar()
     else
     {
         SDL_Rect textR = {
-            17 * BORDER_PADDING + 4 * BORDER_ICON_H,
+            20 * BORDER_PADDING + 5 * BORDER_ICON_H,
             3 * BORDER_HEIGHT / 2 - searchBar.th / 2,
             searchBar.tw,
             searchBar.th};
@@ -187,7 +197,7 @@ void drawSearchBar()
     if (searchBar.r1 && !searchBar.selected && (SDL_GetTicks() / 500) % 2 == 0)
     {
         SDL_Rect r = {
-            17 * BORDER_PADDING + 4 * BORDER_ICON_H + searchBar.tw + 1,
+            20 * BORDER_PADDING + 5 * BORDER_ICON_H + searchBar.tw + 1,
             3 * BORDER_HEIGHT / 2 - searchBar.th / 2,
             1,
             searchBar.th};

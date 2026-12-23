@@ -61,6 +61,13 @@ int initRenderer(void)
     if (!window || !renderer)
         return 0;
 
+    SDL_Surface *iconSurface = IMG_Load("assets/icons/app_icon.png");
+    if (iconSurface)
+    {
+        SDL_SetWindowIcon(window, iconSurface);
+        SDL_FreeSurface(iconSurface);
+    }
+
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
     poppins_regular = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", BORDER_ICON_H + 1);
