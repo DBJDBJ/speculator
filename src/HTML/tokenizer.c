@@ -76,9 +76,46 @@ ItemNode *tokenizeHTML(const char *file_content)
     while (file_content[i] != '\0')
     {
         char cc = file_content[i];
-        if (cc == '\n' || cc == '\t' || (cc == ' ' && file_content[i + 1] == ' ') || (i > 0 && cc == ' ' && file_content[i - 1] == '\n'))
+        if (cc == '\n' || cc == '\t' || cc == ' ')
         {
-            i += 1;
+            while (file_content[i] == '\n' || file_content[i] == '\t' || file_content[i] == ' ')
+                i += 1;
+
+            if (!isComment && !isScript)
+            {
+                if (!isTag)
+                {
+                    if (currentTextIndex > 0 && currentText[currentTextIndex - 1] != ' ')
+                    {
+                        if (currentTextIndex >= currentTextLen - 1)
+                        {
+                            currentTextLen *= 2;
+                            char *newText = realloc(currentText, currentTextLen + 1);
+                            if (!newText)
+                                goto failed;
+                            currentText = newText;
+                        }
+                        currentText[currentTextIndex++] = ' ';
+                        currentText[currentTextIndex] = '\0';
+                    }
+                }
+                else
+                {
+                    if (currentTagIndex > 0 && currentTagText[currentTagIndex - 1] != ' ')
+                    {
+                        if (currentTagIndex >= currentTagLen - 1)
+                        {
+                            currentTagLen *= 2;
+                            char *newText = realloc(currentTagText, currentTagLen + 1);
+                            if (!newText)
+                                goto failed;
+                            currentTagText = newText;
+                        }
+                        currentTagText[currentTagIndex++] = ' ';
+                        currentTagText[currentTagIndex] = '\0';
+                    }
+                }
+            }
             continue;
         }
 
