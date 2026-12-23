@@ -75,3 +75,7 @@ config.status
 # repo root via DBJ_BUILDS)
 /corelib_smoke_test
 /corelib_smoke_test.ini
+
+# clangd compile database (bear -- make all): machine-specific absolute
+# paths, regenerate locally rather than commit
+/compile_commands.json
