@@ -30,9 +30,21 @@
 void  dbj_alloc_init(size_t bytes);
 void  dbj_alloc_shutdown(void);
 
-/* Peak bytes ever demanded from the arena -- answers "how much did
-   this workload actually need", independent of individual frees. */
-size_t dbj_alloc_high_water(void);
+/* The arena's total size, as given to dbj_alloc_init. */
+size_t dbj_alloc_capacity_bytes(void);
+
+/* Peak bytes ever live inside the pool at once (tracked via
+   tlsf_block_size at every successful alloc/realloc/free, not read
+   back from the arena -- the arena itself is handed to TLSF whole in
+   one bump at init, so its own high-water mark is always the full
+   capacity and says nothing about real TLSF usage). Answers "how much
+   did this workload actually need", independent of what is still live
+   right now. */
+size_t dbj_alloc_peak_used_bytes(void);
+
+/* Physical RAM free right now, read fresh -- for a one-line sizing
+   hint at startup, not a safety mechanism. */
+size_t dbj_alloc_available_ram_bytes(void);
 
 void  *dbj_alloc_malloc(size_t size);
 void  *dbj_alloc_calloc(size_t count, size_t size);
@@ -53,8 +65,38 @@ char  *dbj_alloc_strndup(const char *str, size_t size);
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 static dbj_arena g_dbj_arena;
 static tlsf_t     g_dbj_tlsf;
+
+/* Running total and its peak, kept by this file alone -- not TLSF's
+   own TLSF_USED_SIZE_SUPPORT counters. Those live inside dbj_pools.h's
+   implementation block, which is compiled once per TU on that TU's
+   first #include of it; a TU that includes dbj_pools.h before this
+   file (as corelib_smoke_test.c does, for its own TLSF tests) would
+   have already locked TLSF_USED_SIZE_SUPPORT at its default of 0 by
+   the time this file's #define could reach it. tlsf_block_size(),
+   unlike tlsf_used_size(), is declared unconditionally, so tracking
+   through it has no such cross-file ordering hazard. */
+static size_t g_dbj_alloc_used;
+static size_t g_dbj_alloc_peak_used;
+
+static void dbj_alloc_track_grow(size_t added)
+{
+    g_dbj_alloc_used += added;
+    if (g_dbj_alloc_used > g_dbj_alloc_peak_used)
+        g_dbj_alloc_peak_used = g_dbj_alloc_used;
+}
+
+static void dbj_alloc_track_shrink(size_t removed)
+{
+    g_dbj_alloc_used -= removed;
+}
 
 void dbj_alloc_init(size_t bytes)
 {
@@ -81,16 +123,40 @@ void dbj_alloc_shutdown(void)
     dbj_arena_init(&g_dbj_arena, nullptr, 0);
 }
 
-size_t dbj_alloc_high_water(void)
+size_t dbj_alloc_capacity_bytes(void)
 {
-    return g_dbj_arena.high_water;
+    return g_dbj_arena.capacity;
+}
+
+size_t dbj_alloc_peak_used_bytes(void)
+{
+    return g_dbj_alloc_peak_used;
+}
+
+size_t dbj_alloc_available_ram_bytes(void)
+{
+#if defined(_WIN32)
+    MEMORYSTATUSEX status = {.dwLength = sizeof status};
+    if (GlobalMemoryStatusEx(&status))
+        return (size_t)status.ullAvailPhys;
+#else
+    long pages = sysconf(_SC_AVPHYS_PAGES);
+    long page_size = sysconf(_SC_PAGE_SIZE);
+    if (pages > 0 && page_size > 0)
+        return (size_t)pages * (size_t)page_size;
+#endif
+    return 0;
 }
 
 void *dbj_alloc_malloc(size_t size)
 {
     if (!g_dbj_tlsf)
         return nullptr;
-    return tlsf_malloc(g_dbj_tlsf, size);
+
+    void *block = tlsf_malloc(g_dbj_tlsf, size);
+    if (block)
+        dbj_alloc_track_grow(tlsf_block_size(block));
+    return block;
 }
 
 void *dbj_alloc_calloc(size_t count, size_t size)
@@ -106,13 +172,34 @@ void *dbj_alloc_realloc(void *ptr, size_t size)
 {
     if (!g_dbj_tlsf)
         return nullptr;
-    return tlsf_realloc(g_dbj_tlsf, ptr, size);
+
+    size_t oldSize = ptr ? tlsf_block_size(ptr) : 0;
+    void *result = tlsf_realloc(g_dbj_tlsf, ptr, size);
+
+    if (size == 0)
+    {
+        /* tlsf_realloc(ptr, 0) behaves like free: ptr is already gone. */
+        if (ptr)
+            dbj_alloc_track_shrink(oldSize);
+        return result;
+    }
+
+    if (!result)
+        return nullptr; /* the original block, if any, is untouched */
+
+    if (ptr)
+        dbj_alloc_track_shrink(oldSize);
+    dbj_alloc_track_grow(tlsf_block_size(result));
+    return result;
 }
 
 void dbj_alloc_free(void *ptr)
 {
-    if (g_dbj_tlsf)
-        tlsf_free(g_dbj_tlsf, ptr);
+    if (!g_dbj_tlsf || !ptr)
+        return;
+
+    dbj_alloc_track_shrink(tlsf_block_size(ptr));
+    tlsf_free(g_dbj_tlsf, ptr);
 }
 
 char *dbj_alloc_strdup(const char *str)

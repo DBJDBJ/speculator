@@ -62,7 +62,9 @@ int main(int argc, char *argv[static argc + 1])
         (dbj_config.arena_increment_megabytes > 0 ? (size_t)dbj_config.arena_increment_megabytes : 0);
     dbj_alloc_init(arenaMegabytes * 1024 * 1024);
 
-    DBJ_LOG("speculator %s (%s) starting, %zu MB arena", SPECULATOR_SEMVER_STR, dbj_config.copyright, arenaMegabytes);
+    size_t availableRamMegabytes = dbj_alloc_available_ram_bytes() / (1024 * 1024);
+    DBJ_LOG("speculator %s (%s) starting, %zu MB RAM available, %zu MB arena pool",
+            SPECULATOR_SEMVER_STR, dbj_config.copyright, availableRamMegabytes, arenaMegabytes);
 
     srand(1000);
     if (!initRenderer())
@@ -107,5 +109,14 @@ int main(int argc, char *argv[static argc + 1])
     clearTabs();
     networkShutdown();
     shutdownRenderer();
+
+    size_t capacityBytes = dbj_alloc_capacity_bytes();
+    size_t peakUsedBytes = dbj_alloc_peak_used_bytes();
+    double peakUsedPercent = capacityBytes ? (100.0 * (double)peakUsedBytes / (double)capacityBytes) : 0.0;
+    DBJ_LOG("arena usage: peak %zu of %zu bytes (%.1f%%) -- raise arena_increment_megabytes "
+            "in speculator.ini if this is close to 100%%",
+            peakUsedBytes, capacityBytes, peakUsedPercent);
+
+    dbj_alloc_shutdown();
     return 0;
 }

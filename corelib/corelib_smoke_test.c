@@ -364,7 +364,7 @@ TEST(dbj_alloc, strdup_and_strndup) {
 
 // Findings on memory exhaustion and demand: drive the single
 // arena-backed TLSF heap to exhaustion with fixed-size probes, report
-// how many fit and the arena's own high-water mark, then give every
+// how many fit and TLSF's own tracked peak usage, then give every
 // block back so later tests see a clean heap again.
 TEST(dbj_alloc, exhaustion_and_demand_findings) {
     constexpr size_t probeBytes = 256;
@@ -380,15 +380,13 @@ TEST(dbj_alloc, exhaustion_and_demand_findings) {
         successes++;
     }
 
-    // dbj_alloc_high_water() is not useful here: dbj_alloc_init hands
-    // the whole configured arena to TLSF in one bump, so it always
-    // reads back the full arena size. The real finding is what TLSF
-    // itself could fit inside that one block: successes * probeBytes
-    // of payload, plus whatever TLSF's own per-block bookkeeping cost
-    // on top, against the arena size actually configured.
-    DBJ_SIMPLE_LOG("dbj_alloc exhaustion findings: %zu x %zu-byte blocks fit (%zu bytes payload) "
-                    "into a %zu-byte arena",
-                    successes, probeBytes, successes * probeBytes, dbj_alloc_high_water());
+    // successes * probeBytes is the exact payload; dbj_alloc_peak_used_bytes()
+    // is what TLSF actually holds for it (payload plus its own per-block
+    // bookkeeping) -- the gap between the two is that overhead.
+    DBJ_SIMPLE_LOG("dbj_alloc exhaustion findings: %zu x %zu-byte blocks fit (%zu bytes payload, "
+                    "%zu bytes peak used) into a %zu-byte arena",
+                    successes, probeBytes, successes * probeBytes, dbj_alloc_peak_used_bytes(),
+                    dbj_alloc_capacity_bytes());
     CHECK_TRUE(successes > 0, "at least one 256-byte allocation must fit the configured arena");
 
     while (chain) {
