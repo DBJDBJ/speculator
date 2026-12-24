@@ -11,7 +11,7 @@
     done by corelib/third_party/tau's TEST()/REQUIRE/CHECK macros.
 
     Build (GCC 15+ required, see dbj_required_compile_time.h):
-        gcc -std=c23 -Wall -Wextra -Wswitch -Werror -I. -Imem -Ithird_party/tau -o corelib_smoke_test.exe corelib_smoke_test.c mem/dbj_alloc.c third_party/tlsf/tlsf.c
+        gcc -std=c23 -Wall -Wextra -Wswitch -Werror -pthread -I. -Imem -Ithird_party/tau -o corelib_smoke_test.exe corelib_smoke_test.c mem/dbj_alloc.c third_party/tlsf/tlsf.c
 */
 
 // -std=c23 is strict ISO C, which hides glibc's readlink() by default;
@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <pthread.h>
 #include <time.h>
 #if defined(_WIN32)
 #include <windows.h>
@@ -320,6 +321,73 @@ TEST(dbj_alloc, exhaustion_then_free) {
             CHECK_TRUE(again != nullptr, "TLSF must reuse freed memory");
             DBJ_FREE(again);
             CHECK_EQ(dbj_alloc_used_bytes(), (size_t)0);
+        }
+    }
+}
+
+// Several threads on one heap, as in the browser, where pages load on
+// their own threads. Each worker fills its block with its own byte
+// value: a wrong byte later means two threads were given the same memory.
+#define WORKER_COUNT 4
+
+typedef struct {
+    pthread_t     thread;
+    unsigned char fill;
+    int           rounds;
+    size_t        bad_bytes;
+    size_t        served;
+} Worker;
+
+static size_t count_wrong_bytes(const unsigned char *block, size_t size, unsigned char fill) {
+    size_t wrong = 0;
+    for (size_t i = 0; i < size; i++)
+        wrong += block[i] != fill;
+    return wrong;
+}
+
+static void *worker_run(void *arg) {
+    Worker *worker = arg;
+    for (int i = 0; i < worker->rounds; i++) {
+        size_t size = 16 + (size_t)(i % 40) * 8;
+        unsigned char *block = DBJ_MALLOC(size);
+        if (!block)
+            continue;
+        memset(block, worker->fill, size);
+
+        unsigned char *grown = DBJ_REALLOC(block, size * 2);
+        if (grown)
+            block = grown;
+        worker->bad_bytes += count_wrong_bytes(block, size, worker->fill);
+        worker->served++;
+        DBJ_FREE(block);
+    }
+    return nullptr;
+}
+
+TEST(dbj_alloc, threads_share_one_heap) {
+    FOR_EACH_ALLOCATOR(use_arena) {
+        // ARENA never gets memory back, so it can only serve a few rounds.
+        int rounds = use_arena ? 400 : 50000;
+        Worker workers[WORKER_COUNT] = {};
+        int started = 0;
+        for (int i = 0; i < WORKER_COUNT; i++) {
+            workers[i].fill = (unsigned char)(i + 1);
+            workers[i].rounds = rounds;
+            if (pthread_create(&workers[i].thread, nullptr, worker_run, &workers[i]) != 0)
+                break;
+            started++;
+        }
+        for (int i = 0; i < started; i++)
+            pthread_join(workers[i].thread, nullptr);
+
+        REQUIRE_EQ(started, WORKER_COUNT);
+        for (int i = 0; i < WORKER_COUNT; i++) {
+            CHECK_EQ(workers[i].bad_bytes, (size_t)0);
+            CHECK_TRUE(workers[i].served > 0, "every thread must get memory");
+        }
+        if (!use_arena) {
+            CHECK_EQ(dbj_alloc_used_bytes(), (size_t)0);
+            CHECK_EQ(tlsf_check(g_dbj_alloc_tlsf), 0);
         }
     }
 }

@@ -4,6 +4,7 @@
 */
 #include <dbj_alloc.h>
 
+#include <pthread.h>
 #include <stdlib.h>
 
 #if defined(_WIN32)
@@ -21,6 +22,20 @@ size_t    g_dbj_alloc_tlsf_peak;
 
 /* The one region both allocators work in. */
 static void *g_dbj_alloc_region;
+
+/* On Linux a futex underneath: with no other thread waiting, lock and
+   unlock are one atomic operation each and never enter the kernel. */
+static pthread_mutex_t g_dbj_alloc_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void dbj_alloc_lock(void)
+{
+    pthread_mutex_lock(&g_dbj_alloc_mutex);
+}
+
+void dbj_alloc_unlock(void)
+{
+    pthread_mutex_unlock(&g_dbj_alloc_mutex);
+}
 
 void dbj_alloc_init(bool use_arena, size_t bytes)
 {

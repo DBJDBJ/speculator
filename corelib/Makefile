@@ -1,4 +1,4 @@
-CFLAGS    := -std=c23 -Wall -Wextra -Wswitch -Werror -I. -Imem -Ithird_party/tau
+CFLAGS    := -std=c23 -Wall -Wextra -Wswitch -Werror -pthread -I. -Imem -Ithird_party/tau
 # DBJ_BUILDS must be set in the environment and is where every folder's
 # build output goes. Not optional and no fallback, as everywhere else in
 # the repo. DBJ_CORELIB is not required here: this folder is corelib and

@@ -120,6 +120,7 @@ The `DBJ_*` macros hide the change, so call sites in `src/` stay as they are. Th
 - No `DBJ_*` call site in `src/` changes.
 - In ARENA mode memory use only grows. Closing a tab or reloading a page frees nothing, so a long session can fill the region. The user then has to restart, or raise `arena_increment_megabytes`.
 - In ARENA mode every `DBJ_REALLOC` that moves a block leaves the old copy behind, so buffers that grow repeatedly cost more than their final size.
+- Pages load on their own threads, and neither allocator is thread-safe. Every call that touches allocator state holds one mutex, which lives in `dbj_alloc.c`.
 - The status bar and the log lines say "arena" today. They must name the allocator in use.
 
 ## Implementation steps
