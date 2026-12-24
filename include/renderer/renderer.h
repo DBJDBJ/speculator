@@ -90,6 +90,7 @@ void shutdownRenderer(void);
 void updateWindowSize(void);
 void drawBorder(Tab* tabHead, int tabOffset);
 void drawSearchBar(void);
+void drawStatusBar(void);
 void renderPage(Tab* tab);
 int verticalScrollbarRect(const Tab *tab, SDL_Rect *thumbOut);
 void drawVerticalScrollbar(const Tab *tab);

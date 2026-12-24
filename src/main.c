@@ -41,6 +41,7 @@ static void drawFrame(void)
     drawSearchBar();
     renderSetting();
     drawContextMenu();
+    drawStatusBar();
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_RenderPresent(renderer);

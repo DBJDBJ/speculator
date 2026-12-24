@@ -13,6 +13,7 @@ DbjConfig dbj_config = {
     .copyright = "",
     .load_local_tests = 0,
     .arena_increment_megabytes = 0,
+    .show_statusbar = 0,
 };
 
 /* "true"/quoted-or-bare values, same quote-stripping convention as
@@ -39,6 +40,8 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
         snprintf(dbj_config.copyright, sizeof dbj_config.copyright, "%.*s", (int)sizeof dbj_config.copyright - 1, unquoted);
     else if (strcmp(name, "arena_increment_megabytes") == 0)
         dbj_config.arena_increment_megabytes = atoi(unquoted);
+    else if (strcmp(name, "speculator_statusbar") == 0)
+        dbj_config.show_statusbar = (strcmp(unquoted, "true") == 0);
 
     return 1;
 }

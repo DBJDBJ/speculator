@@ -42,6 +42,9 @@ size_t dbj_alloc_capacity_bytes(void);
    right now. */
 size_t dbj_alloc_peak_used_bytes(void);
 
+/* Bytes live inside the pool right now, this instant -- not the peak. */
+size_t dbj_alloc_used_bytes(void);
+
 /* Physical RAM free right now, read fresh -- for a one-line sizing
    hint at startup, not a safety mechanism. */
 size_t dbj_alloc_available_ram_bytes(void);
@@ -131,6 +134,11 @@ size_t dbj_alloc_capacity_bytes(void)
 size_t dbj_alloc_peak_used_bytes(void)
 {
     return g_dbj_alloc_peak_used;
+}
+
+size_t dbj_alloc_used_bytes(void)
+{
+    return g_dbj_alloc_used;
 }
 
 size_t dbj_alloc_available_ram_bytes(void)

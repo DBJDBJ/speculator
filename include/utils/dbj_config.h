@@ -21,9 +21,12 @@ typedef struct
     /* Nonzero: the first tab opens on pages/chapter.html, the local
        test-pages list, instead of a blank New Tab. */
     int load_local_tests;
-    /* Added to the 1 MB predefined base to size the single process-
+    /* Added to the 5 MB predefined base to size the single process-
        wide dbj_alloc.h arena -- see dbj_alloc_init's call in main.c. */
     int arena_increment_megabytes;
+    /* Nonzero: drawStatusBar() draws the one-line bar at the bottom of
+       the window. Zero: no status bar, no extra per-frame work. */
+    int show_statusbar;
 } DbjConfig;
 
 extern DbjConfig dbj_config;

@@ -1,0 +1,49 @@
+#include "renderer/renderer.h"
+#include "renderer/chrome.h"
+#include "utils/dbj_config.h"
+
+#include <dbj_defer.h>
+#include <dbj_alloc.h>
+
+#include <stdio.h>
+
+/* First iteration: arena capacity vs. bytes in use, in MB. Red text
+   once headroom (capacity - in use) drops under 1 MB. Everything else
+   about this bar -- more fields, click targets -- is for later. */
+void drawStatusBar(void)
+{
+    if (!dbj_config.show_statusbar || !poppins_regular)
+        return;
+
+    int lineHeight = TTF_FontHeight(poppins_regular);
+    int barHeight = lineHeight + 2 * BORDER_PADDING;
+
+    SDL_Rect barRect = {0, WINDOW_H - barHeight, WINDOW_W, barHeight};
+    SDL_SetRenderDrawColor(renderer, MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
+    SDL_RenderFillRect(renderer, &barRect);
+
+    double capacityMb = (double)dbj_alloc_capacity_bytes() / (1024.0 * 1024.0);
+    double usedMb = (double)dbj_alloc_used_bytes() / (1024.0 * 1024.0);
+    int lowHeadroom = (capacityMb - usedMb) < 1.0;
+
+    char label[64];
+    snprintf(label, sizeof label, "Arena: %.1f / %.1f MB", usedMb, capacityMb);
+
+    SDL_Color fg = lowHeadroom ? (SDL_Color){220, 40, 40, 255} : tab_fg;
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, label, fg);
+    if (!surface)
+        return;
+    defer { SDL_FreeSurface(surface); }
+
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
+    if (!texture)
+        return;
+    defer { SDL_DestroyTexture(texture); }
+
+    SDL_Rect textRect = {
+        2 * BORDER_PADDING,
+        barRect.y + BORDER_PADDING,
+        surface->w,
+        surface->h};
+    SDL_RenderCopy(renderer, texture, nullptr, &textRect);
+}
