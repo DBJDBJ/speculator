@@ -23,6 +23,7 @@
 #include <dbj_required_compile_time.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #if defined(_WIN32)
@@ -60,6 +61,8 @@ typedef struct {
 
 #include <dbj_result.h>
 #include <dbj_tlsf_pool.h>
+
+#define DBJ_ALLOC_IMPLEMENTATION
 #include <dbj_alloc.h>
 
 // -----------------------------------------------------------------------------
@@ -358,6 +361,42 @@ TEST(dbj_alloc, strdup_and_strndup) {
     DBJ_FREE(part);
 }
 
+// Findings on memory exhaustion and demand: drive the single
+// arena-backed TLSF heap to exhaustion with fixed-size probes, report
+// how many fit and the arena's own high-water mark, then give every
+// block back so later tests see a clean heap again.
+TEST(dbj_alloc, exhaustion_and_demand_findings) {
+    constexpr size_t probeBytes = 256;
+    size_t successes = 0;
+    void *chain = nullptr;
+
+    DBJ_LOOP(1000000) {
+        void *block = DBJ_MALLOC(probeBytes);
+        if (!block)
+            break;
+        *(void **)block = chain;
+        chain = block;
+        successes++;
+    }
+
+    // dbj_alloc_high_water() is not useful here: dbj_alloc_init hands
+    // the whole configured arena to TLSF in one bump, so it always
+    // reads back the full arena size. The real finding is what TLSF
+    // itself could fit inside that one block: successes * probeBytes
+    // of payload, plus whatever TLSF's own per-block bookkeeping cost
+    // on top, against the arena size actually configured.
+    DBJ_SIMPLE_LOG("dbj_alloc exhaustion findings: %zu x %zu-byte blocks fit (%zu bytes payload) "
+                    "into a %zu-byte arena",
+                    successes, probeBytes, successes * probeBytes, dbj_alloc_high_water());
+    CHECK_TRUE(successes > 0, "at least one 256-byte allocation must fit the configured arena");
+
+    while (chain) {
+        void *next = *(void **)chain;
+        DBJ_FREE(chain);
+        chain = next;
+    }
+}
+
 // -----------------------------------------------------------------------------
 // corelib_smoke_test.ini must live in the same folder as the built binary
 // (the Makefile copies it there) -- looking for it relative to the
@@ -365,11 +404,13 @@ TEST(dbj_alloc, strdup_and_strndup) {
 // did, breaks the moment the binary is run from anywhere else. Looking
 // next to the running executable's own path instead works regardless of
 // the caller's cwd.
-#define INI_FILENAME        "corelib_smoke_test.ini"
-#define INI_SEMVER_KEY      "corelib_smoke_test_semver"
-#define INI_SEMVER_SENTINEL "UNKNOWN" // obviously-wrong: never a real version
-#define SEMVER_BUFFER_SIZE  32
-#define PATH_BUFFER_SIZE    4096
+#define INI_FILENAME          "corelib_smoke_test.ini"
+#define INI_SEMVER_KEY        "corelib_smoke_test_semver"
+#define INI_SEMVER_SENTINEL   "UNKNOWN" // obviously-wrong: never a real version
+#define INI_ARENA_MB_KEY      "arena_megabytes"
+#define INI_ARENA_MB_DEFAULT  1
+#define SEMVER_BUFFER_SIZE    32
+#define PATH_BUFFER_SIZE      4096
 
 // Directory the running binary lives in, no trailing separator; empty
 // string if it can't be determined (caller then falls back to cwd).
@@ -395,42 +436,48 @@ static void executable_dir(char out[static PATH_BUFFER_SIZE]) {
 }
 
 typedef struct {
-    char *semver;
-    bool  found;
-} SemverParse;
+    char  *semver;
+    bool   semver_found;
+    int    arena_megabytes;
+    bool   arena_megabytes_found;
+} IniParse;
 
 // ini_parse's callback contract (see its line-loop in inifile.h): return
 // nonzero to say this name/value line was handled successfully, or 0 to
 // mark this line a parse error (its number then surfaces as
 // Inifile_result.optional_line_no_). Either way ini_parse keeps reading to
 // the end of the file -- the return value does not stop it. This handler
-// is a filter, not a validator: a line whose name isn't INI_SEMVER_KEY is
+// is a filter, not a validator: a line whose name it does not recognize is
 // still a successfully-parsed line, just one with nothing for this handler
 // to do, so it returns 1 unconditionally rather than only when it matches.
-static int ini_semver_handler(void *user, const char section[static MAX_SECTION],
-                               const char name[static MAX_NAME],
-                               const char value[static DBJ_INIFILE_MAX_LINE]) {
+static int ini_handler(void *user, const char section[static MAX_SECTION],
+                        const char name[static MAX_NAME],
+                        const char value[static DBJ_INIFILE_MAX_LINE]) {
     (void)section;
-    if (strcmp(name, INI_SEMVER_KEY) != 0)
-        return 1;
+    IniParse *parse = (IniParse *)user;
 
-    SemverParse *parse = (SemverParse *)user;
-    size_t len = strlen(value);
-    if (len >= 2 && value[0] == '"' && value[len - 1] == '"')
-        snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%.*s", (int)(len - 2), value + 1);
-    else
-        snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%s", value);
-    parse->found = true;
+    if (strcmp(name, INI_SEMVER_KEY) == 0) {
+        size_t len = strlen(value);
+        if (len >= 2 && value[0] == '"' && value[len - 1] == '"')
+            snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%.*s", (int)(len - 2), value + 1);
+        else
+            snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%s", value);
+        parse->semver_found = true;
+    } else if (strcmp(name, INI_ARENA_MB_KEY) == 0) {
+        parse->arena_megabytes = atoi(value);
+        parse->arena_megabytes_found = parse->arena_megabytes > 0;
+    }
     return 1;
 }
 
-// out is set to INI_SEMVER_SENTINEL up front, and stays that way if the ini
-// file is missing, unreadable, or simply does not contain INI_SEMVER_KEY --
-// a plausible-looking fallback (a real-looking version number) would
-// silently pass for a genuine one in the banner, so this default is
-// deliberately not a valid semver.
-static void read_semver(char out[static SEMVER_BUFFER_SIZE]) {
-    snprintf(out, SEMVER_BUFFER_SIZE, "%s", INI_SEMVER_SENTINEL);
+// semver is set to INI_SEMVER_SENTINEL and arena_megabytes to
+// INI_ARENA_MB_DEFAULT up front, and either stays that way if the ini
+// file is missing, unreadable, or simply does not contain that key -- a
+// plausible-looking semver fallback would silently pass for a genuine one
+// in the banner, so that default is deliberately not a valid semver.
+static void read_ini(char semver_out[static SEMVER_BUFFER_SIZE], int *arena_megabytes_out) {
+    snprintf(semver_out, SEMVER_BUFFER_SIZE, "%s", INI_SEMVER_SENTINEL);
+    *arena_megabytes_out = INI_ARENA_MB_DEFAULT;
 
     char exe_dir[PATH_BUFFER_SIZE] = {};
     executable_dir(exe_dir);
@@ -439,22 +486,31 @@ static void read_semver(char out[static SEMVER_BUFFER_SIZE]) {
     snprintf(ini_path, sizeof ini_path, "%s%s%s",
              exe_dir, exe_dir[0] ? "/" : "", INI_FILENAME);
 
-    SemverParse parse = {.semver = out, .found = false};
-    Inifile_result result = ini_parse(ini_path, ini_semver_handler, &parse);
+    IniParse parse = {.semver = semver_out, .arena_megabytes = INI_ARENA_MB_DEFAULT};
+    Inifile_result result = ini_parse(ini_path, ini_handler, &parse);
 
     if (result.error_)
-        DBJ_SIMPLE_ERR_LOG("could not open %s (errno %d), using default version %s", ini_path, result.error_, out);
+        DBJ_SIMPLE_ERR_LOG("could not open %s (errno %d), using default version %s", ini_path, result.error_, semver_out);
     else if (result.optional_line_no_)
-        DBJ_SIMPLE_ERR_LOG("parse error at line %d in %s, using default version %s", result.optional_line_no_, ini_path, out);
-    else if (!parse.found)
-        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default version %s", INI_SEMVER_KEY, ini_path, out);
+        DBJ_SIMPLE_ERR_LOG("parse error at line %d in %s, using default version %s", result.optional_line_no_, ini_path, semver_out);
+    else if (!parse.semver_found)
+        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default version %s", INI_SEMVER_KEY, ini_path, semver_out);
+
+    if (parse.arena_megabytes_found)
+        *arena_megabytes_out = parse.arena_megabytes;
+    else
+        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default %d MB", INI_ARENA_MB_KEY, ini_path, INI_ARENA_MB_DEFAULT);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////
 __attribute__((constructor))
 static void smoke_test_banner(void) {
     char semver[SEMVER_BUFFER_SIZE] = {};
-    read_semver(semver);
+    int  arena_megabytes = INI_ARENA_MB_DEFAULT;
+    read_ini(semver, &arena_megabytes);
+
+    dbj_alloc_init((size_t)arena_megabytes * 1024 * 1024);
+    DBJ_SIMPLE_LOG("dbj_alloc_init: %d MB arena", arena_megabytes);
 
     dbj_clintro("corelib_smoke_test", semver);
 }
