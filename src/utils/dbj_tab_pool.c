@@ -10,10 +10,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
-   flag -- see the comment in src/utils/hashmap.c for why. */
-DBJ_MAKERESULT_IMPL(dbj_tlsf_block);
-
 int tabPoolCreate(dbj_tlsf_pool *pool, void **block)
 {
     *block = malloc(TAB_POOL_BYTES);
@@ -24,7 +20,7 @@ int tabPoolCreate(dbj_tlsf_pool *pool, void **block)
     }
 
     dbj_tlsf_result result = dbj_tlsf_pool_create(pool, *block, TAB_POOL_BYTES);
-    if (dbj_result_is_err(result))
+    if (DBJ_RESULT_IS_ERR(result))
     {
         DBJ_ERR_LOG("tabPoolCreate: %s", dbj_tlsf_result_message(result));
         free(*block);
@@ -46,7 +42,7 @@ void tabPoolDestroy(dbj_tlsf_pool *pool, void **block)
 void *tabAlloc(dbj_tlsf_pool *pool, size_t size)
 {
     dbj_tlsf_result result = dbj_tlsf_pool_alloc(pool, size);
-    if (dbj_result_is_err(result))
+    if (DBJ_RESULT_IS_ERR(result))
         return nullptr;
     return dbj_tlsf_result_block(result);
 }

@@ -37,7 +37,7 @@ typedef struct
    first, same reason dbj_arena.h names dbj_arena_block. */
 typedef void *dbj_tlsf_block;
 
-DBJ_MAKERESULT(dbj_tlsf_block);
+DBJ_MAKERESULT_DECL(dbj_tlsf_block, dbj_tlsf_block);
 
 typedef dbj_tlsf_blockResult dbj_tlsf_result;
 
@@ -49,15 +49,15 @@ typedef enum : unsigned short
 } dbj_tlsf_result_type;
 
 #define dbj_tlsf_result_type_of(result_) \
-    ((dbj_tlsf_result_type)dbj_result_code(dbj_tlsf_block, (result_)))
+    ((dbj_tlsf_result_type)(result_).err.code)
 
 #define dbj_tlsf_result_location(result_) \
-    dbj_result_location(dbj_tlsf_block, (result_))
+    ((result_).err.location)
 
 #define dbj_tlsf_result_message(result_) \
-    dbj_result_message(dbj_tlsf_block, (result_))
+    ((result_).err.message)
 
-#define dbj_tlsf_result_block(result_) ((result_).dbj_tlsf_block_OK.my_value)
+#define dbj_tlsf_result_block(result_) ((result_).ok.my_value)
 
 #define dbj_tlsf_ptr(result_, type_) \
     ((type_ *)dbj_tlsf_result_block(result_))
@@ -68,12 +68,11 @@ typedef enum : unsigned short
 [[nodiscard]] static inline dbj_tlsf_result dbj_tlsf_pool_create(dbj_tlsf_pool *pool, void *block, size_t bytes)
 {
     if (bytes <= tlsf_size())
-        return dbj_tlsf_block_make_err_coded(
-            __func__, "block too small to hold even an empty pool",
-            DBJ_TLSF_ERR_TOO_SMALL);
+        return DBJ_RESULT_ERR(dbj_tlsf_block, DBJ_TLSF_ERR_TOO_SMALL, __func__,
+                              "block too small to hold even an empty pool");
 
     pool->handle = tlsf_create_with_pool(block, bytes);
-    return dbj_tlsf_block_make_ok(block);
+    return DBJ_RESULT_OK(dbj_tlsf_block, block);
 }
 
 /* O(1), same as tlsf_malloc. Exhaustion is an answer, not a crash --
@@ -82,10 +81,9 @@ typedef enum : unsigned short
 {
     void *block = tlsf_malloc(pool->handle, bytes);
     if (!block)
-        return dbj_tlsf_block_make_err_coded(
-            __func__, "pool exhausted: the request does not fit in what is left",
-            DBJ_TLSF_ERR_EXHAUSTED);
-    return dbj_tlsf_block_make_ok(block);
+        return DBJ_RESULT_ERR(dbj_tlsf_block, DBJ_TLSF_ERR_EXHAUSTED, __func__,
+                              "pool exhausted: the request does not fit in what is left");
+    return DBJ_RESULT_OK(dbj_tlsf_block, block);
 }
 
 /* Unlike dbj_arena.h, individual blocks really can be freed one at a

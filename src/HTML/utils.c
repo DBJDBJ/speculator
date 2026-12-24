@@ -1,18 +1,9 @@
+#ifdef PRINT_LIST_REQUIRED
+
 #include "HTML/utils.h"
 #include "utils/dbj_browser_log.h"
 
 #include <string.h>
-
-int isVoidTag(char *name)
-{
-    if (!name)
-        return 0;
-    if (!strcmp(name, "br") || !strcmp(name, "meta") || !strcmp(name, "hr") || !strcmp(name, "img") || !strcmp(name, "link") || !strcmp(name, "input") || !strcmp(name, "area") || !strcmp(name, "base") || !strcmp(name, "col") || !strcmp(name, "embed") || !strcmp(name, "source") || !strcmp(name, "track") || !strcmp(name, "wbr") || !strcmp(name, "param"))
-    {
-        return 1;
-    }
-    return 0;
-}
 
 void printlist(TagNode *list, StyleNode *stylenodes, int x)
 {
@@ -49,3 +40,5 @@ void printlist(TagNode *list, StyleNode *stylenodes, int x)
         temp = temp->next;
     }
 }
+
+#endif // PRINT_LIST_REQUIRED

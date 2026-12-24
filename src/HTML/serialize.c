@@ -7,10 +7,6 @@
 #include <assert.h>
 #include <stdio.h>
 
-/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
-   flag -- see the comment in src/utils/hashmap.c for why. */
-DBJ_MAKERESULT_IMPL(SerializedHtmlPtr);
-
 typedef struct
 {
     char *data;
@@ -199,7 +195,7 @@ static int appendParsedElement(HtmlBuffer *buffer, const TagNode *node,
         !appendParsedStyles(buffer, styles))
         return 0;
 
-    if (isVoidTag(node->name))
+    if (DBJ_IS_VOID_TAG(node->name))
         return 1;
 
     if (!appendParsedNode(buffer, node->child, styles) ||
@@ -225,7 +221,7 @@ static int appendParsedNode(HtmlBuffer *buffer, const TagNode *node,
 SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
 {
     if (!tab || !tab->DOM)
-        return SerializedHtmlPtr_make_err_coded(__func__, "null tab or DOM", SERIALIZE_ERR_NULL_TAB);
+        return DBJ_RESULT_ERR(SerializedHtmlPtr, SERIALIZE_ERR_NULL_TAB, __func__, "null tab or DOM");
 
     HtmlBuffer buffer = {0};
     int ok = 1;
@@ -300,7 +296,7 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
     }
 
     if (!ok)
-        return SerializedHtmlPtr_make_err_coded(__func__, "failed to allocate serialization buffer", SERIALIZE_ERR_ALLOC_FAILED);
+        return DBJ_RESULT_ERR(SerializedHtmlPtr, SERIALIZE_ERR_ALLOC_FAILED, __func__, "failed to allocate serialization buffer");
 
-    return SerializedHtmlPtr_make_ok(buffer.data);
+    return DBJ_RESULT_OK(SerializedHtmlPtr, buffer.data);
 }

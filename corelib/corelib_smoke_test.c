@@ -58,70 +58,66 @@ typedef struct {
     char name[64];
 } Midget;
 
-#define DBJ_MAKERESULT_IMPLEMENTATION
 #include <dbj_result.h>
 #include <dbj_tlsf_pool.h>
 
 // -----------------------------------------------------------------------------
-DBJ_MAKERESULT(Widget);
-DBJ_MAKERESULT(Midget);
+DBJ_MAKERESULT_DECL(Widget, Widget);
+DBJ_MAKERESULT_DECL(Midget, Midget);
 
 // -----------------------------------------------------------------------------
 static WidgetResult make_widget(int id, const char name[static 1]) {
     if (id < 0)
-        return Widget_make_err(__func__, "negative id");
+        return DBJ_RESULT_ERR(Widget, DBJ_ERR_USER, __func__, "negative id");
 
     Widget w = {.id = id};
     snprintf(w.name, sizeof w.name, "%s", name);
-    return Widget_make_ok(w);
+    return DBJ_RESULT_OK(Widget, w);
 }
 // -----------------------------------------------------------------------------
 static MidgetResult make_midget(int id, const char name[static 1]) {
     if (id < 0)
-        return Midget_make_err(__func__, "negative id");
+        return DBJ_RESULT_ERR(Midget, DBJ_ERR_USER, __func__, "negative id");
 
     Midget m = {.id = id};
     snprintf(m.name, sizeof m.name, "%s", name);
-    return Midget_make_ok(m);
+    return DBJ_RESULT_OK(Midget, m);
 }
 
-#define MAKE_RESULT(v_) _Generic((v_),  \
-    Widget: Widget_make_ok,             \
-    Midget: Midget_make_ok)(v_)
 // -----------------------------------------------------------------------------
 TEST(Widget, make_widget_ok) {
     WidgetResult r = make_widget(1, "gizmo");
     REQUIRE_EQ(r.tag, DBJ_RESULT_OK);
-    CHECK_EQ(r.Widget_OK.my_value.id, 1);
-    CHECK_STREQ(r.Widget_OK.my_value.name, "gizmo");
+    CHECK_EQ(r.ok.my_value.id, 1);
+    CHECK_STREQ(r.ok.my_value.name, "gizmo");
 }
 
 TEST(Widget, make_widget_err) {
     WidgetResult r = make_widget(-1, "bad");
     REQUIRE_EQ(r.tag, DBJ_RESULT_ERR);
-    CHECK_STREQ(r.Widget_ERR.message, "negative id");
+    CHECK_STREQ(r.err.message, "negative id");
 }
 
 TEST(Midget, make_midget_ok) {
     MidgetResult r = make_midget(1, "gizmo-jr");
     REQUIRE_EQ(r.tag, DBJ_RESULT_OK);
-    CHECK_EQ(r.Midget_OK.my_value.id, 1);
-    CHECK_STREQ(r.Midget_OK.my_value.name, "gizmo-jr");
+    CHECK_EQ(r.ok.my_value.id, 1);
+    CHECK_STREQ(r.ok.my_value.name, "gizmo-jr");
 }
 
 TEST(Midget, make_midget_err) {
     MidgetResult r = make_midget(-1, "bad-jr");
     REQUIRE_EQ(r.tag, DBJ_RESULT_ERR);
-    CHECK_STREQ(r.Midget_ERR.message, "negative id");
+    CHECK_STREQ(r.err.message, "negative id");
 }
 // -----------------------------------------------------------------------------
 static void show_widget_result(WidgetResult r) {
     switch (r.tag) {
         case DBJ_RESULT_OK:
-            DBJ_SIMPLE_LOG("ok: id=%d name=%s", r.Widget_OK.my_value.id, r.Widget_OK.my_value.name);
+            DBJ_SIMPLE_LOG("ok: id=%d name=%s", r.ok.my_value.id, r.ok.my_value.name);
             break;
         case DBJ_RESULT_ERR:
-            DBJ_SIMPLE_LOG("err: location=%s message=%s", r.Widget_ERR.location, r.Widget_ERR.message);
+            DBJ_SIMPLE_LOG("err: location=%s message=%s", r.err.location, r.err.message);
             break;
     }
 }
@@ -129,10 +125,10 @@ static void show_widget_result(WidgetResult r) {
 static void show_midget_result(MidgetResult r) {
     switch (r.tag) {
         case DBJ_RESULT_OK:
-            DBJ_SIMPLE_LOG("ok: id=%d name=%s", r.Midget_OK.my_value.id, r.Midget_OK.my_value.name);
+            DBJ_SIMPLE_LOG("ok: id=%d name=%s", r.ok.my_value.id, r.ok.my_value.name);
             break;
         case DBJ_RESULT_ERR:
-            DBJ_SIMPLE_LOG("err: location=%s message=%s", r.Midget_ERR.location, r.Midget_ERR.message);
+            DBJ_SIMPLE_LOG("err: location=%s message=%s", r.err.location, r.err.message);
             break;
     }
 }
@@ -157,15 +153,15 @@ TEST(Demo, defer_and_loop) {
     SHOW_RESULT(make_widget(-1, "bad"));
     SHOW_RESULT(make_midget(-1, "bad-jr"));
 
-    SHOW_RESULT(MAKE_RESULT(((Widget){.id = 2, .name = "widget-two"})));
-    SHOW_RESULT(MAKE_RESULT(((Midget){.id = 2, .name = "midget-two"})));
+    SHOW_RESULT(DBJ_RESULT_OK(Widget, ((Widget){.id = 2, .name = "widget-two"})));
+    SHOW_RESULT(DBJ_RESULT_OK(Midget, ((Midget){.id = 2, .name = "midget-two"})));
 
-    SHOW_RESULT(Midget_make_err(__func__, "bad midget"));
+    SHOW_RESULT(DBJ_RESULT_ERR(Midget, DBJ_ERR_USER, __func__, "bad midget"));
 
     DBJ_LOOP(3) {
         WidgetResult r = make_widget((int)loop_counter, "looped-widget");
         CHECK_EQ(r.tag, DBJ_RESULT_OK);
-        CHECK_EQ(r.Widget_OK.my_value.id, (int)loop_counter);
+        CHECK_EQ(r.ok.my_value.id, (int)loop_counter);
         SHOW_RESULT(r);
     }
 }
@@ -278,7 +274,7 @@ TEST(dbj_tlsf, exhaustion_is_an_answer) {
     dbj_tlsf_result result = {};
     DBJ_LOOP(DBJ_TLSF_TEST_BLOCK_BYTES) {
         result = dbj_tlsf_pool_alloc(&pool, 256);
-        if (dbj_result_is_err(result))
+        if (DBJ_RESULT_IS_ERR(result))
             break;
         successes++;
     }

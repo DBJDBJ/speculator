@@ -25,10 +25,10 @@ typedef struct
    so each gets a name first, same reason dbj_tlsf_pool.h names
    dbj_tlsf_block. */
 typedef HashMap *HashMapPtr;
-DBJ_MAKERESULT_DECL(HashMapPtr);
+DBJ_MAKERESULT_DECL(HashMapPtr, HashMapPtr);
 
 typedef HashEntry *HashEntryPtr;
-DBJ_MAKERESULT_DECL(HashEntryPtr);
+DBJ_MAKERESULT_DECL(HashEntryPtr, HashEntryPtr);
 
 typedef enum : unsigned short
 {

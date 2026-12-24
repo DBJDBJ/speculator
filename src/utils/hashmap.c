@@ -6,22 +6,12 @@
 #include <strings.h>
 #include <stdlib.h>
 
-/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
-   flag: this file transitively pulls in other headers that also
-   declare (but do not implement) their own result types, and that
-   flag's effect is fixed for the whole translation unit the first
-   time <dbj_result.h> is entered -- it would implement every result
-   type visible here, not just this file's own, and collide at link
-   time with their real owners. */
-DBJ_MAKERESULT_IMPL(HashMapPtr);
-DBJ_MAKERESULT_IMPL(HashEntryPtr);
-
 HashMapPtrResult createHashmap(dbj_tlsf_pool *pool)
 {
     HashMap *hashmap = tabCalloc(pool, 1, sizeof(HashMap));
     if (!hashmap)
-        return HashMapPtr_make_err_coded(__func__, "pool alloc failed for HashMap", HASHMAP_ERR_ALLOC_FAILED);
-    return HashMapPtr_make_ok(hashmap);
+        return DBJ_RESULT_ERR(HashMapPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "pool alloc failed for HashMap");
+    return DBJ_RESULT_OK(HashMapPtr, hashmap);
 }
 
 uint64_t hashString(const char *str)
@@ -40,17 +30,17 @@ uint64_t hashString(const char *str)
 HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, dbj_tlsf_pool *pool, char *key, char *value)
 {
     if (!hashmap || !key || !value)
-        return HashEntryPtr_make_err_coded(__func__, "null hashmap, key or value", HASHMAP_ERR_INVALID_ARGS);
+        return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_INVALID_ARGS, __func__, "null hashmap, key or value");
     int index = hashString(key) % HASHMAP_SIZE;
     HashEntry *entry = tabCalloc(pool, 1, sizeof(HashEntry));
     if (!entry)
-        return HashEntryPtr_make_err_coded(__func__, "pool alloc failed for HashEntry", HASHMAP_ERR_ALLOC_FAILED);
+        return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "pool alloc failed for HashEntry");
     entry->key = key;
     entry->value = value;
 
     entry->next = hashmap->entries[index];
     hashmap->entries[index] = entry;
-    return HashEntryPtr_make_ok(entry);
+    return DBJ_RESULT_OK(HashEntryPtr, entry);
 }
 
 char* getFromHashmap(HashMap* hashmap, char* key){

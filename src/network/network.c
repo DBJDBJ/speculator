@@ -9,10 +9,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
-   flag -- see the comment in src/utils/hashmap.c for why. */
-DBJ_MAKERESULT_IMPL(ResolvedUrlPtr);
-
 void networkInit(void)
 {
     curl_global_init(CURL_GLOBAL_DEFAULT);
@@ -144,8 +140,8 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
     {
         char *copy = strdup(href);
         if (!copy)
-            return ResolvedUrlPtr_make_err_coded(__func__, "failed to allocate resolved URL", RESOLVE_ERR_ALLOC_FAILED);
-        return ResolvedUrlPtr_make_ok(copy);
+            return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved URL");
+        return DBJ_RESULT_OK(ResolvedUrlPtr, copy);
     }
 
     /* Speculator's own file:// convention (file://pages/default0.html) is
@@ -163,11 +159,11 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
 
         char *resolved = malloc(7 + dirLen + strlen(href) + 1);
         if (!resolved)
-            return ResolvedUrlPtr_make_err_coded(__func__, "failed to allocate resolved file:// URL", RESOLVE_ERR_ALLOC_FAILED);
+            return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved file:// URL");
         memcpy(resolved, "file://", 7);
         memcpy(resolved + 7, basePath, dirLen);
         strcpy(resolved + 7 + dirLen, href);
-        return ResolvedUrlPtr_make_ok(resolved);
+        return DBJ_RESULT_OK(ResolvedUrlPtr, resolved);
     }
 
     CURLU *u = curl_url();
@@ -183,8 +179,8 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
         result = strdup(out);
 
     if (!result)
-        return ResolvedUrlPtr_make_err_coded(__func__, "failed to resolve URL", RESOLVE_ERR_CURL_FAILED);
-    return ResolvedUrlPtr_make_ok(result);
+        return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_CURL_FAILED, __func__, "failed to resolve URL");
+    return DBJ_RESULT_OK(ResolvedUrlPtr, result);
 }
 
 static char *readLocalFile(const char *path)

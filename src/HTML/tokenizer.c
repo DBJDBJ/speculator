@@ -7,10 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Explicit DBJ_MAKERESULT_IMPL, not the DBJ_MAKERESULT_IMPLEMENTATION
-   flag -- see the comment in src/utils/hashmap.c for why. */
-DBJ_MAKERESULT_IMPL(ItemNodePtr);
-
 static int appendToken(ItemNode **head, ItemNode **tail, const char *content,
                        int isText, int isClosing)
 {
@@ -60,7 +56,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     int currentTextIndex = 0;
     char *currentText = malloc(currentTextLen + 1);
     if (!currentText)
-        return ItemNodePtr_make_err_coded(__func__, "failed to allocate currentText", TOKENIZER_ERR_ALLOC_FAILED);
+        return DBJ_RESULT_ERR(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentText");
     defer { free(currentText); }
 
     currentText[currentTextIndex] = '\0';
@@ -69,7 +65,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     int currentTagIndex = 0;
     char *currentTagText = malloc(currentTagLen + 1);
     if (!currentTagText)
-        return ItemNodePtr_make_err_coded(__func__, "failed to allocate currentTagText", TOKENIZER_ERR_ALLOC_FAILED);
+        return DBJ_RESULT_ERR(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentTagText");
     defer { free(currentTagText); }
 
     currentTagText[currentTagIndex] = '\0';
@@ -221,8 +217,8 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     }
 
     ok = 1;
-    return ItemNodePtr_make_ok(tokens);
+    return DBJ_RESULT_OK(ItemNodePtr, tokens);
 
 failed:
-    return ItemNodePtr_make_err_coded(__func__, "failed to allocate HTML token storage", TOKENIZER_ERR_ALLOC_FAILED);
+    return DBJ_RESULT_ERR(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate HTML token storage");
 }

@@ -89,10 +89,10 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
         if (href)
         {
             ResolvedUrlPtrResult resolved = resolveURL(tab->src, href);
-            if (dbj_result_is_ok(resolved))
-                url = resolved.ResolvedUrlPtr_OK.my_value;
+            if (DBJ_RESULT_IS_OK(resolved))
+                url = resolved.ok.my_value;
             else
-                DBJ_ERR_LOG("collectStylesheet: resolveURL failed: %s", dbj_result_message(ResolvedUrlPtr, resolved));
+                DBJ_ERR_LOG("collectStylesheet: resolveURL failed: %s", resolved.err.message);
         }
         text->contentStorage = url ? fetchUrlSync(url, cancelled) : nullptr;
         text->content = text->contentStorage;
@@ -180,7 +180,7 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
                 return 0;
         }
 
-        if (tag->isClosing || isVoidTag(tag->name))
+        if (tag->isClosing || DBJ_IS_VOID_TAG(tag->name))
         {
             int titleReady = updateTitle(tab, parent);
             parent = closingParent(parent, tag->name);
@@ -223,12 +223,12 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
         }
 
         CSSBlockNodePtrResult rulesResult = parseFromStyle(style->normalizedCSS);
-        if (dbj_result_is_err(rulesResult))
+        if (DBJ_RESULT_IS_ERR(rulesResult))
         {
-            DBJ_ERR_LOG("applyStyles: parseFromStyle failed: %s", dbj_result_message(CSSBlockNodePtr, rulesResult));
+            DBJ_ERR_LOG("applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
             continue;
         }
-        CSSBlockNode *rules = rulesResult.CSSBlockNodePtr_OK.my_value;
+        CSSBlockNode *rules = rulesResult.ok.my_value;
         defer { freeCSS(rules); }
         tab->CSOM = insertToCSS(tab->CSOM, rules, &tab->pool);
     }
@@ -242,14 +242,14 @@ void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
         return;
 
     ItemNodePtrResult tokensResult = tokenizeHTML(source);
-    if (dbj_result_is_err(tokensResult))
+    if (DBJ_RESULT_IS_ERR(tokensResult))
     {
-        DBJ_ERR_LOG("createDOM: tokenizeHTML failed: %s", dbj_result_message(ItemNodePtr, tokensResult));
+        DBJ_ERR_LOG("createDOM: tokenizeHTML failed: %s", tokensResult.err.message);
         freePage(tab);
         return;
     }
 
-    ItemNode *tokens = tokensResult.ItemNodePtr_OK.my_value;
+    ItemNode *tokens = tokensResult.ok.my_value;
     defer { freeTokens(tokens); }
     int built = buildDOM(tab, tokens, cancelled);
     if (!built)

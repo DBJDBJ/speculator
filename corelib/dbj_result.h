@@ -1,170 +1,207 @@
-#pragma once
+#ifndef DBJ_RESULT_H
+#define DBJ_RESULT_H
+
+/*
+ * dbj_result.h — tagged-union result types, C23
+ *
+ * ---------------------------------------------------------------------
+ * Design notes
+ * ---------------------------------------------------------------------
+ *
+ * 1. The result type name is decoupled from the C type it wraps, so
+ *    pointer / qualified / array element types work:
+ *
+ *        DBJ_MAKERESULT_DECL(Int,     int)
+ *        DBJ_MAKERESULT_DECL(PtrInt,  int *)
+ *        DBJ_MAKERESULT_DECL(ConstStr, const char *)
+ *
+ *    (If the type were pasted into the struct name, `int *` would not
+ *     compile: `int *##Result` is a syntax error.)
+ *
+ * 2. The ERR branch is shared by every instantiation. It is a single
+ *    named struct, so the layout is identical everywhere and the error
+ *    code space is common across result types.
+ *
+ * 3. `location` is a `const char *`, not a fixed buffer. It is almost
+ *    always `__func__` or a string literal — both static, both already
+ *    zero-copy. Copying them into 512 bytes per error is waste and a
+ *    truncation hazard. If you need an owned location, point it at a
+ *    static string or pass a literal.
+ *
+ * 4. `message` is a fixed buffer because runtime-formatted messages are
+ *    the common case. Truncation is *detected* and reported via
+ *    DBJ_ERR_TRUNCATED.
+ *
+ * 5. Construction is atomic: the RT macro builds a temporary and
+ *    assigns once, so no observer ever sees tag=ERR with a half-filled
+ *    payload.
+ *
+ * 6. The tag/payload pairing is a convention, not enforced by the
+ *    language. Use the DBJ_RESULT_IS_OK / _IS_ERR predicates and
+ *    the accessors below; do not hand-write `r.tag = ...`.
+ *
+ * ---------------------------------------------------------------------
+ * Usage
+ * ---------------------------------------------------------------------
+ *
+ *   DBJ_MAKERESULT_DECL(Int, int)
+ *   DBJ_MAKERESULT_DECL(PtrInt, int *)
+ *
+ *   IntResult r = DBJ_RESULT_OK(Int, 42);
+ *   if (DBJ_RESULT_IS_OK(r)) use(r.ok.my_value);
+ *
+ *   IntResult e = DBJ_RESULT_ERR(Int, 7, __func__, "literal message");
+ *
+ *   IntResult e2;
+ *   DBJ_RESULT_ERR_RT(Int, e2, 9, __func__, runtime_msg);
+ *   if (DBJ_RESULT_IS_ERR(e2) && e2.err.code == DBJ_ERR_TRUNCATED) ...
+ */
+
+#include <stddef.h>   /* size_t */
+#include <stdio.h>    /* snprintf */
+
+/* ================================================================== */
+/* Tags and error codes                                                */
+/* ================================================================== */
 
 typedef enum : unsigned short
 {
-    DBJ_RESULT_OK,
-    DBJ_RESULT_ERR,
+    DBJ_RESULT_OK  = 0,
+    DBJ_RESULT_ERR = 1,
 } DBJResultTag;
 
-#define DBJ_RESULT_LOCATION_SIZE 512
-#define DBJ_RESULT_MESSAGE_SIZE 512
-
 /*
-
-Macro to create generic result type holding the concrete type are macro (template) argument
-
-usage synopsis:
-
-struct MyType { bool active; char[128] name; }
-
-DBJ_MAKERESULT( MyType ) ;
-
-Above will create MyTypeResult as bellow
-
-Resulting type synopsys:
-
-typedef struct MyTypeResult MyTypeResult;
-
-struct MyTypeResult {
-    DBJResultTag tag;
-    union {
-        struct {
-            MyType my_value;
-        } MyType_OK;
-        struct {
-            char location[DBJ_RESULT_LOCATION_SIZE]; // * error origin, e.g. via __func__
-            char message[DBJ_RESULT_MESSAGE_SIZE];   // json in the future, but not now
-        } MyType_ERR;
-    };
+ * Reserved values in the shared error code space.
+ * User codes start at DBJ_ERR_USER.
+ */
+enum : unsigned short
+{
+    DBJ_ERR_NONE      = 0,
+    DBJ_ERR_TRUNCATED = 1,   /* message was truncated by snprintf */
+    DBJ_ERR_USER      = 100, /* user-defined codes >= this */
 };
 
-Factory functions generated alongside the type:
+/* ================================================================== */
+/* Generic ERR payload                                                 */
+/* ================================================================== */
 
-static inline MyTypeResult MyType_make_ok(MyType my_value_);   // in every TU
-MyTypeResult MyType_make_err(const char *location_, const char *message);
+#define DBJ_RESULT_MESSAGE_SIZE 512
 
-NOTE: location_/message take plain `const char *`, not a `static N`
-sized array -- a `static N` parameter asserts the caller passes at
-least N bytes, which callers like `__func__` or short string literals
-don't satisfy (confirmed by -Wstringop-overread when this was tried).
-The fixed-size arrays are only for the *storage* fields inside the
-struct, copied in via snprintf.
+typedef struct DBJResultErr
+{
+    unsigned short code;
+    const char    *location;                      /* static: __func__, literal */
+    char           message[DBJ_RESULT_MESSAGE_SIZE];
+} DBJResultErr;
 
-Declarations are always emitted, and so is the OK factory's body --
-it is static inline. Only make_err's definition waits for the one
-translation unit that defines DBJ_MAKERESULT_IMPLEMENTATION before the
-DBJ_MAKERESULT(MyType) invocation -- same exactly-once-TU convention
-as the rest of this repo's headers.
+/* ================================================================== */
+/* Result type generator                                               */
+/* ================================================================== */
 
-*/
-
-#define DBJ_MAKERESULT_DECL(T_)                                                                \
-    typedef struct T_##Result T_##Result;                                                      \
-                                                                                               \
-    struct T_##Result                                                                          \
-    {                                                                                          \
-        DBJResultTag tag;                                                                      \
-        union                                                                                  \
-        {                                                                                      \
-            struct                                                                             \
-            {                                                                                  \
-                T_ my_value;                                                                   \
-            } T_##_OK;                                                                         \
-            struct                                                                             \
-            {                                                                                  \
-                /* which kind of failure, in whatever enum the header                          \
-                   that made this result type defines. 0 means the                             \
-                   maker did not say. Only meaningful together with                            \
-                   the result type -- code 1 of one type has nothing                           \
-                   to do with code 1 of another. */                                            \
-                unsigned short code;                                                           \
-                char location[DBJ_RESULT_LOCATION_SIZE]; /* error origin, e.g. via __func__ */ \
-                char message[DBJ_RESULT_MESSAGE_SIZE];   /* json in the future, but not now */ \
-            } T_##_ERR;                                                                        \
-        };                                                                                     \
-    };                                                                                         \
-                                                                                               \
-    /* static inline, and emitted here rather than in the IMPL half:                            \
-       the OK factory is two stores and needs neither snprintf nor                              \
-       assert, so nothing forced it out of line. Out of line it cost a                           \
-       real call returning the whole union by hidden pointer -- the                             \
-       ERR arm's kilobyte included -- on a path that never touches the                          \
-       ERR arm. Inline, the compiler sees the dead arm and drops it.                            \
-       The err factory below stays out of line: it is the cold path,                            \
-       and it is what the IMPLEMENTATION convention is for. */                                  \
-    [[nodiscard]] static inline T_##Result T_##_make_ok(T_ my_value_)                           \
-    {                                                                                          \
-        return (T_##Result){                                                                   \
-            .tag = DBJ_RESULT_OK,                                                              \
-            .T_##_OK = {.my_value = my_value_}};                                               \
-    }                                                                                          \
-                                                                                               \
-    T_##Result T_##_make_err(const char *location_, const char *message);                       \
-                                                                                               \
-    /* The same, plus which kind of failure it was. _make_err is this                           \
-       with code 0 -- a caller that has nothing useful to put in the                            \
-       code says nothing rather than inventing a value. */                                      \
-    T_##Result T_##_make_err_coded(const char *location_, const char *message,                  \
-                                   unsigned short code_)
-
-#define DBJ_MAKERESULT_IMPL(T_)                                                                      \
-    /* (void) on each snprintf result, not merely the assert: with                                   \
-       NDEBUG the assert vanishes and the variable is left unused,                                   \
-       which -Werror=unused-variable rejects. The snprintf call                                      \
-       itself is outside the assert, so it survives either way. */                                   \
-    T_##Result T_##_make_err_coded(const char *location_, const char *message,                       \
-                                   unsigned short code_)                                             \
-    {                                                                                                \
-        T_##Result r_ = (T_##Result){.tag = DBJ_RESULT_ERR};                                         \
-        r_.T_##_ERR.code = code_;                                                                    \
-        int loc_rez_ = snprintf(r_.T_##_ERR.location, sizeof r_.T_##_ERR.location, "%s", location_); \
-        assert(loc_rez_ >= 0 && (size_t)loc_rez_ < sizeof r_.T_##_ERR.location);                     \
-        (void)loc_rez_;                                                                              \
-        int msg_rez_ = snprintf(r_.T_##_ERR.message, sizeof r_.T_##_ERR.message, "%s", message);     \
-        assert(msg_rez_ >= 0 && (size_t)msg_rez_ < sizeof r_.T_##_ERR.message);                      \
-        (void)msg_rez_;                                                                              \
-        return r_;                                                                                   \
-    }                                                                                                \
-                                                                                                     \
-    T_##Result T_##_make_err(const char *location_, const char *message)                             \
-    {                                                                                                \
-        return T_##_make_err_coded(location_, message, 0);                                           \
+/*
+ * DBJ_MAKERESULT_DECL(Name_, T_)
+ *
+ *   Name_  identifier for the result type: emits `Name_Result`.
+ *          Must be a valid C identifier; must not collide with another
+ *          instantiation.
+ *   T_     the wrapped C type, verbatim. May contain spaces, `*`, `const`.
+ */
+#define DBJ_MAKERESULT_DECL(Name_, T_)                                   \
+    typedef struct Name_##Result Name_##Result;                          \
+                                                                         \
+    struct Name_##Result                                                 \
+    {                                                                    \
+        DBJResultTag tag;                                                \
+        union                                                            \
+        {                                                                \
+            struct                                                       \
+            {                                                            \
+                T_ my_value;                                             \
+            } ok;                                                        \
+            DBJResultErr err;                                            \
+        };                                                               \
     }
 
-#ifdef DBJ_MAKERESULT_IMPLEMENTATION
-#include <assert.h> /* assert, for T_##_make_err truncation check */
-#include <stdio.h>  /* snprintf, for T_##_make_err */
-#define DBJ_MAKERESULT(T_)   \
-    DBJ_MAKERESULT_DECL(T_); \
-    DBJ_MAKERESULT_IMPL(T_)
-#else
-#define DBJ_MAKERESULT(T_) \
-    DBJ_MAKERESULT_DECL(T_)
-#endif
+/* ================================================================== */
+/* Constructors                                                        */
+/* ================================================================== */
 
-/* ------------------------------------------------------------------
-   Reading any result
+/*
+ * DBJ_RESULT_OK(Name_, v_)
+ *
+ * Compound-literal expression. v_ is assigned to the wrapped type;
+ * the usual initializer constraints apply (no narrowing warnings
+ * beyond what the compiler already gives you for `T_ x = v_`).
+ */
+#define DBJ_RESULT_OK(Name_, v_)                                         \
+    ((Name_##Result){                                                    \
+        .tag = DBJ_RESULT_OK,                                            \
+        .ok  = { .my_value = (v_) },                                     \
+    })
 
-   These four touch only `tag` and the ERR arm, both of which every
-   generated result type has under the same names. So they are written
-   once here rather than once per type -- a header that makes a result
-   type only has to add the accessors for its own OK arm, whose member
-   name it alone knows.
-   ------------------------------------------------------------------ */
+/*
+ * DBJ_RESULT_ERR(Name_, c_, loc_, msg_)
+ *
+ * Compile-time form. `msg_` must be a string literal or a brace-init
+ * list (a char[] member cannot be initialized from a char *).
+ * `loc_` is a pointer; literals and __func__ are the expected inputs.
+ * For runtime strings use DBJ_RESULT_ERR_RT.
+ */
+#define DBJ_RESULT_ERR(Name_, c_, loc_, msg_)                            \
+    ((Name_##Result){                                                    \
+        .tag = DBJ_RESULT_ERR,                                           \
+        .err = {                                                         \
+            .code     = (c_),                                            \
+            .location = (loc_),                                          \
+            .message  = (msg_),                                          \
+        },                                                               \
+    })
 
-#define dbj_result_is_ok(result_) ((result_).tag == DBJ_RESULT_OK)
+/*
+ * DBJ_RESULT_ERR_RT(Name_, r_, c_, loc_, msg_)
+ *
+ * Runtime form. `r_` must be an lvalue of type `Name_##Result`.
+ * `loc_` and `msg_` may be any `const char *` (NULL tolerated).
+ *
+ * Built into a temporary and assigned once, so `r_` never holds a
+ * tag=ERR result with a partially written payload.
+ *
+ * Truncation of `message` is detected and reported by overwriting
+ * `code` with DBJ_ERR_TRUNCATED (unless the caller already used that
+ * code, in which case nothing is lost).
+ */
+#define DBJ_RESULT_ERR_RT(Name_, r_, c_, loc_, msg_)                     \
+    do {                                                                 \
+        Name_##Result _dbj_tmp = { .tag = DBJ_RESULT_ERR };              \
+        _dbj_tmp.err.code     = (c_);                                    \
+        _dbj_tmp.err.location = (loc_);                                  \
+        int _dbj_n = snprintf(_dbj_tmp.err.message,                      \
+                              sizeof _dbj_tmp.err.message,               \
+                              "%s", (msg_) ? (msg_) : "");               \
+        if (_dbj_n < 0 ||                                                \
+            (size_t)_dbj_n >= sizeof _dbj_tmp.err.message)               \
+            _dbj_tmp.err.code = DBJ_ERR_TRUNCATED;                       \
+        (r_) = _dbj_tmp;                                                 \
+    } while (0)
 
-#define dbj_result_is_err(result_) ((result_).tag == DBJ_RESULT_ERR)
+/* ================================================================== */
+/* Predicates and accessors                                            */
+/* ================================================================== */
 
-/* The ERR arm, valid only after dbj_result_is_err(). Both are
-   fixed-size char arrays, so safe to print with %s. Named T_##_ERR in
-   the struct, so these take the type as well -- there is no way to
-   spell "whichever arm it is" in C. */
-#define dbj_result_location(T_, result_) ((result_).T_##_ERR.location)
+#define DBJ_RESULT_IS_OK(r_)   ((r_).tag == DBJ_RESULT_OK)
+#define DBJ_RESULT_IS_ERR(r_)  ((r_).tag == DBJ_RESULT_ERR)
 
-#define dbj_result_message(T_, result_) ((result_).T_##_ERR.message)
+/*
+ * Accessors return a pointer to the active payload, or nullptr if the
+ * tag does not match. Use these when you want a single check.
+ *
+ *   int *v = DBJ_RESULT_OK_GET(Int, &r);
+ *   if (v) use(*v);
+ */
+#define DBJ_RESULT_OK_GET(Name_, r_)                                     \
+    ((r_) && (r_)->tag == DBJ_RESULT_OK ? &(r_)->ok.my_value : nullptr)
 
-/* Which kind of failure, in the enum the header that made this result
-   type defines. 0 when it did not say. This is the one a caller can
-   switch on -- location and message are for a human. */
-#define dbj_result_code(T_, result_) ((result_).T_##_ERR.code)
+#define DBJ_RESULT_ERR_GET(r_)                                           \
+    ((r_) && (r_)->tag == DBJ_RESULT_ERR ? &(r_)->err : nullptr)
+
+#endif /* DBJ_RESULT_H */

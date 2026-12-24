@@ -149,18 +149,18 @@ void parseTag(TagNode *tag, dbj_tlsf_pool *pool)
         if (!tag->attributes)
         {
             HashMapPtrResult hashmapResult = createHashmap(pool);
-            if (dbj_result_is_err(hashmapResult))
+            if (DBJ_RESULT_IS_ERR(hashmapResult))
             {
-                DBJ_ERR_LOG("createHashmap failed: %s", dbj_result_message(HashMapPtr, hashmapResult));
+                DBJ_ERR_LOG("createHashmap failed: %s", hashmapResult.err.message);
                 break;
             }
-            tag->attributes = hashmapResult.HashMapPtr_OK.my_value;
+            tag->attributes = hashmapResult.ok.my_value;
         }
 
         HashEntryPtrResult insertResult = insertIntoHashmap(tag->attributes, pool, attrName, attrValue);
-        if (dbj_result_is_err(insertResult))
+        if (DBJ_RESULT_IS_ERR(insertResult))
         {
-            DBJ_ERR_LOG("insertIntoHashmap failed: %s", dbj_result_message(HashEntryPtr, insertResult));
+            DBJ_ERR_LOG("insertIntoHashmap failed: %s", insertResult.err.message);
             break;
         }
         attrOwned = 1;

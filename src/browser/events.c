@@ -394,12 +394,12 @@ static void copyParsedHTML(void)
         return;
     }
     SerializedHtmlPtrResult htmlResult = serializeParsedHTML(currentTab);
-    if (dbj_result_is_err(htmlResult))
+    if (DBJ_RESULT_IS_ERR(htmlResult))
     {
-        DBJ_ERR_LOG("Failed to serialize parsed HTML: %s", dbj_result_message(SerializedHtmlPtr, htmlResult));
+        DBJ_ERR_LOG("Failed to serialize parsed HTML: %s", htmlResult.err.message);
         return;
     }
-    char *html = htmlResult.SerializedHtmlPtr_OK.my_value;
+    char *html = htmlResult.ok.my_value;
     defer { free(html); }
     if (SDL_SetClipboardText(html) < 0)
         DBJ_ERR_LOG("Failed to copy parsed HTML: %s", SDL_GetError());
@@ -517,10 +517,10 @@ static void openPageContextMenu(int x, int y)
         currentTab->hoveredElement->tag->attr_href)
     {
         ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, currentTab->hoveredElement->tag->attr_href);
-        if (dbj_result_is_ok(resolved))
-            contextMenuLinkHref = resolved.ResolvedUrlPtr_OK.my_value;
+        if (DBJ_RESULT_IS_OK(resolved))
+            contextMenuLinkHref = resolved.ok.my_value;
         else
-            DBJ_ERR_LOG("openPageContextMenu: resolveURL failed: %s", dbj_result_message(ResolvedUrlPtr, resolved));
+            DBJ_ERR_LOG("openPageContextMenu: resolveURL failed: %s", resolved.err.message);
     }
 
     int row = 0;
@@ -849,10 +849,10 @@ static void mouseDown(SDL_Event event, int *running)
                 if (href)
                 {
                     ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, href);
-                    if (dbj_result_is_ok(resolved))
-                        url = resolved.ResolvedUrlPtr_OK.my_value;
+                    if (DBJ_RESULT_IS_OK(resolved))
+                        url = resolved.ok.my_value;
                     else
-                        DBJ_ERR_LOG("mouseDown: resolveURL failed: %s", dbj_result_message(ResolvedUrlPtr, resolved));
+                        DBJ_ERR_LOG("mouseDown: resolveURL failed: %s", resolved.err.message);
                 }
 
                 if (url)
