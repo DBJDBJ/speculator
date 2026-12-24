@@ -1,10 +1,23 @@
 #include "utils/dbj_browser_log.h"
 #include "utils/dbj_config.h"
 
+#include <dbj_required_compile_time.h>
+
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
 #include <time.h>
 
 FILE *dbj_log_file(void)
 {
+    /*
+    file is a static FILE * opened once (guarded by tried) and 
+    kept open for the whole process lifetime; there's no matching 
+    fclose anywhere. It just rides out to process exit, 
+    where the OS reclaims the fd (and the fflush after each write,
+     means nothing's left unflushed if the process 
+     is killed rather than exiting cleanly).
+     */
     static FILE *file = NULL;
     static int tried = 0;
     if (!tried)
@@ -18,6 +31,15 @@ FILE *dbj_log_file(void)
             strftime(timestamp, sizeof timestamp, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
             fprintf(file, "%s speculator\n", timestamp);
             fflush(file);
+        } else {
+            fprintf(stderr, "speculator.log: %s\n", strerror(errno));
+#if DBJ_DEBUG_BUILD
+            /* Debug build: fail loudly and immediately rather than
+               quietly riding out the rest of the run on the stderr
+               fallback -- a release build still has that fallback, so
+               it keeps going for a real user. */
+            exit(1);
+#endif
         }
     }
     return file;

@@ -3,12 +3,26 @@ CC = gcc-15
 # (strncasecmp, strdup, ...) used throughout src/ -- restore them here,
 # once, rather than in every .c file that happens to need one.
 CPPFLAGS += -Iinclude -Icorelib -D_DEFAULT_SOURCE
-CFLAGS ?= -g
+
+# BUILD selects the compile mode: debug (default -- -O0, assert() and
+# the NDEBUG-guarded checks in src/ stay live) or release (-O2, NDEBUG
+# defined, those checks compiled out). Object files land in
+# build/$(BUILD) so switching modes never links stale objects built
+# under the other one.
+BUILD ?= debug
+ifeq ($(BUILD),release)
+CFLAGS ?= -O2
+CPPFLAGS += -DNDEBUG
+else ifeq ($(BUILD),debug)
+CFLAGS ?= -g -O0
+else
+$(error BUILD must be debug or release, got '$(BUILD)')
+endif
 CFLAGS += -std=c23 -Wall -pthread
 LDLIBS += -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lm -lcurl -pthread
 
 SRC_DIR := src
-OBJ_DIR ?= build
+OBJ_DIR ?= build/$(BUILD)
 TARGET ?= speculator
 
 SRCS := $(sort $(shell find $(SRC_DIR) -name '*.c'))
@@ -48,7 +62,7 @@ run: all
 	./$(TARGET)
 
 clean:
-	rm -rf $(OBJ_DIR) $(TARGET)
+	rm -rf build $(TARGET)
 
 # Regenerates compile_commands.json (needs `bear`: apt install bear) so
 # editor tooling (cpptools, clangd, ...) sees each file's real compile
