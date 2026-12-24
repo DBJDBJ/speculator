@@ -14,7 +14,7 @@ status: done
 uid: 2026-12-24-allocator-choice
 ---
 
-# Allocator choice: TLSF or ARENA
+# Allocator choice
 
 - [Decision](#decision)
 - [Context](#context)
@@ -30,7 +30,7 @@ uid: 2026-12-24-allocator-choice
 
 ## Decision
 
-The end user chooses the browser's memory allocator in `speculator.ini`: **TLSF** or **ARENA**. The choice is read once at startup, so a change applies on the next run. The default is a TLSF pool of 5 MB.
+The end user chooses the browser's memory allocator in `speculator.ini`: **TLSF** or **ARENA**. The choice is read once at startup, so a change applies on the next run. The default is a TLSF pool of 5 MB. To be changed as needed of course.
 
 The two are alternatives. TLSF does not run on top of the arena.
 
