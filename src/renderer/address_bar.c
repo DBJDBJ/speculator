@@ -4,6 +4,7 @@
 #include "browser/tabs.h"
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 #include <stdlib.h>
 
@@ -80,7 +81,7 @@ char *suggestionAt(int x, int y)
     if (row < 0 || (size_t)row >= count)
         return nullptr;
 
-    return strdup(filtered[row]);
+    return DBJ_STRDUP(filtered[row]);
 }
 
 size_t suggestionCount(void)
@@ -100,7 +101,7 @@ char *suggestionTextAt(int index)
     if (index < 0 || (size_t)index >= count)
         return nullptr;
 
-    return strdup(filtered[index]);
+    return DBJ_STRDUP(filtered[index]);
 }
 
 SDL_Rect addressBarRect(void)

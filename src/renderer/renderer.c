@@ -2,6 +2,8 @@
 #include "renderer/chrome.h"
 #include "browser/events.h"
 
+#include <dbj_alloc.h>
+
 SDL_Window *window = nullptr;
 SDL_Renderer *renderer = nullptr;
 
@@ -84,7 +86,7 @@ int initRenderer(void)
     searchBar.dtw = searchSurface->w;
     searchBar.dth = searchSurface->h;
     SDL_FreeSurface(searchSurface);
-    searchBar.text = calloc(1, 1);
+    searchBar.text = DBJ_CALLOC(1, 1);
     searchBar.tw = 0;
     searchBar.th = BORDER_ICON_H + 5;
     return searchBar.text != nullptr;
@@ -92,7 +94,7 @@ int initRenderer(void)
 
 void shutdownRenderer(void)
 {
-    free(searchBar.text);
+    DBJ_FREE(searchBar.text);
     if (poppins_regular)
         TTF_CloseFont(poppins_regular);
     if (poppins_bold)

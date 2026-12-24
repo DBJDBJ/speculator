@@ -3,6 +3,7 @@
 #include "HTML/parser.h"
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 #include <assert.h>
 #include <stdio.h>
@@ -36,7 +37,7 @@ static int appendHTML(HtmlBuffer *buffer, const char *text, size_t length)
             capacity *= 2;
         }
 
-        char *data = realloc(buffer->data, capacity);
+        char *data = DBJ_REALLOC(buffer->data, capacity);
         if (!data)
             return 0;
         buffer->data = data;
@@ -90,7 +91,7 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
     const StyleNode **ordered = nullptr;
     if (count)
     {
-        ordered = malloc(count * sizeof(*ordered));
+        ordered = DBJ_MALLOC(count * sizeof(*ordered));
         if (!ordered)
             return 0;
 
@@ -98,7 +99,7 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
         for (const StyleNode *node = styles; node; node = node->next)
             ordered[i++] = node;
     }
-    defer { free(ordered); }
+    defer { DBJ_FREE(ordered); }
 
     int ok = appendHTMLString(buffer, "<style>\n");
     for (size_t i = count; ok && i > 0; i--)
@@ -225,7 +226,7 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
 
     HtmlBuffer buffer = {0};
     int ok = 1;
-    defer { if (!ok) free(buffer.data); }
+    defer { if (!ok) DBJ_FREE(buffer.data); }
 
     int hasHtml = 0;
     int hasHead = 0;

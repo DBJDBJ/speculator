@@ -1,6 +1,7 @@
 #include "HTML/tokenizer.h"
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 #include <assert.h>
 #include <stdio.h>
@@ -10,13 +11,13 @@
 static int appendToken(ItemNode **head, ItemNode **tail, const char *content,
                        int isText, int isClosing)
 {
-    ItemNode *token = calloc(1, sizeof(*token));
+    ItemNode *token = DBJ_CALLOC(1, sizeof(*token));
     if (!token)
         return 0;
     int ok = 0;
-    defer { if (!ok) free(token); }
+    defer { if (!ok) DBJ_FREE(token); }
 
-    token->content = strdup(content);
+    token->content = DBJ_STRDUP(content);
     if (!token->content)
         return 0;
     ok = 1;
@@ -36,8 +37,8 @@ void freeTokens(ItemNode *tokens)
     while (tokens)
     {
         ItemNode *next = tokens->next;
-        free(tokens->content);
-        free(tokens);
+        DBJ_FREE(tokens->content);
+        DBJ_FREE(tokens);
         tokens = next;
     }
 }
@@ -54,19 +55,19 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     int isTag = 0;
     int currentTextLen = 10;
     int currentTextIndex = 0;
-    char *currentText = malloc(currentTextLen + 1);
+    char *currentText = DBJ_MALLOC(currentTextLen + 1);
     if (!currentText)
         return DBJ_RESULT_ERR(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentText");
-    defer { free(currentText); }
+    defer { DBJ_FREE(currentText); }
 
     currentText[currentTextIndex] = '\0';
 
     int currentTagLen = 10;
     int currentTagIndex = 0;
-    char *currentTagText = malloc(currentTagLen + 1);
+    char *currentTagText = DBJ_MALLOC(currentTagLen + 1);
     if (!currentTagText)
         return DBJ_RESULT_ERR(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentTagText");
-    defer { free(currentTagText); }
+    defer { DBJ_FREE(currentTagText); }
 
     currentTagText[currentTagIndex] = '\0';
 
@@ -90,7 +91,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
                         if (currentTextIndex >= currentTextLen - 1)
                         {
                             currentTextLen *= 2;
-                            char *newText = realloc(currentText, currentTextLen + 1);
+                            char *newText = DBJ_REALLOC(currentText, currentTextLen + 1);
                             if (!newText)
                                 goto failed;
                             currentText = newText;
@@ -106,7 +107,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
                         if (currentTagIndex >= currentTagLen - 1)
                         {
                             currentTagLen *= 2;
-                            char *newText = realloc(currentTagText, currentTagLen + 1);
+                            char *newText = DBJ_REALLOC(currentTagText, currentTagLen + 1);
                             if (!newText)
                                 goto failed;
                             currentTagText = newText;
@@ -181,7 +182,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
         if (currentTextIndex >= currentTextLen - 1)
         {
             currentTextLen *= 2;
-            char *newText = realloc(currentText, currentTextLen + 1);
+            char *newText = DBJ_REALLOC(currentText, currentTextLen + 1);
             if (!newText)
             {
                 goto failed;
@@ -192,7 +193,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
         if (currentTagIndex >= currentTagLen - 1)
         {
             currentTagLen *= 2;
-            char *newText = realloc(currentTagText, currentTagLen + 1);
+            char *newText = DBJ_REALLOC(currentTagText, currentTagLen + 1);
 
             if (!newText)
             {

@@ -7,6 +7,10 @@
 
 #include "dbj_version_gen.h"
 
+#define DBJ_POOLS_IMPLEMENTATION
+#define DBJ_ALLOC_IMPLEMENTATION
+#include <dbj_alloc.h>
+
 #include <stdio.h>
 #include <string.h>
 
@@ -52,7 +56,15 @@ int main(int argc, char *argv[static argc + 1])
     }
 
     dbj_config_load();
-    DBJ_LOG("speculator %s (%s) starting", SPECULATOR_SEMVER_STR, dbj_config.copyright);
+
+    constexpr size_t arenaBaseMegabytes = 5;
+    size_t arenaMegabytes = arenaBaseMegabytes +
+        (dbj_config.arena_increment_megabytes > 0 ? (size_t)dbj_config.arena_increment_megabytes : 0);
+    dbj_alloc_init(arenaMegabytes * 1024 * 1024);
+
+    size_t availableRamMegabytes = dbj_alloc_available_ram_bytes() / (1024 * 1024);
+    DBJ_LOG("speculator %s (%s) starting, %zu MB RAM available, %zu MB arena pool",
+            SPECULATOR_SEMVER_STR, dbj_config.copyright, availableRamMegabytes, arenaMegabytes);
 
     srand(1000);
     if (!initRenderer())
@@ -66,7 +78,7 @@ int main(int argc, char *argv[static argc + 1])
     addTab("New Tab", "");
     if (dbj_config.load_local_tests)
     {
-        char *url = strdup("file://pages/chapter.html");
+        char *url = DBJ_STRDUP("file://pages/chapter.html");
         if (url)
             navigateTab(currentTab, url);
     }
@@ -97,5 +109,14 @@ int main(int argc, char *argv[static argc + 1])
     clearTabs();
     networkShutdown();
     shutdownRenderer();
+
+    size_t capacityBytes = dbj_alloc_capacity_bytes();
+    size_t peakUsedBytes = dbj_alloc_peak_used_bytes();
+    double peakUsedPercent = capacityBytes ? (100.0 * (double)peakUsedBytes / (double)capacityBytes) : 0.0;
+    DBJ_LOG("arena usage: peak %zu of %zu bytes (%.1f%%) -- raise arena_increment_megabytes "
+            "in speculator.ini if this is close to 100%%",
+            peakUsedBytes, capacityBytes, peakUsedPercent);
+
+    dbj_alloc_shutdown();
     return 0;
 }

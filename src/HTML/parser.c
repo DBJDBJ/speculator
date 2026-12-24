@@ -7,6 +7,7 @@
 #include "utils/dbj_browser_log.h"
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 static void freeContentNodes(ContentNode *nodes, int ownsContent)
 {
@@ -14,8 +15,8 @@ static void freeContentNodes(ContentNode *nodes, int ownsContent)
     {
         ContentNode *next = nodes->next;
         if (ownsContent)
-            free(nodes->content);
-        free(nodes);
+            DBJ_FREE(nodes->content);
+        DBJ_FREE(nodes);
         nodes = next;
     }
 }
@@ -30,9 +31,9 @@ static void freeDOM(TagNode *node)
         freeContentNodes(node->classes, 1);
         freeContentNodes(node->styleContentNodes, 0);
         freeHashmap(node->attributes);
-        free(node->name);
-        free(node->contentStorage);
-        free(node);
+        DBJ_FREE(node->name);
+        DBJ_FREE(node->contentStorage);
+        DBJ_FREE(node);
         node = next;
     }
 }
@@ -52,8 +53,8 @@ void freePage(Tab *tab)
     {
         StyleNode *style = tab->stylenodes;
         tab->stylenodes = style->next;
-        free(style->normalizedCSS);
-        free(style);
+        DBJ_FREE(style->normalizedCSS);
+        DBJ_FREE(style);
     }
 
     SDL_FreeSurface(tab->titleSurface);
@@ -87,13 +88,13 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
         if (!rel || strcasecmp(rel, "stylesheet"))
             return 1;
 
-        TagNode *text = calloc(1, sizeof(*text));
+        TagNode *text = DBJ_CALLOC(1, sizeof(*text));
         if (!text)
             return 0;
 
         char *href = getFromHashmap(tag->attributes, "href");
         char *url = nullptr;
-        defer { free(url); }
+        defer { DBJ_FREE(url); }
         if (href)
         {
             ResolvedUrlPtrResult resolved = resolveURL(tab->src, href);
@@ -111,7 +112,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
         return 1;
     }
 
-    StyleNode *style = calloc(1, sizeof(*style));
+    StyleNode *style = DBJ_CALLOC(1, sizeof(*style));
     if (!style)
         return 0;
     style->node = tag;
@@ -159,7 +160,7 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
         if (cancelled && atomic_load(cancelled))
             return 0;
 
-        TagNode *tag = calloc(1, sizeof(*tag));
+        TagNode *tag = DBJ_CALLOC(1, sizeof(*tag));
         if (!tag)
             return 0;
 
@@ -211,7 +212,7 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
         if (!style->node->child || !style->node->child->content)
             continue;
 
-        style->normalizedCSS = strdup(style->node->child->content);
+        style->normalizedCSS = DBJ_STRDUP(style->node->child->content);
         if (!style->normalizedCSS)
             continue;
         for (char *p = style->normalizedCSS; *p; p++)

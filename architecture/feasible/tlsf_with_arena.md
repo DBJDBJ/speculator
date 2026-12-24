@@ -15,6 +15,10 @@ uid: 2026-12-24
 ---
 
 - [IMPLEMENTATION](#implementation)
+  - [corelib smoke test](#corelib-smoke-test)
+    - [Findings](#findings)
+  - [the browser](#the-browser)
+    - [Findings](#findings-1)
 - [AADR Proposal](#aadr-proposal)
   - [TLSF back with Arena](#tlsf-back-with-arena)
     - [Simple Arena Allocator (C)](#simple-arena-allocator-c)
@@ -37,24 +41,50 @@ This is an AADR, it is meant to be decided and adopted, not shelved. If it is no
 
 # IMPLEMENTATION
 
-- please crate new branch to implement and test this feature
-- after exhaustive testing merge back to the "develop" branch
-
-* First try on the corelib smoke test
-  * Then present the findings on memory exhaustion and demands
-  * in smoke test case set the number of megabytes for the arena, in the ini file
-
-* Try the browser second
-  * Start from 1MB predefined arena size
-    * In the ini file have the size of the increment
-    * if that is set browser will start with 1MB + increment
-
 1. replace ever malloc / free etc with DBJ_MALLOC / DBJ_FREE etc
 2. make them use standard malloc / free / realloc
 3. compile test commit push
 4. code are and tlsf using that arena
 5. make them macros use tlsf_malloc  /  tlsf_free etc
 6. compile test comit push
+
+- please crate new branch to implement and test this feature
+- after exhaustive testing merge back to the "develop" branch
+
+## corelib smoke test
+
+  * Then present the findings on memory exhaustion and demands
+  * in smoke test case set the number of megabytes for the arena, in the ini file
+
+### Findings
+
+- Arena usable space: 7918 x 256-byte blocks fit 2,027,008 of 2,097,152 bytes (~96.7%; rest is TLSF header overhead).
+- Machine OOM headroom: ~72-76 x 64MB chunks (~4.6-4.8GB) committed in 3.3-6.5s before the 80%-of-free-RAM+swap safety cap, on an 8GB box. Capped on free RAM+swap, not installed RAM, so the probe can't thrash a machine doing other work at the same time.
+- 20 TAU suites pass, 0 warnings.
+
+## the browser 
+  * Start from 5MB predefined arena size
+    * In the ini file have the size of the increment
+    * if that is set browser will start with 5MB + increment
+
+### Findings
+
+- 117 raw malloc/calloc/realloc/free/strdup/strndup call sites across 14 `src/` files converted to `DBJ_*`; `SDL_strdup`/`SDL_free` call sites left untouched (SDL's own allocator). Zero raw libc allocation calls remain in `src`/`include`.
+- `main.c` is the one TU with `DBJ_ALLOC_IMPLEMENTATION`/`DBJ_POOLS_IMPLEMENTATION`; `dbj_alloc_init()` runs right after `dbj_config_load()`, sized 5 MB + `speculator.ini`'s `arena_increment_megabytes` (default 0, so 5 MB today).
+- Full clean rebuild: 0 warnings, 0 errors. corelib smoke test still 20/20.
+- Ran with `load_local_tests = true` (auto-navigates to `pages/chapter.html`): process stays alive, no crash, zero `DBJ_ERR_LOG` lines across several runs. No GUI automation available to drive a bigger page by hand -- not a full interactive verification.
+
+**How many tabs with a page loaded fit before the next one fails?** One arena is shared by every open tab (not per-tab), so this is really "how many pages fit in the configured arena" -- measured with a temporary, since-reverted `--stress-tabs` instrumentation in `main.c` that opens tabs serially via the real `addTab`/`navigateTab`/`startTabLoad` path and keeps every one open:
+
+| Page | Size | 1 MB arena | 5 MB arena (shipped default) | 16 MB arena |
+|---|---|---|---|---|
+| `chapter.html` | 0.8 KB | 22 tabs | 113 tabs | -- |
+| `default0.html` + its CSS | 6.4+3.1 KB | 4 tabs | 20 tabs | 67 tabs |
+| `default2.html` | 30.8 KB | 1 tab | 7 tabs | -- |
+| `default4.html` | 34.8 KB | 1 tab | 6 tabs | -- |
+
+Scaling is roughly linear in arena size. Every failure was graceful: `tag.c`'s `createHashmap` logged `calloc failed for HashMap` and `createDOM` backed out via `freePage` instead of crashing -- the existing allocation-failure checks hold up even under exhaustion that, against libc malloc, would essentially never have happened.
+
 
 ---
 

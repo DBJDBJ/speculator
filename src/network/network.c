@@ -2,6 +2,7 @@
 #include <curl/curl.h>
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 #include <assert.h>
 #include <stdint.h>
@@ -42,7 +43,7 @@ static size_t writeResponse(void *contents, size_t size, size_t nmemb, void *use
         if (capacity < needed)
             capacity = needed;
 
-        char *data = realloc(response->data, capacity);
+        char *data = DBJ_REALLOC(response->data, capacity);
         if (!data)
             return 0;
         response->data = data;
@@ -81,7 +82,7 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
         .size = 0
     };
     int ok = 0;
-    defer { if (!ok) free(response.data); }
+    defer { if (!ok) DBJ_FREE(response.data); }
 
     curl_easy_setopt(curl, CURLOPT_URL, url);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeResponse);
@@ -116,10 +117,10 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
 static char *errorPage(const char *url, const char *detail)
 {
     size_t len = strlen(url) + 1;
-    char *safeUrl = malloc(len);
+    char *safeUrl = DBJ_MALLOC(len);
     if (!safeUrl)
         return nullptr;
-    defer { free(safeUrl); }
+    defer { DBJ_FREE(safeUrl); }
     size_t j = 0;
     for (size_t i = 0; url[i]; i++)
         if (url[i] != '<' && url[i] != '>')
@@ -128,7 +129,7 @@ static char *errorPage(const char *url, const char *detail)
 
     const char *fmt = "<html><body>Failed to load %s<br>%s</body></html>";
     size_t needed = strlen(fmt) + strlen(safeUrl) + strlen(detail) + 1;
-    char *html = malloc(needed);
+    char *html = DBJ_MALLOC(needed);
     if (html)
         snprintf(html, needed, fmt, safeUrl, detail);
     return html;
@@ -138,7 +139,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
 {
     if (strstr(href, "://"))
     {
-        char *copy = strdup(href);
+        char *copy = DBJ_STRDUP(href);
         if (!copy)
             return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved URL");
         return DBJ_RESULT_OK(ResolvedUrlPtr, copy);
@@ -157,7 +158,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
         const char *lastSlash = strrchr(basePath, '/');
         size_t dirLen = lastSlash ? (size_t)(lastSlash - basePath + 1) : 0;
 
-        char *resolved = malloc(7 + dirLen + strlen(href) + 1);
+        char *resolved = DBJ_MALLOC(7 + dirLen + strlen(href) + 1);
         if (!resolved)
             return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved file:// URL");
         memcpy(resolved, "file://", 7);
@@ -176,7 +177,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
         curl_url_set(u, CURLUPART_URL, base, CURLU_GUESS_SCHEME) == CURLUE_OK &&
         curl_url_set(u, CURLUPART_URL, href, 0) == CURLUE_OK &&
         curl_url_get(u, CURLUPART_URL, &out, 0) == CURLUE_OK)
-        result = strdup(out);
+        result = DBJ_STRDUP(out);
 
     if (!result)
         return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_CURL_FAILED, __func__, "failed to resolve URL");
@@ -197,7 +198,7 @@ static char *readLocalFile(const char *path)
     char *content = nullptr;
     if (length >= 0 && fseek(file, 0, SEEK_SET) == 0)
     {
-        content = malloc((size_t)length + 1);
+        content = DBJ_MALLOC((size_t)length + 1);
         if (content)
         {
             size_t count = fread(content, 1, (size_t)length, file);
@@ -231,7 +232,7 @@ char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
     if (!body)
         return errorPage(url, "Could not connect");
     int ok = status == 200;
-    defer { if (!ok) free(body); }
+    defer { if (!ok) DBJ_FREE(body); }
 
     if (!ok)
     {

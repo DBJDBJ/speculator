@@ -8,6 +8,7 @@
 #include "utils/dbj_browser_log.h"
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 static int draggingScrollbar = 0;
 static int dragStartMouseY = 0;
@@ -20,10 +21,10 @@ static char *addressUndoText = nullptr;
 
 static void pushAddressUndo(void)
 {
-    char *copy = strdup(searchBar.text ? searchBar.text : "");
+    char *copy = DBJ_STRDUP(searchBar.text ? searchBar.text : "");
     if (!copy)
         return;
-    free(addressUndoText);
+    DBJ_FREE(addressUndoText);
     addressUndoText = copy;
 }
 
@@ -55,14 +56,14 @@ void syncAddressBarText(void)
     if (currentTab == lastSyncedTab && currentTab->src == lastSyncedSrc)
         return;
 
-    char *copy = strdup(currentTab->src ? currentTab->src : "");
+    char *copy = DBJ_STRDUP(currentTab->src ? currentTab->src : "");
     if (!copy)
         return;
 
     lastSyncedTab = currentTab;
     lastSyncedSrc = currentTab->src;
 
-    free(searchBar.text);
+    DBJ_FREE(searchBar.text);
     searchBar.text = copy;
     searchBar.r1 = 0;
     searchBar.selected = 0;
@@ -104,10 +105,10 @@ static void wheel(SDL_Event event, int mouseY)
 
 static void clearSearchBarText(void)
 {
-    char *empty = calloc(1, 1);
+    char *empty = DBJ_CALLOC(1, 1);
     if (!empty)
         return;
-    free(searchBar.text);
+    DBJ_FREE(searchBar.text);
     searchBar.text = empty;
     SDL_DestroyTexture(searchBar.t2);
     searchBar.t2 = nullptr;
@@ -127,7 +128,7 @@ static void textInput(SDL_Event event)
 
         size_t len = strlen(searchBar.text);
         size_t len2 = strlen(event.text.text);
-        char *txt = realloc(searchBar.text, len + len2 + 1);
+        char *txt = DBJ_REALLOC(searchBar.text, len + len2 + 1);
         if (!txt)
             return;
         searchBar.text = txt;
@@ -170,7 +171,7 @@ static void addressBarPaste(void)
 
         size_t len = strlen(searchBar.text);
         size_t clipLen = strlen(clip);
-        char *txt = realloc(searchBar.text, len + clipLen + 1);
+        char *txt = DBJ_REALLOC(searchBar.text, len + clipLen + 1);
         if (txt)
         {
             searchBar.text = txt;
@@ -184,8 +185,8 @@ static void addressBarUndo(void)
 {
     if (addressUndoText)
     {
-        char *previous = strdup(searchBar.text ? searchBar.text : "");
-        free(searchBar.text);
+        char *previous = DBJ_STRDUP(searchBar.text ? searchBar.text : "");
+        DBJ_FREE(searchBar.text);
         searchBar.text = addressUndoText;
         addressUndoText = previous;
         searchBar.selected = 0;
@@ -265,7 +266,7 @@ static void keyDown(SDL_Event event, int *running)
         {
             char *url = selectedSuggestion >= 0 ? suggestionTextAt(selectedSuggestion) : nullptr;
             if (!url)
-                url = strdup(searchBar.text);
+                url = DBJ_STRDUP(searchBar.text);
             if (url)
                 navigateTab(currentTab, url);
         }
@@ -360,7 +361,7 @@ static void openGithub(void)
 {
     if (!currentTab)
         return;
-    char *url = strdup("https://github.com/DBJDBJ/speculator");
+    char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator");
     if (url)
         navigateTab(currentTab, url);
 }
@@ -369,7 +370,7 @@ static void openHelp(void)
 {
     if (!currentTab)
         return;
-    char *url = strdup("https://github.com/DBJDBJ/speculator/blob/main/santra_inheritance/docs/usage.md");
+    char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator/blob/main/santra_inheritance/docs/usage.md");
     if (url)
         navigateTab(currentTab, url);
 }
@@ -400,7 +401,7 @@ static void copyParsedHTML(void)
         return;
     }
     char *html = htmlResult.ok.my_value;
-    defer { free(html); }
+    defer { DBJ_FREE(html); }
     if (SDL_SetClipboardText(html) < 0)
         DBJ_ERR_LOG("Failed to copy parsed HTML: %s", SDL_GetError());
 }
@@ -447,7 +448,7 @@ static void closeContextMenu(void)
 {
     contextMenuKind = CONTEXT_MENU_NONE;
     contextMenuHoveredRow = -1;
-    free(contextMenuLinkHref);
+    DBJ_FREE(contextMenuLinkHref);
     contextMenuLinkHref = nullptr;
 }
 
@@ -510,7 +511,7 @@ static void openPageContextMenu(int x, int y)
     contextMenuY = y;
     contextMenuHoveredRow = -1;
 
-    free(contextMenuLinkHref);
+    DBJ_FREE(contextMenuLinkHref);
     contextMenuLinkHref = nullptr;
     if (currentTab && currentTab->hoveredElement &&
         !strcasecmp(currentTab->hoveredElement->tag->name, "a") &&
@@ -695,7 +696,7 @@ static void mouseDown(SDL_Event event, int *running)
     if (suggestion)
     {
         int taken = currentTab != nullptr;
-        defer { if (!taken) free(suggestion); }
+        defer { if (!taken) DBJ_FREE(suggestion); }
         if (taken)
             navigateTab(currentTab, suggestion);
         SHOW_SEARCH_SUGGESTION = 0;
@@ -751,7 +752,7 @@ static void mouseDown(SDL_Event event, int *running)
         }
         else if (currentTab && x > homeRect.x && x < homeRect.x + homeRect.w && y > homeRect.y && y < homeRect.y + homeRect.h)
         {
-            char *url = strdup("file://pages/chapter.html");
+            char *url = DBJ_STRDUP("file://pages/chapter.html");
             if (url)
                 navigateTab(currentTab, url);
         }

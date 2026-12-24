@@ -23,8 +23,10 @@
 #include <dbj_required_compile_time.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
+#include <time.h>
 #if defined(_WIN32)
 #include <windows.h>
 #else
@@ -60,6 +62,9 @@ typedef struct {
 
 #include <dbj_result.h>
 #include <dbj_tlsf_pool.h>
+
+#define DBJ_ALLOC_IMPLEMENTATION
+#include <dbj_alloc.h>
 
 // -----------------------------------------------------------------------------
 DBJ_MAKERESULT_DECL(Widget, Widget);
@@ -312,17 +317,214 @@ TEST(dbj_tlsf, pools_are_independent) {
 }
 
 // -----------------------------------------------------------------------------
+// dbj_alloc.h: DBJ_MALLOC/DBJ_CALLOC/DBJ_REALLOC/DBJ_FREE/DBJ_STRDUP/
+// DBJ_STRNDUP, stdlib-backed for now. These tests fix the contract
+// before the backing swaps to dbj_arena.h + dbj_tlsf_pool.h.
+TEST(dbj_alloc, malloc_and_free) {
+    int *value = DBJ_MALLOC(sizeof *value);
+    REQUIRE_TRUE(value != nullptr, "DBJ_MALLOC must succeed for a tiny request");
+    *value = 7;
+    CHECK_EQ(*value, 7);
+    DBJ_FREE(value);
+}
+
+TEST(dbj_alloc, calloc_zeroes) {
+    int *values = DBJ_CALLOC(4, sizeof *values);
+    REQUIRE_TRUE(values != nullptr, "DBJ_CALLOC must succeed for a tiny request");
+    DBJ_LOOP(4) {
+        CHECK_EQ(values[loop_counter], 0);
+    }
+    DBJ_FREE(values);
+}
+
+TEST(dbj_alloc, realloc_grows_and_keeps_data) {
+    int *values = DBJ_MALLOC(2 * sizeof *values);
+    REQUIRE_TRUE(values != nullptr, "DBJ_MALLOC must succeed for a tiny request");
+    values[0] = 1;
+    values[1] = 2;
+
+    values = DBJ_REALLOC(values, 4 * sizeof *values);
+    REQUIRE_TRUE(values != nullptr, "DBJ_REALLOC must succeed growing a tiny request");
+    CHECK_EQ(values[0], 1);
+    CHECK_EQ(values[1], 2);
+    DBJ_FREE(values);
+}
+
+TEST(dbj_alloc, strdup_and_strndup) {
+    char *whole = DBJ_STRDUP("gizmo");
+    REQUIRE_TRUE(whole != nullptr, "DBJ_STRDUP must succeed for a tiny string");
+    CHECK_STREQ(whole, "gizmo");
+    DBJ_FREE(whole);
+
+    char *part = DBJ_STRNDUP("gizmo-jr", 5);
+    REQUIRE_TRUE(part != nullptr, "DBJ_STRNDUP must succeed for a tiny string");
+    CHECK_STREQ(part, "gizmo");
+    DBJ_FREE(part);
+}
+
+// Findings on memory exhaustion and demand: drive the single
+// arena-backed TLSF heap to exhaustion with fixed-size probes, report
+// how many fit and TLSF's own tracked peak usage, then give every
+// block back so later tests see a clean heap again.
+TEST(dbj_alloc, exhaustion_and_demand_findings) {
+    constexpr size_t probeBytes = 256;
+    size_t successes = 0;
+    void *chain = nullptr;
+
+    DBJ_LOOP(1000000) {
+        void *block = DBJ_MALLOC(probeBytes);
+        if (!block)
+            break;
+        *(void **)block = chain;
+        chain = block;
+        successes++;
+    }
+
+    // successes * probeBytes is the exact payload; dbj_alloc_peak_used_bytes()
+    // is what TLSF actually holds for it (payload plus its own per-block
+    // bookkeeping) -- the gap between the two is that overhead.
+    DBJ_SIMPLE_LOG("dbj_alloc exhaustion findings: %zu x %zu-byte blocks fit (%zu bytes payload, "
+                    "%zu bytes peak used) into a %zu-byte arena",
+                    successes, probeBytes, successes * probeBytes, dbj_alloc_peak_used_bytes(),
+                    dbj_alloc_capacity_bytes());
+    CHECK_TRUE(successes > 0, "at least one 256-byte allocation must fit the configured arena");
+
+    while (chain) {
+        void *next = *(void **)chain;
+        DBJ_FREE(chain);
+        chain = next;
+    }
+}
+
+// Installed physical RAM, in bytes -- reported alongside the OOM
+// probe's findings for context. A fallback of 4 GiB stands in only if
+// the OS cannot report it.
+static size_t physical_ram_bytes(void) {
+#if defined(_WIN32)
+    MEMORYSTATUSEX status = {.dwLength = sizeof status};
+    if (GlobalMemoryStatusEx(&status))
+        return (size_t)status.ullTotalPhys;
+#else
+    long pages = sysconf(_SC_PHYS_PAGES);
+    long page_size = sysconf(_SC_PAGE_SIZE);
+    if (pages > 0 && page_size > 0)
+        return (size_t)pages * (size_t)page_size;
+#endif
+    return 4ULL * 1024 * 1024 * 1024;
+}
+
+// What is actually free right now -- RAM plus swap, read fresh at
+// probe time rather than installed-at-boot totals -- the real
+// headroom the OOM probe below must not exceed on a machine it might
+// itself be running on. A fallback of 512 MiB stands in only if the OS
+// cannot report it.
+static size_t available_budget_bytes(void) {
+#if defined(_WIN32)
+    MEMORYSTATUSEX status = {.dwLength = sizeof status};
+    if (GlobalMemoryStatusEx(&status))
+        return (size_t)status.ullAvailPhys + (size_t)status.ullAvailPageFile;
+#else
+    FILE *meminfo = fopen("/proc/meminfo", "r");
+    if (meminfo) {
+        unsigned long long available_kb = 0, swap_free_kb = 0;
+        char line[256];
+        while (fgets(line, sizeof line, meminfo)) {
+            unsigned long long value = 0;
+            if (sscanf(line, "MemAvailable: %llu kB", &value) == 1)
+                available_kb = value;
+            else if (sscanf(line, "SwapFree: %llu kB", &value) == 1)
+                swap_free_kb = value;
+        }
+        fclose(meminfo);
+        if (available_kb || swap_free_kb)
+            return (size_t)(available_kb + swap_free_kb) * 1024;
+    }
+#endif
+    return 512ULL * 1024 * 1024;
+}
+
+// How fast do we reach OOM on this machine: grows real OS allocations
+// (plain malloc, not DBJ_MALLOC -- this characterizes the hardware/OS,
+// not our own arena's configured ceiling, which exhaustion_and_
+// demand_findings above already covers) in 64 MB chunks, touching
+// every page of each one so Linux's lazy overcommit cannot hand out
+// virtual address space for free -- only a chunk the kernel has
+// actually backed with physical memory (or swap) counts. Stops at the
+// first real allocation failure, or at 80% of currently-free RAM+swap,
+// whichever comes first: this is a machine this probe may itself be
+// running on, so the cap stays below "everything free", not above
+// installed RAM, to avoid dragging it (and whatever else is running)
+// through real thrashing or the OOM killer.
+TEST(dbj_alloc, oom_probe_how_fast_to_exhaustion) {
+    constexpr size_t chunkBytes = 64ULL * 1024 * 1024;
+    constexpr size_t pageStride = 4096;
+
+    size_t cap_bytes = available_budget_bytes() / 10 * 8;
+
+    struct timespec start = {}, end = {};
+    clock_gettime(CLOCK_MONOTONIC, &start);
+
+    // Chunks are kept, not freed, until the loop ends -- this is a
+    // sustained-pressure probe, not a steady-state one. Freeing each
+    // chunk immediately would let the allocator keep reusing the same
+    // physical pages forever, and the real exhaustion point (or the
+    // safety cap) would never actually be reached.
+    size_t total_bytes = 0;
+    size_t chunks = 0;
+    bool hit_cap = false;
+    void *chain = nullptr;
+
+    for (;;) {
+        if (total_bytes + chunkBytes > cap_bytes) {
+            hit_cap = true;
+            break;
+        }
+
+        void *chunk = malloc(chunkBytes);
+        if (!chunk)
+            break;
+
+        for (size_t offset = 0; offset < chunkBytes; offset += pageStride)
+            ((volatile unsigned char *)chunk)[offset] = 1;
+
+        *(void **)chunk = chain;
+        chain = chunk;
+        total_bytes += chunkBytes;
+        chunks++;
+    }
+
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    double elapsed = (double)(end.tv_sec - start.tv_sec) +
+                      (double)(end.tv_nsec - start.tv_nsec) / 1e9;
+
+    DBJ_SIMPLE_LOG("OOM probe: %zu x 64MB chunks (%zu bytes) committed in %.3fs before %s, "
+                    "installed RAM %zu bytes, available budget cap %zu bytes",
+                    chunks, total_bytes, elapsed,
+                    hit_cap ? "hitting the 80%-of-free safety cap" : "a real allocation failure",
+                    physical_ram_bytes(), cap_bytes);
+    CHECK_TRUE(chunks > 0, "at least one 64MB chunk must be allocatable on this machine");
+
+    while (chain) {
+        void *next = *(void **)chain;
+        free(chain);
+        chain = next;
+    }
+}
+
+// -----------------------------------------------------------------------------
 // corelib_smoke_test.ini must live in the same folder as the built binary
 // (the Makefile copies it there) -- looking for it relative to the
 // caller's current working directory, as an earlier version of this file
 // did, breaks the moment the binary is run from anywhere else. Looking
 // next to the running executable's own path instead works regardless of
 // the caller's cwd.
-#define INI_FILENAME        "corelib_smoke_test.ini"
-#define INI_SEMVER_KEY      "corelib_smoke_test_semver"
-#define INI_SEMVER_SENTINEL "UNKNOWN" // obviously-wrong: never a real version
-#define SEMVER_BUFFER_SIZE  32
-#define PATH_BUFFER_SIZE    4096
+#define INI_FILENAME          "corelib_smoke_test.ini"
+#define INI_SEMVER_KEY        "corelib_smoke_test_semver"
+#define INI_SEMVER_SENTINEL   "UNKNOWN" // obviously-wrong: never a real version
+#define INI_ARENA_MB_KEY      "arena_megabytes"
+#define INI_ARENA_MB_DEFAULT  1
+#define SEMVER_BUFFER_SIZE    32
+#define PATH_BUFFER_SIZE      4096
 
 // Directory the running binary lives in, no trailing separator; empty
 // string if it can't be determined (caller then falls back to cwd).
@@ -348,42 +550,48 @@ static void executable_dir(char out[static PATH_BUFFER_SIZE]) {
 }
 
 typedef struct {
-    char *semver;
-    bool  found;
-} SemverParse;
+    char  *semver;
+    bool   semver_found;
+    int    arena_megabytes;
+    bool   arena_megabytes_found;
+} IniParse;
 
 // ini_parse's callback contract (see its line-loop in inifile.h): return
 // nonzero to say this name/value line was handled successfully, or 0 to
 // mark this line a parse error (its number then surfaces as
 // Inifile_result.optional_line_no_). Either way ini_parse keeps reading to
 // the end of the file -- the return value does not stop it. This handler
-// is a filter, not a validator: a line whose name isn't INI_SEMVER_KEY is
+// is a filter, not a validator: a line whose name it does not recognize is
 // still a successfully-parsed line, just one with nothing for this handler
 // to do, so it returns 1 unconditionally rather than only when it matches.
-static int ini_semver_handler(void *user, const char section[static MAX_SECTION],
-                               const char name[static MAX_NAME],
-                               const char value[static DBJ_INIFILE_MAX_LINE]) {
+static int ini_handler(void *user, const char section[static MAX_SECTION],
+                        const char name[static MAX_NAME],
+                        const char value[static DBJ_INIFILE_MAX_LINE]) {
     (void)section;
-    if (strcmp(name, INI_SEMVER_KEY) != 0)
-        return 1;
+    IniParse *parse = (IniParse *)user;
 
-    SemverParse *parse = (SemverParse *)user;
-    size_t len = strlen(value);
-    if (len >= 2 && value[0] == '"' && value[len - 1] == '"')
-        snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%.*s", (int)(len - 2), value + 1);
-    else
-        snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%s", value);
-    parse->found = true;
+    if (strcmp(name, INI_SEMVER_KEY) == 0) {
+        size_t len = strlen(value);
+        if (len >= 2 && value[0] == '"' && value[len - 1] == '"')
+            snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%.*s", (int)(len - 2), value + 1);
+        else
+            snprintf(parse->semver, SEMVER_BUFFER_SIZE, "%s", value);
+        parse->semver_found = true;
+    } else if (strcmp(name, INI_ARENA_MB_KEY) == 0) {
+        parse->arena_megabytes = atoi(value);
+        parse->arena_megabytes_found = parse->arena_megabytes > 0;
+    }
     return 1;
 }
 
-// out is set to INI_SEMVER_SENTINEL up front, and stays that way if the ini
-// file is missing, unreadable, or simply does not contain INI_SEMVER_KEY --
-// a plausible-looking fallback (a real-looking version number) would
-// silently pass for a genuine one in the banner, so this default is
-// deliberately not a valid semver.
-static void read_semver(char out[static SEMVER_BUFFER_SIZE]) {
-    snprintf(out, SEMVER_BUFFER_SIZE, "%s", INI_SEMVER_SENTINEL);
+// semver is set to INI_SEMVER_SENTINEL and arena_megabytes to
+// INI_ARENA_MB_DEFAULT up front, and either stays that way if the ini
+// file is missing, unreadable, or simply does not contain that key -- a
+// plausible-looking semver fallback would silently pass for a genuine one
+// in the banner, so that default is deliberately not a valid semver.
+static void read_ini(char semver_out[static SEMVER_BUFFER_SIZE], int *arena_megabytes_out) {
+    snprintf(semver_out, SEMVER_BUFFER_SIZE, "%s", INI_SEMVER_SENTINEL);
+    *arena_megabytes_out = INI_ARENA_MB_DEFAULT;
 
     char exe_dir[PATH_BUFFER_SIZE] = {};
     executable_dir(exe_dir);
@@ -392,22 +600,31 @@ static void read_semver(char out[static SEMVER_BUFFER_SIZE]) {
     snprintf(ini_path, sizeof ini_path, "%s%s%s",
              exe_dir, exe_dir[0] ? "/" : "", INI_FILENAME);
 
-    SemverParse parse = {.semver = out, .found = false};
-    Inifile_result result = ini_parse(ini_path, ini_semver_handler, &parse);
+    IniParse parse = {.semver = semver_out, .arena_megabytes = INI_ARENA_MB_DEFAULT};
+    Inifile_result result = ini_parse(ini_path, ini_handler, &parse);
 
     if (result.error_)
-        DBJ_SIMPLE_ERR_LOG("could not open %s (errno %d), using default version %s", ini_path, result.error_, out);
+        DBJ_SIMPLE_ERR_LOG("could not open %s (errno %d), using default version %s", ini_path, result.error_, semver_out);
     else if (result.optional_line_no_)
-        DBJ_SIMPLE_ERR_LOG("parse error at line %d in %s, using default version %s", result.optional_line_no_, ini_path, out);
-    else if (!parse.found)
-        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default version %s", INI_SEMVER_KEY, ini_path, out);
+        DBJ_SIMPLE_ERR_LOG("parse error at line %d in %s, using default version %s", result.optional_line_no_, ini_path, semver_out);
+    else if (!parse.semver_found)
+        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default version %s", INI_SEMVER_KEY, ini_path, semver_out);
+
+    if (parse.arena_megabytes_found)
+        *arena_megabytes_out = parse.arena_megabytes;
+    else
+        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default %d MB", INI_ARENA_MB_KEY, ini_path, INI_ARENA_MB_DEFAULT);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////
 __attribute__((constructor))
 static void smoke_test_banner(void) {
     char semver[SEMVER_BUFFER_SIZE] = {};
-    read_semver(semver);
+    int  arena_megabytes = INI_ARENA_MB_DEFAULT;
+    read_ini(semver, &arena_megabytes);
+
+    dbj_alloc_init((size_t)arena_megabytes * 1024 * 1024);
+    DBJ_SIMPLE_LOG("dbj_alloc_init: %d MB arena", arena_megabytes);
 
     dbj_clintro("corelib_smoke_test", semver);
 }
