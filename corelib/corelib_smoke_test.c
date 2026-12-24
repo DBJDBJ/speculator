@@ -60,6 +60,7 @@ typedef struct {
 
 #include <dbj_result.h>
 #include <dbj_tlsf_pool.h>
+#include <dbj_alloc.h>
 
 // -----------------------------------------------------------------------------
 DBJ_MAKERESULT_DECL(Widget, Widget);
@@ -309,6 +310,52 @@ TEST(dbj_tlsf, pools_are_independent) {
     REQUIRE_EQ(still_ok.tag, DBJ_RESULT_OK);
 
     dbj_tlsf_pool_destroy(&tab_b);
+}
+
+// -----------------------------------------------------------------------------
+// dbj_alloc.h: DBJ_MALLOC/DBJ_CALLOC/DBJ_REALLOC/DBJ_FREE/DBJ_STRDUP/
+// DBJ_STRNDUP, stdlib-backed for now. These tests fix the contract
+// before the backing swaps to dbj_arena.h + dbj_tlsf_pool.h.
+TEST(dbj_alloc, malloc_and_free) {
+    int *value = DBJ_MALLOC(sizeof *value);
+    REQUIRE_TRUE(value != nullptr, "DBJ_MALLOC must succeed for a tiny request");
+    *value = 7;
+    CHECK_EQ(*value, 7);
+    DBJ_FREE(value);
+}
+
+TEST(dbj_alloc, calloc_zeroes) {
+    int *values = DBJ_CALLOC(4, sizeof *values);
+    REQUIRE_TRUE(values != nullptr, "DBJ_CALLOC must succeed for a tiny request");
+    DBJ_LOOP(4) {
+        CHECK_EQ(values[loop_counter], 0);
+    }
+    DBJ_FREE(values);
+}
+
+TEST(dbj_alloc, realloc_grows_and_keeps_data) {
+    int *values = DBJ_MALLOC(2 * sizeof *values);
+    REQUIRE_TRUE(values != nullptr, "DBJ_MALLOC must succeed for a tiny request");
+    values[0] = 1;
+    values[1] = 2;
+
+    values = DBJ_REALLOC(values, 4 * sizeof *values);
+    REQUIRE_TRUE(values != nullptr, "DBJ_REALLOC must succeed growing a tiny request");
+    CHECK_EQ(values[0], 1);
+    CHECK_EQ(values[1], 2);
+    DBJ_FREE(values);
+}
+
+TEST(dbj_alloc, strdup_and_strndup) {
+    char *whole = DBJ_STRDUP("gizmo");
+    REQUIRE_TRUE(whole != nullptr, "DBJ_STRDUP must succeed for a tiny string");
+    CHECK_STREQ(whole, "gizmo");
+    DBJ_FREE(whole);
+
+    char *part = DBJ_STRNDUP("gizmo-jr", 5);
+    REQUIRE_TRUE(part != nullptr, "DBJ_STRNDUP must succeed for a tiny string");
+    CHECK_STREQ(part, "gizmo");
+    DBJ_FREE(part);
 }
 
 // -----------------------------------------------------------------------------
