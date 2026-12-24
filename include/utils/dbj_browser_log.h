@@ -39,7 +39,7 @@ FILE *dbj_log_file(void);
 #define DBJ_LOG(fmt, ...)                                                    \
     do {                                                                     \
         FILE *dbj_log_target_ = dbj_log_file() ? dbj_log_file() : stderr;    \
-        fprintf(dbj_log_target_, "[%s:%d] " fmt "\n",                        \
+        fprintf(dbj_log_target_, "[LOG][%s:%d] " fmt "\n",                        \
                 __FILE__, __LINE__ __VA_OPT__(, ) __VA_ARGS__);              \
         fflush(dbj_log_target_);                                            \
     } while (0)
@@ -47,7 +47,7 @@ FILE *dbj_log_file(void);
 #define DBJ_ERR_LOG(fmt, ...)                                                \
     do {                                                                     \
         FILE *dbj_log_target_ = dbj_log_file() ? dbj_log_file() : stderr;    \
-        fprintf(dbj_log_target_, "ERROR :: [%s:%d] " fmt "\n",               \
+        fprintf(dbj_log_target_, "[ERR][%s:%d] " fmt "\n",               \
                 __FILE__, __LINE__ __VA_OPT__(, ) __VA_ARGS__);              \
         fflush(dbj_log_target_);                                            \
     } while (0)
