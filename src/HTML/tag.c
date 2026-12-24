@@ -2,6 +2,7 @@
 #include "utils/dbj_browser_log.h"
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 #include <stdlib.h>
 #include <SDL2/SDL_stdinc.h>
@@ -19,13 +20,13 @@ static void appendClasses(TagNode *tag, const char *value, int length)
         if (start == i)
             break;
 
-        ContentNode *entry = malloc(sizeof(*entry));
+        ContentNode *entry = DBJ_MALLOC(sizeof(*entry));
         if (!entry)
             return;
         int entryOk = 0;
-        defer { if (!entryOk) free(entry); }
+        defer { if (!entryOk) DBJ_FREE(entry); }
         entry->len = i - start;
-        entry->content = strndup(value + start, entry->len);
+        entry->content = DBJ_STRNDUP(value + start, entry->len);
         if (!entry->content)
             return;
         entryOk = 1;
@@ -54,7 +55,7 @@ void parseTag(TagNode *tag)
             break;
         }
     }
-    tag->name = strndup(start, length);
+    tag->name = DBJ_STRNDUP(start, length);
 
     if (!tag->content[0] || tag->content[0] == '>')
         return;
@@ -62,11 +63,11 @@ void parseTag(TagNode *tag)
     int ind = 0;
     int vLen = 64;
     int vInd = 0;
-    char *v = malloc(vLen);
+    char *v = DBJ_MALLOC(vLen);
 
     if (!v)
         return;
-    defer { free(v); }
+    defer { DBJ_FREE(v); }
 
     while (tag->content[ind] && tag->content[ind] != '>')
     {
@@ -83,7 +84,7 @@ void parseTag(TagNode *tag)
             if (vInd + 1 >= vLen)
             {
                 vLen *= 2;
-                char *vr = realloc(v, vLen);
+                char *vr = DBJ_REALLOC(v, vLen);
                 if (!vr)
                     return;
                 v = vr;
@@ -128,7 +129,7 @@ void parseTag(TagNode *tag)
                 if (vInd + 1 >= vLen)
                 {
                     vLen *= 2;
-                    char *vr = realloc(v, vLen);
+                    char *vr = DBJ_REALLOC(v, vLen);
                     if (!vr)
                         return;
                     v = vr;

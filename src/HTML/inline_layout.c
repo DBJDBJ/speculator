@@ -1,6 +1,7 @@
 #include "HTML/formatting.h"
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
 {
@@ -11,10 +12,10 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
     Text *tail = nullptr;
     int wordlen = 0;
     int maxlen = 4;
-    char *currentWord = malloc(maxlen);
+    char *currentWord = DBJ_MALLOC(maxlen);
     if (!currentWord)
         return nullptr;
-    defer { free(currentWord); }
+    defer { DBJ_FREE(currentWord); }
     currentWord[0] = '\0';
 
     while (i <= len)
@@ -29,7 +30,7 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
                 int sOwned = 0;
                 defer { if (!sOwned) SDL_FreeSurface(s); }
 
-                Text *node = malloc(sizeof(*node));
+                Text *node = DBJ_MALLOC(sizeof(*node));
                 if (!node)
                     break;
                 sOwned = 1;
@@ -70,7 +71,7 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
         if (wordlen >= maxlen - 1)
         {
             maxlen *= 2;
-            char *txt = realloc(currentWord, maxlen);
+            char *txt = DBJ_REALLOC(currentWord, maxlen);
             if (!txt)
                 break;
             currentWord = txt;
@@ -90,7 +91,7 @@ void freeText(Text *text)
         SDL_FreeSurface(text->s);
         SDL_DestroyTexture(text->t);
         SDL_free(text->content);
-        free(text);
+        DBJ_FREE(text);
         text = next;
     }
 }
@@ -105,9 +106,9 @@ void clearLayoutLines(LayoutNode *node)
         {
             PositionedWord *word = line->text;
             line->text = word->next;
-            free(word);
+            DBJ_FREE(word);
         }
-        free(line);
+        DBJ_FREE(line);
     }
     node->lastLine = nullptr;
 }
@@ -148,7 +149,7 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
 
         if (!line)
         {
-            LineNode *l = calloc(1, sizeof(*l));
+            LineNode *l = DBJ_CALLOC(1, sizeof(*l));
             if (!l)
                 return;
             parent->lines = l;
@@ -179,11 +180,11 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
     {
         Text *next = word->next;
 
-        PositionedWord *wd = calloc(1, sizeof(*wd));
+        PositionedWord *wd = DBJ_CALLOC(1, sizeof(*wd));
         if (!wd)
             return;
         int wdOwned = 0;
-        defer { if (!wdOwned) free(wd); }
+        defer { if (!wdOwned) DBJ_FREE(wd); }
 
         wd->word = word;
         wd->layout.w = word->width;
@@ -193,7 +194,7 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
         {
             if (line->lastWord)
                 line->lastWord->next = nullptr;
-            LineNode *l = calloc(1, sizeof(*l));
+            LineNode *l = DBJ_CALLOC(1, sizeof(*l));
             if (!l)
                 return;
             parent->lastLine = l;

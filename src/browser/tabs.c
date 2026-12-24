@@ -5,6 +5,7 @@
 #include "utils/dbj_browser_log.h"
 
 #include <dbj_defer.h>
+#include <dbj_alloc.h>
 
 #include <stdatomic.h>
 
@@ -39,7 +40,7 @@ static void cancelTabLoad(Tab *tab)
 
 static void finishTabLoad(TabLoad *load, Tab *tab)
 {
-    defer { free(load->page.src); free(load); }
+    defer { DBJ_FREE(load->page.src); DBJ_FREE(load); }
 
     SDL_WaitThread(load->thread, nullptr);
     if (tab)
@@ -91,12 +92,12 @@ void updateTabLoads(void)
 static void pushHistory(char ***stack, int *count, int *cap, char *url)
 {
     int taken = 0;
-    defer { if (!taken) free(url); }
+    defer { if (!taken) DBJ_FREE(url); }
 
     if (*count == *cap)
     {
         int newCap = *cap ? *cap * 2 : 8;
-        char **grown = realloc(*stack, newCap * sizeof(char *));
+        char **grown = DBJ_REALLOC(*stack, newCap * sizeof(char *));
         if (!grown)
             return;
         *stack = grown;
@@ -116,7 +117,7 @@ static char *popHistory(char **stack, int *count)
 static void clearHistory(char **stack, int *count)
 {
     for (int i = 0; i < *count; i++)
-        free(stack[i]);
+        DBJ_FREE(stack[i]);
     *count = 0;
 }
 
@@ -124,14 +125,14 @@ static void destroyTab(Tab *tab)
 {
     cancelTabLoad(tab);
     freePage(tab);
-    free(tab->src);
+    DBJ_FREE(tab->src);
     clearHistory(tab->backStack, &tab->backCount);
-    free(tab->backStack);
+    DBJ_FREE(tab->backStack);
     clearHistory(tab->forwardStack, &tab->forwardCount);
-    free(tab->forwardStack);
+    DBJ_FREE(tab->forwardStack);
     SDL_DestroyTexture(tab->titleTexture);
     SDL_DestroyTexture(tab->logoTexture);
-    free(tab);
+    DBJ_FREE(tab);
 }
 
 static SDL_Texture *loadTabTexture(SDL_Surface *surface)
@@ -144,7 +145,7 @@ static SDL_Texture *loadTabTexture(SDL_Surface *surface)
 
 void addTab(const char *title, const char *logoSrc)
 {
-    Tab *tab = calloc(1, sizeof(*tab));
+    Tab *tab = DBJ_CALLOC(1, sizeof(*tab));
     if (!tab)
     {
         DBJ_ERR_LOG("addTab: failed to allocate tab");
@@ -176,7 +177,7 @@ void addTab(const char *title, const char *logoSrc)
         }
     }
 
-    tab->src = calloc(1, 1);
+    tab->src = DBJ_CALLOC(1, 1);
     if (!tab->src)
     {
         DBJ_ERR_LOG("addTab: failed to allocate URL");
@@ -199,7 +200,7 @@ void addTab(const char *title, const char *logoSrc)
 void navigateTab(Tab *tab, char *url)
 {
     int taken = 0;
-    defer { if (!taken) free(url); }
+    defer { if (!taken) DBJ_FREE(url); }
 
     if (!tab || !url || (tab->load && strcmp(url, tab->src) == 0))
         return;
@@ -256,7 +257,7 @@ static int loadTab(void *arg)
 {
     TabLoad *load = arg;
     char *source = fetchUrlSync(load->page.src, &load->cancelled);
-    defer { free(source); }
+    defer { DBJ_FREE(source); }
     createDOM(source, &load->page, &load->cancelled);
     atomic_store(&load->finished, 1);
     return 0;
@@ -273,16 +274,16 @@ void startTabLoad(Tab *tab)
         return;
     }
 
-    TabLoad *load = calloc(1, sizeof(*load));
+    TabLoad *load = DBJ_CALLOC(1, sizeof(*load));
     if (!load)
         return;
     int ok = 0;
-    defer { if (!ok) free(load); }
+    defer { if (!ok) DBJ_FREE(load); }
 
-    load->page.src = strdup(tab->src);
+    load->page.src = DBJ_STRDUP(tab->src);
     if (!load->page.src)
         return;
-    defer { if (!ok) free(load->page.src); }
+    defer { if (!ok) DBJ_FREE(load->page.src); }
 
     atomic_init(&load->cancelled, 0);
     atomic_init(&load->finished, 0);

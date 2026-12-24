@@ -1,5 +1,7 @@
 #include "utils/hashmap.h"
 
+#include <dbj_alloc.h>
+
 #include <assert.h>
 #include <stdio.h>
 #include <strings.h>
@@ -8,7 +10,7 @@
 
 HashMapPtrResult createHashmap(void)
 {
-    HashMap *hashmap = calloc(1, sizeof(HashMap));
+    HashMap *hashmap = DBJ_CALLOC(1, sizeof(HashMap));
     if (!hashmap)
         return DBJ_RESULT_ERR(HashMapPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashMap");
     return DBJ_RESULT_OK(HashMapPtr, hashmap);
@@ -32,7 +34,7 @@ HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, char *key, char *value)
     if (!hashmap || !key || !value)
         return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_INVALID_ARGS, __func__, "null hashmap, key or value");
     int index = hashString(key) % HASHMAP_SIZE;
-    HashEntry *entry = calloc(1, sizeof(HashEntry));
+    HashEntry *entry = DBJ_CALLOC(1, sizeof(HashEntry));
     if (!entry)
         return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashEntry");
     entry->key = key;
@@ -72,9 +74,9 @@ void freeHashmap(HashMap *hashmap)
             HashEntry *next = entry->next;
             SDL_free(entry->key);
             SDL_free(entry->value);
-            free(entry);
+            DBJ_FREE(entry);
             entry = next;
         }
     }
-    free(hashmap);
+    DBJ_FREE(hashmap);
 }

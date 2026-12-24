@@ -7,6 +7,10 @@
 
 #include "dbj_version_gen.h"
 
+#define DBJ_POOLS_IMPLEMENTATION
+#define DBJ_ALLOC_IMPLEMENTATION
+#include <dbj_alloc.h>
+
 #include <stdio.h>
 #include <string.h>
 
@@ -52,7 +56,13 @@ int main(int argc, char *argv[static argc + 1])
     }
 
     dbj_config_load();
-    DBJ_LOG("speculator %s (%s) starting", SPECULATOR_SEMVER_STR, dbj_config.copyright);
+
+    constexpr size_t arenaBaseMegabytes = 1;
+    size_t arenaMegabytes = arenaBaseMegabytes +
+        (dbj_config.arena_increment_megabytes > 0 ? (size_t)dbj_config.arena_increment_megabytes : 0);
+    dbj_alloc_init(arenaMegabytes * 1024 * 1024);
+
+    DBJ_LOG("speculator %s (%s) starting, %zu MB arena", SPECULATOR_SEMVER_STR, dbj_config.copyright, arenaMegabytes);
 
     srand(1000);
     if (!initRenderer())
@@ -66,7 +76,7 @@ int main(int argc, char *argv[static argc + 1])
     addTab("New Tab", "");
     if (dbj_config.load_local_tests)
     {
-        char *url = strdup("file://pages/chapter.html");
+        char *url = DBJ_STRDUP("file://pages/chapter.html");
         if (url)
             navigateTab(currentTab, url);
     }

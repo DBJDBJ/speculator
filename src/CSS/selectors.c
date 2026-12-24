@@ -1,12 +1,14 @@
 #include "HTML/parser.h"
 
+#include <dbj_alloc.h>
+
 #include <stdlib.h>
 #include <strings.h>
 
 static void addRule(TagNode *tag, const CSSBlockNode *rule, ContentNode **tail,
                     CSSBlockNode **level)
 {
-    ContentNode *style = malloc(sizeof(*style));
+    ContentNode *style = DBJ_MALLOC(sizeof(*style));
     if (!style)
         return;
     style->content = rule->content;
@@ -20,7 +22,7 @@ static void addRule(TagNode *tag, const CSSBlockNode *rule, ContentNode **tail,
 
     for (const CSSBlockNode *child = rule->child; child; child = child->next)
     {
-        CSSBlockNode *entry = malloc(sizeof(*entry));
+        CSSBlockNode *entry = DBJ_MALLOC(sizeof(*entry));
         if (!entry)
             return;
         *entry = *child;
@@ -61,7 +63,7 @@ void applyCSOMtoDOM(TagNode *DOM, CSSBlockNode *CSSOM)
         {
             CSSBlockNode *entry = level;
             level = entry->next;
-            free(entry);
+            DBJ_FREE(entry);
         }
     }
 }

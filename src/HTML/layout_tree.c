@@ -3,11 +3,13 @@
 #include "browser/tabs.h"
 #include "utils/dbj_browser_log.h"
 
+#include <dbj_alloc.h>
+
 #include <string.h>
 
 static LayoutNode *allocateLayoutNode(Tab *tab)
 {
-    LayoutNode *node = calloc(1, sizeof(*node));
+    LayoutNode *node = DBJ_CALLOC(1, sizeof(*node));
     if (node)
     {
         node->nextAllocation = tab->layoutAllocations;
@@ -198,7 +200,7 @@ void freeLayout(LayoutNode *nodes)
     {
         LayoutNode *next = nodes->nextAllocation;
         clearLayoutLines(nodes);
-        free(nodes);
+        DBJ_FREE(nodes);
         nodes = next;
     }
 }

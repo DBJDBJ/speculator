@@ -69,7 +69,10 @@ This is an AADR, it is meant to be decided and adopted, not shelved. If it is no
 
 ### Findings
 
-Not yet run -- 14 files in `src/` still use raw libc allocation; fills in once that round runs.
+- 117 raw malloc/calloc/realloc/free/strdup/strndup call sites across 14 `src/` files converted to `DBJ_*`; `SDL_strdup`/`SDL_free` call sites left untouched (SDL's own allocator). Zero raw libc allocation calls remain in `src`/`include`.
+- `main.c` is the one TU with `DBJ_ALLOC_IMPLEMENTATION`/`DBJ_POOLS_IMPLEMENTATION`; `dbj_alloc_init()` runs right after `dbj_config_load()`, sized 1 MB + `speculator.ini`'s `arena_increment_megabytes` (default 0, so 1 MB today).
+- Full clean rebuild: 0 warnings, 0 errors. corelib smoke test still 20/20.
+- Ran with `load_local_tests = true` (auto-navigates to `pages/chapter.html`): process stays alive, no crash, zero `DBJ_ERR_LOG` lines across several runs. No GUI automation available to drive a bigger page by hand -- not a full interactive verification.
 
 
 ---

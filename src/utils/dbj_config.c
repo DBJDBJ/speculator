@@ -5,12 +5,14 @@
 #include <third_party/inifile/inifile.h>
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 DbjConfig dbj_config = {
     .reset_log_on_start = 1,
     .copyright = "",
     .load_local_tests = 0,
+    .arena_increment_megabytes = 0,
 };
 
 /* "true"/quoted-or-bare values, same quote-stripping convention as
@@ -35,6 +37,8 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
         dbj_config.load_local_tests = (strcmp(unquoted, "true") == 0);
     else if (strcmp(name, "speculator_copyright") == 0)
         snprintf(dbj_config.copyright, sizeof dbj_config.copyright, "%.*s", (int)sizeof dbj_config.copyright - 1, unquoted);
+    else if (strcmp(name, "arena_increment_megabytes") == 0)
+        dbj_config.arena_increment_megabytes = atoi(unquoted);
 
     return 1;
 }
