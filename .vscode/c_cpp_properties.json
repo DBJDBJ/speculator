@@ -1,0 +1,19 @@
+{
+    "configurations": [
+        {
+            "name": "Linux",
+            "compileCommands": "${workspaceFolder}/compile_commands.json",
+            "compilerPath": "/usr/bin/gcc-15",
+            "cStandard": "c23",
+            "intelliSenseMode": "linux-gcc-x64",
+            "defines": [
+                "_DEFAULT_SOURCE"
+            ],
+            "includePath": [
+                "${workspaceFolder}/include",
+                "${workspaceFolder}/corelib"
+            ]
+        }
+    ],
+    "version": 4
+}
