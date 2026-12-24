@@ -15,6 +15,10 @@ uid: 2026-12-24
 ---
 
 - [IMPLEMENTATION](#implementation)
+  - [corelib smoke test](#corelib-smoke-test)
+    - [Findings](#findings)
+  - [the browser](#the-browser)
+    - [Findings](#findings-1)
 - [AADR Proposal](#aadr-proposal)
   - [TLSF back with Arena](#tlsf-back-with-arena)
     - [Simple Arena Allocator (C)](#simple-arena-allocator-c)
@@ -37,24 +41,30 @@ This is an AADR, it is meant to be decided and adopted, not shelved. If it is no
 
 # IMPLEMENTATION
 
-- please crate new branch to implement and test this feature
-- after exhaustive testing merge back to the "develop" branch
-
-* First try on the corelib smoke test
-  * Then present the findings on memory exhaustion and demands
-  * in smoke test case set the number of megabytes for the arena, in the ini file
-
-* Try the browser second
-  * Start from 1MB predefined arena size
-    * In the ini file have the size of the increment
-    * if that is set browser will start with 1MB + increment
-
 1. replace ever malloc / free etc with DBJ_MALLOC / DBJ_FREE etc
 2. make them use standard malloc / free / realloc
 3. compile test commit push
 4. code are and tlsf using that arena
 5. make them macros use tlsf_malloc  /  tlsf_free etc
 6. compile test comit push
+
+- please crate new branch to implement and test this feature
+- after exhaustive testing merge back to the "develop" branch
+
+## corelib smoke test
+
+  * Then present the findings on memory exhaustion and demands
+  * in smoke test case set the number of megabytes for the arena, in the ini file
+
+### Findings
+
+## the browser 
+  * Start from 1MB predefined arena size
+    * In the ini file have the size of the increment
+    * if that is set browser will start with 1MB + increment
+
+### Findings
+
 
 ---
 
