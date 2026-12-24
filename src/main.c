@@ -57,7 +57,7 @@ int main(int argc, char *argv[static argc + 1])
 
     dbj_config_load();
 
-    constexpr size_t arenaBaseMegabytes = 1;
+    constexpr size_t arenaBaseMegabytes = 5;
     size_t arenaMegabytes = arenaBaseMegabytes +
         (dbj_config.arena_increment_megabytes > 0 ? (size_t)dbj_config.arena_increment_megabytes : 0);
     dbj_alloc_init(arenaMegabytes * 1024 * 1024);
