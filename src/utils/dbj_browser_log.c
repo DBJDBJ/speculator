@@ -29,7 +29,7 @@ FILE *dbj_log_file(void)
             time_t now = time(NULL);
             char timestamp[32];
             strftime(timestamp, sizeof timestamp, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
-            fprintf(file, "%s speculator\n", timestamp);
+            fprintf(file, "%s speculator (%s build)\n", timestamp, DBJ_DEBUG_BUILD ? "DEBUG" : "RELEASE");
             fflush(file);
         } else {
             fprintf(stderr, "speculator.log: %s\n", strerror(errno));
