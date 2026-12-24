@@ -10,8 +10,9 @@ void printParsedStyles(CSSBlockNode *l, int offset)
     CSSBlockNode *node = l;
     while (node)
     {
-        char indent[64];
-        int indentLen = offset < 31 ? offset : 31;
+        constexpr int indentBufferSize = 64;
+        char indent[indentBufferSize];
+        int indentLen = offset < indentBufferSize / 2 - 1 ? offset : indentBufferSize / 2 - 1;
         memset(indent, ' ', indentLen * 2);
         indent[indentLen * 2] = '\0';
 

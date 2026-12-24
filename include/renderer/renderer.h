@@ -8,17 +8,19 @@
 #include <SDL2/SDL_image.h>
 #include <SDL2/SDL_ttf.h>
 
+constexpr int iconPathSize = 30;
+
 typedef struct ImageElms{
-    char src1[30];
-    char src2[30];
-    char src3[30];
-    char src4[30];
-    char src5[30];
-    char src6[30];
-    char src7[30];
-    char src8[30];
-    char src9[30];
-    char src10[30];
+    char src1[iconPathSize];
+    char src2[iconPathSize];
+    char src3[iconPathSize];
+    char src4[iconPathSize];
+    char src5[iconPathSize];
+    char src6[iconPathSize];
+    char src7[iconPathSize];
+    char src8[iconPathSize];
+    char src9[iconPathSize];
+    char src10[iconPathSize];
     SDL_Texture* t1;
     SDL_Texture* t2;
     SDL_Texture* t3;

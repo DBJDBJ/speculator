@@ -25,10 +25,12 @@ typedef struct
 
 extern DbjConfig dbj_config;
 
+constexpr int semverStrSize = 32;
+
 /* App semver -- set once by main.c's semver_constructor, before main()
    runs. Not read from speculator.ini: a build-time constant, not a
    runtime setting. */
-extern char SPECULATOR_SEMVER_STR[32];
+extern char SPECULATOR_SEMVER_STR[semverStrSize];
 
 /* Call once, before anything logs -- the very first statement of
    main(), so every DBJ_LOG/DBJ_ERR_LOG call anywhere in the program,

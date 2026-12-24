@@ -21,14 +21,14 @@ static LayoutNode *wrapInlineNode(Tab *tab, LayoutNode *node)
 {
     LayoutNode *wrapper = allocateLayoutNode(tab);
     if (!wrapper)
-        return NULL;
+        return nullptr;
     wrapper->child = node;
     wrapper->lastChild = node;
     wrapper->parent = node->parent;
     wrapper->prev = node->prev;
     wrapper->type = 2;
     node->parent = wrapper;
-    node->prev = NULL;
+    node->prev = nullptr;
     return wrapper;
 }
 
@@ -60,7 +60,7 @@ static void moveToBlockParent(LayoutSiblings *siblings, LayoutNode *node)
         siblings->parent = siblings->parent->parent;
 
     node->parent = siblings->parent;
-    siblings->last = siblings->parent ? siblings->parent->lastChild : NULL;
+    siblings->last = siblings->parent ? siblings->parent->lastChild : nullptr;
 }
 
 static void attachSibling(LayoutSiblings *siblings, LayoutNode *node)
@@ -181,14 +181,14 @@ static LayoutNode *createLayoutTree(Tab *tab, TagNode *root, LayoutNode *parent,
         }
     }
 
-    return siblings.returnLayout ? siblings.first : NULL;
+    return siblings.returnLayout ? siblings.first : nullptr;
 }
 
 void buildLayout(Tab *tab)
 {
     double width = 0, height = 0;
     int parentChanged = 0;
-    tab->LAYOUT = createLayoutTree(tab, tab->DOM, NULL, &parentChanged);
+    tab->LAYOUT = createLayoutTree(tab, tab->DOM, nullptr, &parentChanged);
     BFCLayout(tab->LAYOUT, 0, 0, &width, &height, 0, 0);
     tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
 }
@@ -212,8 +212,9 @@ void printLayoutTree(LayoutNode *root, int off)
     if (!root)
         return;
 
-    char indent[64];
-    int indentLen = off < 31 ? off : 31;
+    constexpr int indentBufferSize = 64;
+    char indent[indentBufferSize];
+    int indentLen = off < indentBufferSize / 2 - 1 ? off : indentBufferSize / 2 - 1;
     memset(indent, ' ', indentLen * 2);
     indent[indentLen * 2] = '\0';
 
@@ -241,7 +242,7 @@ void printLayoutTree(LayoutNode *root, int off)
     else if (root->tag && root->tag->isText)
         DBJ_LOG("%s<Text: %.*s>", indent, 10, root->tag->content);
     else
-        DBJ_LOG("%s<NULL>", indent);
+        DBJ_LOG("%s<nullptr>", indent);
     printLayoutTree(root->child, off + 1);
     printLayoutTree(root->next, off);
 }

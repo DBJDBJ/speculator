@@ -91,7 +91,7 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
     for (const StyleNode *node = styles; node; node = node->next)
         count++;
 
-    const StyleNode **ordered = NULL;
+    const StyleNode **ordered = nullptr;
     if (count)
     {
         ordered = malloc(count * sizeof(*ordered));
@@ -145,7 +145,7 @@ static int isStylesheetLink(const TagNode *tag)
 
 static int hasChildNamed(const TagNode *tag, const char *name)
 {
-    for (const TagNode *child = tag ? tag->child : NULL; child; child = child->next)
+    for (const TagNode *child = tag ? tag->child : nullptr; child; child = child->next)
     {
         if (!child->isText && child->name && !strcasecmp(child->name, name))
             return 1;

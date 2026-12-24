@@ -12,7 +12,7 @@ static void addRule(TagNode *tag, const CSSBlockNode *rule, ContentNode **tail,
         return;
     style->content = rule->content;
     style->len = rule->length;
-    style->next = NULL;
+    style->next = nullptr;
     if (*tail)
         (*tail)->next = style;
     else

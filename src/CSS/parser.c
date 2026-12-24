@@ -45,13 +45,13 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
     defer { free(currentWord); }
     currentWord[currentWordIndex] = '\0';
 
-    CSSBlockNode *list = NULL;
+    CSSBlockNode *list = nullptr;
     int ok = 0;
     defer { if (!ok) freeCSS(list); }
-    CSSBlockNode *listTail = NULL;
+    CSSBlockNode *listTail = nullptr;
 
     int newLine = 1;
-    CSSBlockNode *lineTail = NULL;
+    CSSBlockNode *lineTail = nullptr;
 
     int currentStart = 0;
 
@@ -60,7 +60,7 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
     // Comma-separated selectors (e.g. "h1, h2 {}") each need the same
     // declaration block, so every top-level selector finalized since the
     // last '}' is tracked here and stamped with content/length together.
-    CSSBlockNode **groupHeads = NULL;
+    CSSBlockNode **groupHeads = nullptr;
     defer { free(groupHeads); }
     int groupHeadCount = 0;
     int groupHeadCap = 0;
@@ -222,7 +222,7 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current, dbj_tlsf_p
     {
 
         CSSBlockNode *child = node;
-        CSSBlockNode *listParent = NULL;
+        CSSBlockNode *listParent = nullptr;
         CSSBlockNode *list = final;
 
         while (child)
@@ -242,8 +242,8 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current, dbj_tlsf_p
                 temp->length = child->length;
                 if (child->content && child->length)
                     temp->content = child->content;
-                temp->next = NULL;
-                temp->child = NULL;
+                temp->next = nullptr;
+                temp->child = nullptr;
 
                 if (!final)
                 {
@@ -251,7 +251,7 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current, dbj_tlsf_p
                     list = final;
 
                     listParent = list;
-                    list = NULL;
+                    list = nullptr;
 
                     child = child->child;
                     continue;
@@ -263,7 +263,7 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current, dbj_tlsf_p
                     list = temp;
 
                     listParent = list;
-                    list = NULL;
+                    list = nullptr;
 
                     child = child->child;
                     continue;
@@ -306,7 +306,7 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current, dbj_tlsf_p
                 {
                     i->next = temp;
                     listParent = temp;
-                    list = NULL;
+                    list = nullptr;
                 }
             }
             child = child->child;

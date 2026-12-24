@@ -25,7 +25,7 @@ static void renderInlineLines(const LayoutNode *node, const Tab *tab)
             {
                 word->t = SDL_CreateTextureFromSurface(renderer, word->s);
                 SDL_FreeSurface(word->s);
-                word->s = NULL;
+                word->s = nullptr;
             }
             if (word->t)
             {
@@ -42,7 +42,7 @@ static void renderInlineLines(const LayoutNode *node, const Tab *tab)
                     continue;
                 }
 
-                SDL_RenderCopy(renderer, word->t, NULL, &r);
+                SDL_RenderCopy(renderer, word->t, nullptr, &r);
             }
 
             placement = placement->next;

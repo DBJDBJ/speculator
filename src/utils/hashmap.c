@@ -55,7 +55,7 @@ HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, dbj_tlsf_pool *pool, char
 
 char* getFromHashmap(HashMap* hashmap, char* key){
     if (!hashmap)
-        return NULL;
+        return nullptr;
     int index = hashString(key) % HASHMAP_SIZE;
     HashEntry* entry = hashmap->entries[index];
     while (entry)
@@ -66,6 +66,6 @@ char* getFromHashmap(HashMap* hashmap, char* key){
         entry = entry->next;
     }
 
-    return NULL;
+    return nullptr;
 }
 

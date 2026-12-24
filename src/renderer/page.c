@@ -2,8 +2,8 @@
 #include "browser/tabs.h"
 #include "HTML/parser.h"
 
-static SDL_Cursor *handCursor = NULL;
-static SDL_Cursor *arrowCursor = NULL;
+static SDL_Cursor *handCursor = nullptr;
+static SDL_Cursor *arrowCursor = nullptr;
 static int cursorIsHand = 0;
 
 static void setLinkCursor(int hovering)
@@ -31,7 +31,7 @@ void renderPage(Tab *tab)
     if (tab->state != TAB_READY)
         return;
 
-    tab->hoveredElement = NULL;
+    tab->hoveredElement = nullptr;
     renderLayout(tab->LAYOUT, tab);
     drawVerticalScrollbar(tab);
 

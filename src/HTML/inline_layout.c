@@ -7,13 +7,13 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
     int i = 0;
     size_t len = strlen(content);
 
-    Text *text = NULL;
-    Text *tail = NULL;
+    Text *text = nullptr;
+    Text *tail = nullptr;
     int wordlen = 0;
     int maxlen = 4;
     char *currentWord = malloc(maxlen);
     if (!currentWord)
-        return NULL;
+        return nullptr;
     defer { free(currentWord); }
     currentWord[0] = '\0';
 
@@ -47,8 +47,8 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
                 }
 
                 node->s = s;
-                node->t = NULL;
-                node->next = NULL;
+                node->t = nullptr;
+                node->next = nullptr;
 
                 if (!text)
                 {
@@ -109,7 +109,7 @@ void clearLayoutLines(LayoutNode *node)
         }
         free(line);
     }
-    node->lastLine = NULL;
+    node->lastLine = nullptr;
 }
 
 static void loadText(TagNode *tag)
@@ -192,7 +192,7 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
         if (!fitContent && (line->width + 8.0 + word->width > parent->layout.w))
         {
             if (line->lastWord)
-                line->lastWord->next = NULL;
+                line->lastWord->next = nullptr;
             LineNode *l = calloc(1, sizeof(*l));
             if (!l)
                 return;

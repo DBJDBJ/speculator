@@ -2,8 +2,8 @@
 #include "renderer/chrome.h"
 #include "browser/events.h"
 
-SDL_Window *window = NULL;
-SDL_Renderer *renderer = NULL;
+SDL_Window *window = nullptr;
+SDL_Renderer *renderer = nullptr;
 
 _Atomic int WINDOW_W = 1200;
 _Atomic int WINDOW_H = 850;
@@ -14,8 +14,8 @@ int BORDER_ICON_H = 15;
 int TAB_WIDTH = 250;
 int MENU_BUTTON_WIDTH = 35;
 
-TTF_Font *poppins_regular = NULL;
-TTF_Font *poppins_bold = NULL;
+TTF_Font *poppins_regular = nullptr;
+TTF_Font *poppins_bold = nullptr;
 
 SDL_Color tab_fg = {214, 214, 214};
 
@@ -87,7 +87,7 @@ int initRenderer(void)
     searchBar.text = calloc(1, 1);
     searchBar.tw = 0;
     searchBar.th = BORDER_ICON_H + 5;
-    return searchBar.text != NULL;
+    return searchBar.text != nullptr;
 }
 
 void shutdownRenderer(void)
@@ -136,7 +136,7 @@ static void initElementTextures(ImageElms *elements, TTF_Font *font, SDL_Color f
 
 void initImageElms(ImageElms *elements)
 {
-    initElementTextures(elements, NULL, (SDL_Color){0});
+    initElementTextures(elements, nullptr, (SDL_Color){0});
 }
 
 void initTextElms(ImageElms *elements, TTF_Font *font, SDL_Color fg)

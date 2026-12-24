@@ -18,7 +18,7 @@ FILE *dbj_log_file(void)
      means nothing's left unflushed if the process 
      is killed rather than exiting cleanly).
      */
-    static FILE *file = NULL;
+    static FILE *file = nullptr;
     static int tried = 0;
     if (!tried)
     {
@@ -26,7 +26,7 @@ FILE *dbj_log_file(void)
         file = fopen("speculator.log", dbj_config.reset_log_on_start ? "w" : "a");
         if (file)
         {
-            time_t now = time(NULL);
+            time_t now = time(nullptr);
             char timestamp[32];
             strftime(timestamp, sizeof timestamp, "%Y-%m-%dT%H:%M:%SZ", gmtime(&now));
             fprintf(file, "%s speculator (%s build)\n", timestamp, DBJ_DEBUG_BUILD ? "DEBUG" : "RELEASE");

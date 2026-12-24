@@ -17,12 +17,12 @@ ImageElms searchIcons = {
     .src7 = "assets/icons/search.png",
     .src8 = "assets/icons/star_filled.png",
     .src9 = "assets/icons/home.png",
-    .t1 = NULL,
-    .t2 = NULL,
-    .t3 = NULL,
-    .t4 = NULL,
-    .t5 = NULL,
-    .t6 = NULL,
+    .t1 = nullptr,
+    .t2 = nullptr,
+    .t3 = nullptr,
+    .t4 = nullptr,
+    .t5 = nullptr,
+    .t6 = nullptr,
     .r1 = 0,
     .r2 = 0,
     .r3 = 0,
@@ -33,10 +33,12 @@ ImageElms searchIcons = {
 SearchBar searchBar = {
     .defaultText = "Search the web",
     .r1 = 0,
-    .t2 = NULL};
+    .t2 = nullptr};
 
 int SHOW_SEARCH_SUGGESTION = 0;
 int selectedSuggestion = -1;
+
+constexpr size_t maxSuggestions = 6;
 
 static void renderSearchSuggestion(void);
 
@@ -64,39 +66,39 @@ static size_t visibleSuggestions(const char **filtered, size_t capacity, SDL_Rec
 
 char *suggestionAt(int x, int y)
 {
-    const char *filtered[6];
+    const char *filtered[maxSuggestions];
     SDL_Rect rect;
     int height;
-    size_t count = visibleSuggestions(filtered, 6, &rect, &height);
+    size_t count = visibleSuggestions(filtered, maxSuggestions, &rect, &height);
     if (!count)
-        return NULL;
+        return nullptr;
 
     if (x < rect.x || x >= rect.x + rect.w || y < rect.y || y >= rect.y + rect.h)
-        return NULL;
+        return nullptr;
 
     int row = height ? (y - rect.y) / height : -1;
     if (row < 0 || (size_t)row >= count)
-        return NULL;
+        return nullptr;
 
     return strdup(filtered[row]);
 }
 
 size_t suggestionCount(void)
 {
-    const char *filtered[6];
+    const char *filtered[maxSuggestions];
     SDL_Rect rect;
     int height;
-    return visibleSuggestions(filtered, 6, &rect, &height);
+    return visibleSuggestions(filtered, maxSuggestions, &rect, &height);
 }
 
 char *suggestionTextAt(int index)
 {
-    const char *filtered[6];
+    const char *filtered[maxSuggestions];
     SDL_Rect rect;
     int height;
-    size_t count = visibleSuggestions(filtered, 6, &rect, &height);
+    size_t count = visibleSuggestions(filtered, maxSuggestions, &rect, &height);
     if (index < 0 || (size_t)index >= count)
-        return NULL;
+        return nullptr;
 
     return strdup(filtered[index]);
 }
@@ -131,7 +133,7 @@ void drawSearchBar()
         BORDER_ICON_H};
     if (searchIcons.r1)
         filledCircleRGBA(renderer, r1.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t1, NULL, &r1);
+    SDL_RenderCopy(renderer, searchIcons.t1, nullptr, &r1);
 
     SDL_Rect r2 = {
         5 * BORDER_PADDING + BORDER_ICON_H,
@@ -140,7 +142,7 @@ void drawSearchBar()
         BORDER_ICON_H};
     if (searchIcons.r2)
         filledCircleRGBA(renderer, r2.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t2, NULL, &r2);
+    SDL_RenderCopy(renderer, searchIcons.t2, nullptr, &r2);
 
     SDL_Rect r3 = {
         8 * BORDER_PADDING + 2 * BORDER_ICON_H,
@@ -149,7 +151,7 @@ void drawSearchBar()
         BORDER_ICON_H};
     if (searchIcons.r3)
         filledCircleRGBA(renderer, r3.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t4, NULL, &r3);
+    SDL_RenderCopy(renderer, searchIcons.t4, nullptr, &r3);
 
     SDL_Rect homeIconRect = {
         11 * BORDER_PADDING + 3 * BORDER_ICON_H,
@@ -158,7 +160,7 @@ void drawSearchBar()
         BORDER_ICON_H};
     if (searchIcons.r9)
         filledCircleRGBA(renderer, homeIconRect.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t9, NULL, &homeIconRect);
+    SDL_RenderCopy(renderer, searchIcons.t9, nullptr, &homeIconRect);
 
     SDL_Rect addressRect = addressBarRect();
     roundedBoxRGBA(renderer, addressRect.x, addressRect.y, addressRect.x + addressRect.w, addressRect.y + addressRect.h, BORDER_ICON_H/2, MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
@@ -169,7 +171,7 @@ void drawSearchBar()
         BORDER_ICON_H,
         BORDER_ICON_H};
 
-    SDL_RenderCopy(renderer, borderIcons.t1, NULL, &r4);
+    SDL_RenderCopy(renderer, borderIcons.t1, nullptr, &r4);
 
     if (strcmp(searchBar.text, "") == 0)
     {
@@ -178,7 +180,7 @@ void drawSearchBar()
             3 * BORDER_HEIGHT / 2 - searchBar.dth / 2,
             searchBar.dtw,
             searchBar.dth};
-        SDL_RenderCopy(renderer, searchBar.t1, NULL, &textR);
+        SDL_RenderCopy(renderer, searchBar.t1, nullptr, &textR);
     }
     else
     {
@@ -194,7 +196,7 @@ void drawSearchBar()
             SDL_RenderFillRect(renderer, &textR);
         }
 
-        SDL_RenderCopy(renderer, searchBar.t2, NULL, &textR);
+        SDL_RenderCopy(renderer, searchBar.t2, nullptr, &textR);
     }
 
     if (searchBar.r1 && !searchBar.selected && (SDL_GetTicks() / 500) % 2 == 0)
@@ -215,7 +217,7 @@ void drawSearchBar()
         BORDER_ICON_H};
     if (searchIcons.r4)
         filledCircleRGBA(renderer, r5.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, currentTab && currentTab->bookmarked ? searchIcons.t8 : searchIcons.t5, NULL, &r5);
+    SDL_RenderCopy(renderer, currentTab && currentTab->bookmarked ? searchIcons.t8 : searchIcons.t5, nullptr, &r5);
 
     if (SHOW_SEARCH_SUGGESTION && searchBar.r1 && searchBar.text[0])
     {
@@ -225,10 +227,10 @@ void drawSearchBar()
 
 static void renderSearchSuggestion(void)
 {
-    const char *filtered[6];
+    const char *filtered[maxSuggestions];
     SDL_Rect suggestionRect;
     int suggestionHeight;
-    size_t count = visibleSuggestions(filtered, 6, &suggestionRect, &suggestionHeight);
+    size_t count = visibleSuggestions(filtered, maxSuggestions, &suggestionRect, &suggestionHeight);
     if (!count)
         return;
 
@@ -260,9 +262,9 @@ static void renderSearchSuggestion(void)
         BORDER_ICON_H,
         BORDER_ICON_H};
 
-    static const char *labels[6];
-    static SDL_Texture *textures[6];
-    static int widths[6], heights[6];
+    static const char *labels[maxSuggestions];
+    static SDL_Texture *textures[maxSuggestions];
+    static int widths[maxSuggestions], heights[maxSuggestions];
     for (size_t i = 0; i < count; i++)
     {
         if (labels[i] != filtered[i])
@@ -275,7 +277,7 @@ static void renderSearchSuggestion(void)
             textures[i] = SDL_CreateTextureFromSurface(renderer, surface);
             widths[i] = surface->w;
             heights[i] = surface->h;
-            labels[i] = textures[i] ? filtered[i] : NULL;
+            labels[i] = textures[i] ? filtered[i] : nullptr;
         }
         r.w = widths[i];
         r.h = heights[0];
@@ -289,7 +291,7 @@ static void renderSearchSuggestion(void)
             SDL_RenderFillRect(renderer, &rowRect);
         }
 
-        SDL_RenderCopy(renderer, searchIcons.t7, NULL, &icon_r);
-        SDL_RenderCopy(renderer, textures[i], NULL, &r);
+        SDL_RenderCopy(renderer, searchIcons.t7, nullptr, &icon_r);
+        SDL_RenderCopy(renderer, textures[i], nullptr, &r);
     }
 }

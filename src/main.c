@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-char SPECULATOR_SEMVER_STR[32];
+char SPECULATOR_SEMVER_STR[semverStrSize];
 
 __attribute__((constructor))
 static void semver_constructor(void)

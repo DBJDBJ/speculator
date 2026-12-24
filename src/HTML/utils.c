@@ -21,10 +21,12 @@ void printlist(TagNode *list, StyleNode *stylenodes, int x)
     // if(list->isText) return;
     TagNode *node = list;
 
+    constexpr int indentBufferSize = 64;
+
     while (node)
     {
-        char indent[64];
-        int indentLen = x < 63 ? x : 63;
+        char indent[indentBufferSize];
+        int indentLen = x < indentBufferSize - 1 ? x : indentBufferSize - 1;
         memset(indent, ' ', indentLen);
         indent[indentLen] = '\0';
 
@@ -35,7 +37,7 @@ void printlist(TagNode *list, StyleNode *stylenodes, int x)
         else
             DBJ_LOG("%s%s - x: %f y: %f w: %f h: %f", indent, node->name, node->layout.x, node->layout.y, node->layout.w, node->layout.h);
         if (node->child)
-            printlist(node->child, NULL, x + 2);
+            printlist(node->child, nullptr, x + 2);
         node = node->next;
     }
 

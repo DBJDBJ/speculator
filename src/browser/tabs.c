@@ -9,10 +9,10 @@
 
 #include <stdatomic.h>
 
-Tab *tabHead = NULL;
-Tab *tabTail = NULL;
-Tab *currentTab = NULL;
-Tab *hoveredCloseTab = NULL;
+Tab *tabHead = nullptr;
+Tab *tabTail = nullptr;
+Tab *currentTab = nullptr;
+Tab *hoveredCloseTab = nullptr;
 int tabOffset = 0;
 
 struct TabLoad
@@ -31,7 +31,7 @@ static void cancelTabLoad(Tab *tab)
     TabLoad *load = tab->load;
     if (load)
     {
-        tab->load = NULL;
+        tab->load = nullptr;
         atomic_store(&load->cancelled, 1);
         load->next = cancelledLoads;
         cancelledLoads = load;
@@ -42,7 +42,7 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
 {
     defer { free(load->page.src); free(load); }
 
-    SDL_WaitThread(load->thread, NULL);
+    SDL_WaitThread(load->thread, nullptr);
     if (tab)
     {
         tab->DOM = load->page.DOM;
@@ -61,7 +61,7 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
         tabPoolDestroy(&tab->pool, &tab->poolBlock);
         tab->pool = load->page.pool;
         tab->poolBlock = load->page.poolBlock;
-        tab->load = NULL;
+        tab->load = nullptr;
         tab->state = TAB_READY;
     }
     else
@@ -79,7 +79,7 @@ static void collectCancelledLoads(int wait)
         if (wait || atomic_load(&load->finished))
         {
             *next = load->next;
-            finishTabLoad(load, NULL);
+            finishTabLoad(load, nullptr);
         }
         else
         {
@@ -119,7 +119,7 @@ static void pushHistory(char ***stack, int *count, int *cap, char *url)
 static char *popHistory(char **stack, int *count)
 {
     if (*count == 0)
-        return NULL;
+        return nullptr;
     return stack[--(*count)];
 }
 
@@ -147,7 +147,7 @@ static void destroyTab(Tab *tab)
 static SDL_Texture *loadTabTexture(SDL_Surface *surface)
 {
     if (!surface)
-        return NULL;
+        return nullptr;
     defer { SDL_FreeSurface(surface); }
     return SDL_CreateTextureFromSurface(renderer, surface);
 }
@@ -311,11 +311,11 @@ void startTabLoad(Tab *tab)
 
 void closeTab(Tab *tab)
 {
-    if (tab == NULL)
+    if (tab == nullptr)
         return;
 
     if (hoveredCloseTab == tab)
-        hoveredCloseTab = NULL;
+        hoveredCloseTab = nullptr;
 
     if (tab->prev)
     {
@@ -341,7 +341,7 @@ void closeTab(Tab *tab)
 
     if (!tab->next && !tab->prev)
     {
-        currentTab = NULL;
+        currentTab = nullptr;
     }
 
     destroyTab(tab);

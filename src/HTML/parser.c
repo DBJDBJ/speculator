@@ -31,13 +31,13 @@ static void freeDOMLeaves(TagNode *node)
 void freePage(Tab *tab)
 {
     freeLayout(tab->layoutAllocations);
-    tab->layoutAllocations = NULL;
-    tab->LAYOUT = NULL;
-    tab->hoveredElement = NULL;
+    tab->layoutAllocations = nullptr;
+    tab->LAYOUT = nullptr;
+    tab->hoveredElement = nullptr;
 
     freeDOMLeaves(tab->DOM);
-    tab->DOM = NULL;
-    tab->CSOM = NULL;
+    tab->DOM = nullptr;
+    tab->CSOM = nullptr;
     while (tab->stylenodes)
     {
         StyleNode *style = tab->stylenodes;
@@ -49,7 +49,7 @@ void freePage(Tab *tab)
     tabPoolDestroy(&tab->pool, &tab->poolBlock);
 
     SDL_FreeSurface(tab->titleSurface);
-    tab->titleSurface = NULL;
+    tab->titleSurface = nullptr;
     tab->MAXHEIGHT = 0;
 }
 
@@ -84,7 +84,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
             return 0;
 
         char *href = getFromHashmap(tag->attributes, "href");
-        char *url = NULL;
+        char *url = nullptr;
         defer { free(url); }
         if (href)
         {
@@ -94,7 +94,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
             else
                 DBJ_ERR_LOG("collectStylesheet: resolveURL failed: %s", dbj_result_message(ResolvedUrlPtr, resolved));
         }
-        text->contentStorage = url ? fetchUrlSync(url, cancelled) : NULL;
+        text->contentStorage = url ? fetchUrlSync(url, cancelled) : nullptr;
         text->content = text->contentStorage;
         tag->child = text;
     }
@@ -145,7 +145,7 @@ static TagNode *closingParent(TagNode *parent, const char *name)
 
 static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
 {
-    TagNode *parent = NULL;
+    TagNode *parent = nullptr;
     for (ItemNode *token = tokens; token; token = token->next)
     {
         if (cancelled && atomic_load(cancelled))
@@ -159,7 +159,7 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
         tag->isText = token->isText;
         tag->isClosing = token->isClosing;
         tag->contentStorage = token->content;
-        token->content = NULL;
+        token->content = nullptr;
         tag->content = tag->contentStorage;
         parseTag(tag, &tab->pool);
 

@@ -50,10 +50,10 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
 {
     int i = 0;
     size_t length = strlen(file_content);
-    ItemNode *tokens = NULL;
+    ItemNode *tokens = nullptr;
     int ok = 0;
     defer { if (!ok) freeTokens(tokens); }
-    ItemNode *lastToken = NULL;
+    ItemNode *lastToken = nullptr;
 
     int isTag = 0;
     int currentTextLen = 10;

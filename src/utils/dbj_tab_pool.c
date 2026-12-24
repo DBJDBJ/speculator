@@ -28,7 +28,7 @@ int tabPoolCreate(dbj_tlsf_pool *pool, void **block)
     {
         DBJ_ERR_LOG("tabPoolCreate: %s", dbj_tlsf_result_message(result));
         free(*block);
-        *block = NULL;
+        *block = nullptr;
         return 0;
     }
     return 1;
@@ -40,14 +40,14 @@ void tabPoolDestroy(dbj_tlsf_pool *pool, void **block)
         return;
     dbj_tlsf_pool_destroy(pool);
     free(*block);
-    *block = NULL;
+    *block = nullptr;
 }
 
 void *tabAlloc(dbj_tlsf_pool *pool, size_t size)
 {
     dbj_tlsf_result result = dbj_tlsf_pool_alloc(pool, size);
     if (dbj_result_is_err(result))
-        return NULL;
+        return nullptr;
     return dbj_tlsf_result_block(result);
 }
 

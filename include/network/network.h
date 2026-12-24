@@ -24,7 +24,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href);
    found, connection failure, non-200 status) already returns a
    rendered "failed to load" HTML page rather than signaling an error,
    by design, so it renders through the normal page pipeline instead of
-   every caller having to special-case a fetch failure. NULL remains
+   every caller having to special-case a fetch failure. nullptr remains
    only for the cancelled/invalid-input guard, which every caller
    already treats as a silent no-op. */
 char *fetchUrlSync(const char *url, const atomic_bool *cancelled);

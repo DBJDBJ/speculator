@@ -16,7 +16,7 @@ static int dragStartScrollY = 0;
 /* One-level undo for the address bar: holds the text as it was just
    before the edit in progress, so Ctrl+Z can swap it back in (and,
    pressed again, swap forward -- a toggle rather than a full stack). */
-static char *addressUndoText = NULL;
+static char *addressUndoText = nullptr;
 
 static void pushAddressUndo(void)
 {
@@ -44,8 +44,8 @@ static void updateAddressTexture(void)
     selectedSuggestion = -1;
 }
 
-static Tab *lastSyncedTab = NULL;
-static const char *lastSyncedSrc = NULL;
+static Tab *lastSyncedTab = nullptr;
+static const char *lastSyncedSrc = nullptr;
 
 void syncAddressBarText(void)
 {
@@ -110,7 +110,7 @@ static void clearSearchBarText(void)
     free(searchBar.text);
     searchBar.text = empty;
     SDL_DestroyTexture(searchBar.t2);
-    searchBar.t2 = NULL;
+    searchBar.t2 = nullptr;
     searchBar.tw = 0;
     searchBar.selected = 0;
     selectedSuggestion = -1;
@@ -263,7 +263,7 @@ static void keyDown(SDL_Event event, int *running)
 
         if (key == SDLK_RETURN && searchBar.text && currentTab)
         {
-            char *url = selectedSuggestion >= 0 ? suggestionTextAt(selectedSuggestion) : NULL;
+            char *url = selectedSuggestion >= 0 ? suggestionTextAt(selectedSuggestion) : nullptr;
             if (!url)
                 url = strdup(searchBar.text);
             if (url)
@@ -441,14 +441,14 @@ static int contextMenuItemCount = 0;
 static const char *contextMenuLabels[MAX_CONTEXT_MENU_ITEMS];
 static ContextMenuAction contextMenuActions[MAX_CONTEXT_MENU_ITEMS];
 static SDL_Texture *contextMenuTextures[MAX_CONTEXT_MENU_ITEMS];
-static char *contextMenuLinkHref = NULL;
+static char *contextMenuLinkHref = nullptr;
 
 static void closeContextMenu(void)
 {
     contextMenuKind = CONTEXT_MENU_NONE;
     contextMenuHoveredRow = -1;
     free(contextMenuLinkHref);
-    contextMenuLinkHref = NULL;
+    contextMenuLinkHref = nullptr;
 }
 
 static SDL_Rect contextMenuRect(void)
@@ -468,7 +468,7 @@ static void rebuildContextMenuTextures(void)
     for (int row = 0; row < MAX_CONTEXT_MENU_ITEMS; row++)
     {
         SDL_DestroyTexture(contextMenuTextures[row]);
-        contextMenuTextures[row] = NULL;
+        contextMenuTextures[row] = nullptr;
     }
     for (int row = 0; row < contextMenuItemCount; row++)
     {
@@ -511,7 +511,7 @@ static void openPageContextMenu(int x, int y)
     contextMenuHoveredRow = -1;
 
     free(contextMenuLinkHref);
-    contextMenuLinkHref = NULL;
+    contextMenuLinkHref = nullptr;
     if (currentTab && currentTab->hoveredElement &&
         !strcasecmp(currentTab->hoveredElement->tag->name, "a") &&
         currentTab->hoveredElement->tag->attr_href)
@@ -605,13 +605,13 @@ void drawContextMenu(void)
         if (!contextMenuTextures[row])
             continue;
         int textWidth, textHeight;
-        SDL_QueryTexture(contextMenuTextures[row], NULL, NULL, &textWidth, &textHeight);
+        SDL_QueryTexture(contextMenuTextures[row], nullptr, nullptr, &textWidth, &textHeight);
         SDL_Rect textRect = {
             rowRect.x + BORDER_PADDING * 2,
             rowRect.y + (CONTEXT_MENU_ROW_HEIGHT - textHeight) / 2,
             textWidth,
             textHeight};
-        SDL_RenderCopy(renderer, contextMenuTextures[row], NULL, &textRect);
+        SDL_RenderCopy(renderer, contextMenuTextures[row], nullptr, &textRect);
     }
 }
 
@@ -694,7 +694,7 @@ static void mouseDown(SDL_Event event, int *running)
     char *suggestion = suggestionAt(x, y);
     if (suggestion)
     {
-        int taken = currentTab != NULL;
+        int taken = currentTab != nullptr;
         defer { if (!taken) free(suggestion); }
         if (taken)
             navigateTab(currentTab, suggestion);
@@ -785,7 +785,7 @@ static void mouseDown(SDL_Event event, int *running)
     {
         int i = 0;
         Tab *ptr = tabHead;
-        while (ptr != NULL)
+        while (ptr != nullptr)
         {
 
             int a = MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) + BORDER_ICON_H / 2 - tabOffset;
@@ -845,7 +845,7 @@ static void mouseDown(SDL_Event event, int *running)
             if (currentTab && currentTab->hoveredElement->tag->attr_href)
             {
                 char *href = currentTab->hoveredElement->tag->attr_href;
-                char *url = NULL;
+                char *url = nullptr;
                 if (href)
                 {
                     ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, href);
@@ -949,7 +949,7 @@ static void mouseMotion(SDL_Event event)
         searchIcons.r1 = searchIcons.r2 = searchIcons.r3 = searchIcons.r4 = searchIcons.r9 = 0;
     }
 
-    hoveredCloseTab = NULL;
+    hoveredCloseTab = nullptr;
     if (y < BORDER_HEIGHT + 50)
     {
         int i = 0;

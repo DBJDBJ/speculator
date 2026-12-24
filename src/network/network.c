@@ -77,11 +77,11 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
     CURL *curl = curl_easy_init();
 
     if (!curl)
-        return NULL;
+        return nullptr;
     defer { curl_easy_cleanup(curl); }
 
     Response response = {
-        .data = NULL,
+        .data = nullptr,
         .size = 0
     };
     int ok = 0;
@@ -107,7 +107,7 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, statusOut);
 
     if (result != CURLE_OK)
-        return NULL;
+        return nullptr;
 
     ok = 1;
     return response.data;
@@ -122,7 +122,7 @@ static char *errorPage(const char *url, const char *detail)
     size_t len = strlen(url) + 1;
     char *safeUrl = malloc(len);
     if (!safeUrl)
-        return NULL;
+        return nullptr;
     defer { free(safeUrl); }
     size_t j = 0;
     for (size_t i = 0; url[i]; i++)
@@ -172,9 +172,9 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
 
     CURLU *u = curl_url();
     defer { curl_url_cleanup(u); }
-    char *out = NULL;
+    char *out = nullptr;
     defer { curl_free(out); }
-    char *result = NULL;
+    char *result = nullptr;
 
     if (u &&
         curl_url_set(u, CURLUPART_URL, base, CURLU_GUESS_SCHEME) == CURLUE_OK &&
@@ -191,14 +191,14 @@ static char *readLocalFile(const char *path)
 {
     FILE *file = fopen(path, "r");
     if (!file)
-        return NULL;
+        return nullptr;
     defer { fclose(file); }
 
     long length = -1;
     if (fseek(file, 0, SEEK_END) == 0)
         length = ftell(file);
 
-    char *content = NULL;
+    char *content = nullptr;
     if (length >= 0 && fseek(file, 0, SEEK_SET) == 0)
     {
         content = malloc((size_t)length + 1);
@@ -214,7 +214,7 @@ static char *readLocalFile(const char *path)
 char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
 {
     if (!url || (cancelled && atomic_load(cancelled)))
-        return NULL;
+        return nullptr;
 
     if (!strncasecmp(url, "file://", 7))
     {

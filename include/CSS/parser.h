@@ -152,7 +152,7 @@ void parseRGB(char *str, int start, int end, int *r, int *g, int *b);
 CSSBlockNodePtrResult parseFromStyle(const char *source);
 void applyCSOMtoDOM(TagNode *DOM, CSSBlockNode *CSOM, dbj_tlsf_pool *pool);
 /* Not converted to a result type: on allocation failure this already
-   returns its best-effort partial merge rather than NULL, so there is
+   returns its best-effort partial merge rather than nullptr, so there is
    no distinct error value to carry without changing that contract. */
 CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current, dbj_tlsf_pool *pool);
 void freeCSS(CSSBlockNode *rules);
