@@ -2,7 +2,7 @@ CC = gcc-15
 # -std=c23 is strict ISO C, which hides glibc's POSIX/BSD extensions
 # (strncasecmp, strdup, ...) used throughout src/ -- restore them here,
 # once, rather than in every .c file that happens to need one.
-CPPFLAGS += -Iinclude -Icorelib -D_DEFAULT_SOURCE
+CPPFLAGS += -Iinclude -Icorelib -Icorelib/mem -D_DEFAULT_SOURCE
 
 # BUILD selects the compile mode: debug (default -- -O0, assert() and
 # the NDEBUG-guarded checks in src/ stay live) or release (-O2, NDEBUG
@@ -27,6 +27,8 @@ TARGET ?= speculator
 
 SRCS := $(sort $(shell find $(SRC_DIR) -name '*.c'))
 OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
+# The heap behind DBJ_MALLOC etc. (corelib/mem/dbj_alloc.h).
+OBJS += $(OBJ_DIR)/corelib/mem/dbj_alloc.o $(OBJ_DIR)/corelib/third_party/tlsf/tlsf.o
 DEPS := $(OBJS:.o=.d)
 
 CPPFLAGS += -I$(OBJ_DIR)
@@ -44,6 +46,10 @@ $(TARGET): $(OBJS) Makefile
 	$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+$(OBJ_DIR)/corelib/%.o: corelib/%.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 

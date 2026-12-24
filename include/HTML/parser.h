@@ -40,7 +40,7 @@ typedef struct TagNode{
 } TagNode;
 
 /* a bare char* return can't be pasted into an identifier, so it is
-   given a name first, same reason dbj_tlsf_pool.h names dbj_tlsf_block. */
+   given a name first. */
 typedef char *SerializedHtmlPtr;
 DBJ_MAKERESULT_DECL(SerializedHtmlPtr, SerializedHtmlPtr);
 

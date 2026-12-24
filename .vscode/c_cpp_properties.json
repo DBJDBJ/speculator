@@ -11,7 +11,8 @@
             ],
             "includePath": [
                 "${workspaceFolder}/include",
-                "${workspaceFolder}/corelib"
+                "${workspaceFolder}/corelib",
+                "${workspaceFolder}/corelib/mem"
             ]
         }
     ],

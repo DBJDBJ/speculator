@@ -21,8 +21,7 @@ typedef struct
 } HashMap;
 
 /* void* and a bare struct pointer can't be pasted into an identifier,
-   so each gets a name first, same reason dbj_tlsf_pool.h names
-   dbj_tlsf_block. */
+   so each gets a name first. */
 typedef HashMap *HashMapPtr;
 DBJ_MAKERESULT_DECL(HashMapPtr, HashMapPtr);
 

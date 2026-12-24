@@ -22,8 +22,12 @@ typedef struct
        test-pages list, instead of a blank New Tab. */
     int load_local_tests;
     /* Added to the 5 MB predefined base to size the single process-
-       wide dbj_alloc.h arena -- see dbj_alloc_init's call in main.c. */
+       wide dbj_alloc.h heap, whichever allocator is chosen below --
+       see dbj_alloc_init's call in main.c. */
     int arena_increment_megabytes;
+    /* Nonzero: the heap is an ARENA, freed only at exit. Zero, the
+       default: a TLSF pool. */
+    int arena_memory_mechanism;
     /* Nonzero: drawStatusBar() draws the one-line bar at the bottom of
        the window. Zero: no status bar, no extra per-frame work. */
     int show_statusbar;

@@ -6,9 +6,7 @@
     memory. Two operations only: allocate (bump) and reset (rewind).
     No individual frees -- by design.
 
-    It exists to hand dbj_tlsf_pool.h one contiguous, aligned backing
-    block at startup: the arena is TLSF's "pool", not a general-purpose
-    allocator in its own right.
+    The ARENA half of dbj_alloc.h's TLSF/ARENA choice is built on it.
 */
 #include <dbj_required_compile_time.h>
 
@@ -21,8 +19,7 @@ typedef struct
     size_t   capacity;
     size_t   offset;
     /* Peak offset ever reached -- the arena's own answer to "how much
-       was actually demanded", independent of whatever sits on top of
-       it (TLSF adds its own bookkeeping overhead on top of this). */
+       was actually demanded". */
     size_t   high_water;
 } dbj_arena;
 
@@ -35,7 +32,7 @@ static inline void dbj_arena_init(dbj_arena *arena, void *memory, size_t size)
 }
 
 /* nullptr on exhaustion -- not a crash, same convention as
-   dbj_tlsf_pool.h's own allocation failures. */
+   tlsf_malloc. */
 [[nodiscard]] static inline void *dbj_arena_alloc(dbj_arena *arena, size_t size, size_t align)
 {
     if (align == 0)

@@ -7,7 +7,7 @@
 
 #include <stdio.h>
 
-/* First iteration: arena capacity vs. bytes in use, in MB. Red text
+/* First iteration: heap bytes in use vs. capacity, in MB. Red text
    once headroom (capacity - in use) drops under 1 MB. Everything else
    about this bar -- more fields, click targets -- is for later. */
 void drawStatusBar(void)
@@ -27,7 +27,7 @@ void drawStatusBar(void)
     int lowHeadroom = (capacityMb - usedMb) < 1.0;
 
     char label[64];
-    snprintf(label, sizeof label, "Arena: %.1f / %.1f MB", usedMb, capacityMb);
+    snprintf(label, sizeof label, "%s: %.1f / %.1f MB", dbj_alloc_name(), usedMb, capacityMb);
 
     SDL_Color fg = lowHeadroom ? (SDL_Color){220, 40, 40, 255} : tab_fg;
     SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, label, fg);

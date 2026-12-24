@@ -11,7 +11,7 @@
     done by corelib/third_party/tau's TEST()/REQUIRE/CHECK macros.
 
     Build (GCC 15+ required, see dbj_required_compile_time.h):
-        gcc -std=c23 -Wall -Wextra -Wswitch -Werror -I. -Ithird_party/tau -o corelib_smoke_test.exe corelib_smoke_test.c
+        gcc -std=c23 -Wall -Wextra -Wswitch -Werror -I. -Imem -Ithird_party/tau -o corelib_smoke_test.exe corelib_smoke_test.c mem/dbj_alloc.c third_party/tlsf/tlsf.c
 */
 
 // -std=c23 is strict ISO C, which hides glibc's readlink() by default;
@@ -42,9 +42,6 @@
 #define DBJ_INIFILE_IMPLEMENTATION
 #include <third_party/inifile/inifile.h>
 
-#define DBJ_POOLS_IMPLEMENTATION
-#include <dbj_pools.h>
-
 // TAU owns main(); the banner/demo below runs first via a constructor
 // function, the same pre-main mechanism TAU itself uses to register tests.
 #include <tau/tau.h>
@@ -61,9 +58,7 @@ typedef struct {
 } Midget;
 
 #include <dbj_result.h>
-#include <dbj_tlsf_pool.h>
 
-#define DBJ_ALLOC_IMPLEMENTATION
 #include <dbj_alloc.h>
 
 // -----------------------------------------------------------------------------
@@ -217,182 +212,115 @@ TEST(dbj_str, delete_zeroes_data) {
 }
 
 // -----------------------------------------------------------------------------
-// TLSF (corelib/dbj_tlsf_pool.h, third_party/tlsf) is the real-free()
-// counterpart to dbj_arena.h's bump allocator: one pool per independent
-// lifetime scope. The planned use in speculator itself is one pool per
-// browser tab, created when the tab opens and destroyed when it closes --
-// these tests stand in for that with two pools from two separate blocks.
-#define DBJ_TLSF_TEST_BLOCK_BYTES     16384
-#define DBJ_TLSF_TEST_TOO_SMALL_BYTES 1024
-
-TEST(dbj_tlsf, too_small_block_is_err) {
-    static unsigned char block[DBJ_TLSF_TEST_TOO_SMALL_BYTES];
-    dbj_tlsf_pool pool;
-    dbj_tlsf_result result = dbj_tlsf_pool_create(&pool, block, sizeof block);
-    REQUIRE_EQ(result.tag, DBJ_RESULT_ERR);
-    CHECK_EQ(dbj_tlsf_result_type_of(result), DBJ_TLSF_ERR_TOO_SMALL);
-}
-
-TEST(dbj_tlsf, create_and_alloc) {
-    static unsigned char block[DBJ_TLSF_TEST_BLOCK_BYTES];
-    dbj_tlsf_pool pool;
-    REQUIRE_EQ(dbj_tlsf_pool_create(&pool, block, sizeof block).tag, DBJ_RESULT_OK);
-
-    dbj_tlsf_result alloc = dbj_tlsf_pool_alloc(&pool, 128);
-    REQUIRE_EQ(alloc.tag, DBJ_RESULT_OK);
-    int *value = dbj_tlsf_ptr(alloc, int);
-    *value = 42;
-    CHECK_EQ(*value, 42);
-
-    dbj_tlsf_pool_free(&pool, value);
-    dbj_tlsf_pool_destroy(&pool);
-}
-
-TEST(dbj_tlsf, free_reclaims_space) {
-    static unsigned char block[DBJ_TLSF_TEST_BLOCK_BYTES];
-    dbj_tlsf_pool pool;
-    REQUIRE_EQ(dbj_tlsf_pool_create(&pool, block, sizeof block).tag, DBJ_RESULT_OK);
-
-    dbj_tlsf_result first = dbj_tlsf_pool_alloc(&pool, 4096);
-    REQUIRE_EQ(first.tag, DBJ_RESULT_OK);
-    void *first_ptr = dbj_tlsf_result_block(first);
-
-    dbj_tlsf_pool_free(&pool, first_ptr);
-
-    // Same size, right after freeing the only other large block: this
-    // only succeeds if free() actually returned the space to the pool --
-    // a bump allocator (dbj_arena.h) could never do this.
-    dbj_tlsf_result second = dbj_tlsf_pool_alloc(&pool, 4096);
-    REQUIRE_EQ(second.tag, DBJ_RESULT_OK);
-    CHECK_EQ(dbj_tlsf_result_block(second), first_ptr);
-
-    dbj_tlsf_pool_free(&pool, dbj_tlsf_result_block(second));
-    dbj_tlsf_pool_destroy(&pool);
-}
-
-TEST(dbj_tlsf, exhaustion_is_an_answer) {
-    static unsigned char block[DBJ_TLSF_TEST_BLOCK_BYTES];
-    dbj_tlsf_pool pool;
-    REQUIRE_EQ(dbj_tlsf_pool_create(&pool, block, sizeof block).tag, DBJ_RESULT_OK);
-
-    int successes = 0;
-    dbj_tlsf_result result = {};
-    DBJ_LOOP(DBJ_TLSF_TEST_BLOCK_BYTES) {
-        result = dbj_tlsf_pool_alloc(&pool, 256);
-        if (DBJ_RESULT_IS_ERR(result))
-            break;
-        successes++;
-    }
-    REQUIRE_EQ(result.tag, DBJ_RESULT_ERR);
-    CHECK_EQ(dbj_tlsf_result_type_of(result), DBJ_TLSF_ERR_EXHAUSTED);
-    CHECK_TRUE(successes > 0, "at least one 256-byte allocation must fit a 16KB pool");
-
-    dbj_tlsf_pool_destroy(&pool);
-}
-
-TEST(dbj_tlsf, pools_are_independent) {
-    // Stands in for "one pool per tab": tab_a and tab_b never see each
-    // other's allocations, and closing one (destroy) cannot affect the
-    // other -- the whole reason for a pool per tab rather than one pool
-    // shared by every tab.
-    static unsigned char block_a[DBJ_TLSF_TEST_BLOCK_BYTES];
-    static unsigned char block_b[DBJ_TLSF_TEST_BLOCK_BYTES];
-    dbj_tlsf_pool tab_a, tab_b;
-    REQUIRE_EQ(dbj_tlsf_pool_create(&tab_a, block_a, sizeof block_a).tag, DBJ_RESULT_OK);
-    REQUIRE_EQ(dbj_tlsf_pool_create(&tab_b, block_b, sizeof block_b).tag, DBJ_RESULT_OK);
-
-    dbj_tlsf_result a_alloc = dbj_tlsf_pool_alloc(&tab_a, 64);
-    dbj_tlsf_result b_alloc = dbj_tlsf_pool_alloc(&tab_b, 64);
-    REQUIRE_EQ(a_alloc.tag, DBJ_RESULT_OK);
-    REQUIRE_EQ(b_alloc.tag, DBJ_RESULT_OK);
-    CHECK_TRUE(dbj_tlsf_result_block(a_alloc) != dbj_tlsf_result_block(b_alloc),
-               "two independent pools must never hand out the same address");
-
-    dbj_tlsf_pool_destroy(&tab_a); // closing tab_a's pool...
-
-    dbj_tlsf_result still_ok = dbj_tlsf_pool_alloc(&tab_b, 64); // ...must not disturb tab_b
-    REQUIRE_EQ(still_ok.tag, DBJ_RESULT_OK);
-
-    dbj_tlsf_pool_destroy(&tab_b);
-}
-
-// -----------------------------------------------------------------------------
 // dbj_alloc.h: DBJ_MALLOC/DBJ_CALLOC/DBJ_REALLOC/DBJ_FREE/DBJ_STRDUP/
-// DBJ_STRNDUP, stdlib-backed for now. These tests fix the contract
-// before the backing swaps to dbj_arena.h + dbj_tlsf_pool.h.
+// DBJ_STRNDUP. Both allocators, TLSF and ARENA, must honour the same
+// contract, so each test runs once per allocator on a fresh heap.
+static size_t g_heap_bytes; // set from the ini file before any test runs
+
+static void fresh_heap(bool use_arena) {
+    dbj_alloc_shutdown();
+    dbj_alloc_init(use_arena, g_heap_bytes);
+}
+
+#define FOR_EACH_ALLOCATOR(use_arena_)                           \
+    for (int pass_ = 0; pass_ < 2; pass_++)                      \
+        for (bool use_arena_ = pass_ == 1, once_ = (fresh_heap(use_arena_), true); once_; once_ = false)
+
 TEST(dbj_alloc, malloc_and_free) {
-    int *value = DBJ_MALLOC(sizeof *value);
-    REQUIRE_TRUE(value != nullptr, "DBJ_MALLOC must succeed for a tiny request");
-    *value = 7;
-    CHECK_EQ(*value, 7);
-    DBJ_FREE(value);
+    FOR_EACH_ALLOCATOR(use_arena) {
+        int *value = DBJ_MALLOC(sizeof *value);
+        REQUIRE_TRUE(value != nullptr, "DBJ_MALLOC must succeed for a tiny request");
+        *value = 7;
+        CHECK_EQ(*value, 7);
+        DBJ_FREE(value);
+        DBJ_FREE(nullptr);
+    }
 }
 
 TEST(dbj_alloc, calloc_zeroes) {
-    int *values = DBJ_CALLOC(4, sizeof *values);
-    REQUIRE_TRUE(values != nullptr, "DBJ_CALLOC must succeed for a tiny request");
-    DBJ_LOOP(4) {
-        CHECK_EQ(values[loop_counter], 0);
+    FOR_EACH_ALLOCATOR(use_arena) {
+        int *values = DBJ_CALLOC(4, sizeof *values);
+        REQUIRE_TRUE(values != nullptr, "DBJ_CALLOC must succeed for a tiny request");
+        DBJ_LOOP(4) {
+            CHECK_EQ(values[loop_counter], 0);
+        }
+        DBJ_FREE(values);
+        CHECK_TRUE(DBJ_CALLOC(SIZE_MAX, 2) == nullptr, "count * size overflow must fail");
     }
-    DBJ_FREE(values);
 }
 
 TEST(dbj_alloc, realloc_grows_and_keeps_data) {
-    int *values = DBJ_MALLOC(2 * sizeof *values);
-    REQUIRE_TRUE(values != nullptr, "DBJ_MALLOC must succeed for a tiny request");
-    values[0] = 1;
-    values[1] = 2;
+    FOR_EACH_ALLOCATOR(use_arena) {
+        int *values = DBJ_REALLOC(nullptr, 2 * sizeof *values);
+        REQUIRE_TRUE(values != nullptr, "DBJ_REALLOC of nullptr must behave like DBJ_MALLOC");
+        values[0] = 1;
+        values[1] = 2;
 
-    values = DBJ_REALLOC(values, 4 * sizeof *values);
-    REQUIRE_TRUE(values != nullptr, "DBJ_REALLOC must succeed growing a tiny request");
-    CHECK_EQ(values[0], 1);
-    CHECK_EQ(values[1], 2);
-    DBJ_FREE(values);
+        values = DBJ_REALLOC(values, 400 * sizeof *values);
+        REQUIRE_TRUE(values != nullptr, "DBJ_REALLOC must succeed growing a tiny request");
+        CHECK_EQ(values[0], 1);
+        CHECK_EQ(values[1], 2);
+
+        CHECK_TRUE(DBJ_REALLOC(values, g_heap_bytes) == nullptr, "a request beyond the heap must fail");
+        CHECK_EQ(values[1], 2); // a failed realloc leaves the block alone
+        DBJ_FREE(values);
+    }
 }
 
 TEST(dbj_alloc, strdup_and_strndup) {
-    char *whole = DBJ_STRDUP("gizmo");
-    REQUIRE_TRUE(whole != nullptr, "DBJ_STRDUP must succeed for a tiny string");
-    CHECK_STREQ(whole, "gizmo");
-    DBJ_FREE(whole);
+    FOR_EACH_ALLOCATOR(use_arena) {
+        char *whole = DBJ_STRDUP("gizmo");
+        REQUIRE_TRUE(whole != nullptr, "DBJ_STRDUP must succeed for a tiny string");
+        CHECK_STREQ(whole, "gizmo");
+        DBJ_FREE(whole);
 
-    char *part = DBJ_STRNDUP("gizmo-jr", 5);
-    REQUIRE_TRUE(part != nullptr, "DBJ_STRNDUP must succeed for a tiny string");
-    CHECK_STREQ(part, "gizmo");
-    DBJ_FREE(part);
+        char *part = DBJ_STRNDUP("gizmo-jr", 5);
+        REQUIRE_TRUE(part != nullptr, "DBJ_STRNDUP must succeed for a tiny string");
+        CHECK_STREQ(part, "gizmo");
+        DBJ_FREE(part);
+    }
 }
 
-// Findings on memory exhaustion and demand: drive the single
-// arena-backed TLSF heap to exhaustion with fixed-size probes, report
-// how many fit and TLSF's own tracked peak usage, then give every
-// block back so later tests see a clean heap again.
-TEST(dbj_alloc, exhaustion_and_demand_findings) {
-    constexpr size_t probeBytes = 256;
-    size_t successes = 0;
-    void *chain = nullptr;
+// The one difference between the two: fill the heap with fixed-size
+// blocks, free them all, then ask for one more. TLSF has the space
+// back, ARENA does not. Also reports how many blocks fit.
+TEST(dbj_alloc, exhaustion_then_free) {
+    FOR_EACH_ALLOCATOR(use_arena) {
+        constexpr size_t probeBytes = 256;
+        size_t successes = 0;
+        void *chain = nullptr;
 
-    DBJ_LOOP(1000000) {
-        void *block = DBJ_MALLOC(probeBytes);
-        if (!block)
-            break;
-        *(void **)block = chain;
-        chain = block;
-        successes++;
-    }
+        DBJ_LOOP(1000000) {
+            void *block = DBJ_MALLOC(probeBytes);
+            if (!block)
+                break;
+            *(void **)block = chain;
+            chain = block;
+            successes++;
+        }
 
-    // successes * probeBytes is the exact payload; dbj_alloc_peak_used_bytes()
-    // is what TLSF actually holds for it (payload plus its own per-block
-    // bookkeeping) -- the gap between the two is that overhead.
-    DBJ_SIMPLE_LOG("dbj_alloc exhaustion findings: %zu x %zu-byte blocks fit (%zu bytes payload, "
-                    "%zu bytes peak used) into a %zu-byte arena",
-                    successes, probeBytes, successes * probeBytes, dbj_alloc_peak_used_bytes(),
-                    dbj_alloc_capacity_bytes());
-    CHECK_TRUE(successes > 0, "at least one 256-byte allocation must fit the configured arena");
+        DBJ_SIMPLE_LOG("%s exhaustion findings: %zu x %zu-byte blocks fit (%zu bytes payload, "
+                        "%zu bytes peak used) into a %zu-byte heap",
+                        dbj_alloc_name(), successes, probeBytes, successes * probeBytes,
+                        dbj_alloc_peak_used_bytes(), dbj_alloc_capacity_bytes());
+        CHECK_TRUE(successes > 0, "at least one 256-byte allocation must fit the configured heap");
 
-    while (chain) {
-        void *next = *(void **)chain;
-        DBJ_FREE(chain);
-        chain = next;
+        size_t full_bytes = dbj_alloc_used_bytes();
+        while (chain) {
+            void *next = *(void **)chain;
+            DBJ_FREE(chain);
+            chain = next;
+        }
+
+        void *again = DBJ_MALLOC(probeBytes);
+        if (use_arena) {
+            CHECK_TRUE(again == nullptr, "ARENA must not reuse freed memory");
+            CHECK_EQ(dbj_alloc_used_bytes(), full_bytes);
+        } else {
+            CHECK_TRUE(again != nullptr, "TLSF must reuse freed memory");
+            DBJ_FREE(again);
+            CHECK_EQ(dbj_alloc_used_bytes(), (size_t)0);
+        }
     }
 }
 
@@ -445,8 +373,8 @@ static size_t available_budget_bytes(void) {
 
 // How fast do we reach OOM on this machine: grows real OS allocations
 // (plain malloc, not DBJ_MALLOC -- this characterizes the hardware/OS,
-// not our own arena's configured ceiling, which exhaustion_and_
-// demand_findings above already covers) in 64 MB chunks, touching
+// not our own heap's configured ceiling, which exhaustion_then_free
+// above already covers) in 64 MB chunks, touching
 // every page of each one so Linux's lazy overcommit cannot hand out
 // virtual address space for free -- only a chunk the kernel has
 // actually backed with physical memory (or swap) counts. Stops at the
@@ -623,8 +551,8 @@ static void smoke_test_banner(void) {
     int  arena_megabytes = INI_ARENA_MB_DEFAULT;
     read_ini(semver, &arena_megabytes);
 
-    dbj_alloc_init((size_t)arena_megabytes * 1024 * 1024);
-    DBJ_SIMPLE_LOG("dbj_alloc_init: %d MB arena", arena_megabytes);
+    g_heap_bytes = (size_t)arena_megabytes * 1024 * 1024;
+    DBJ_SIMPLE_LOG("dbj_alloc heap size: %d MB", arena_megabytes);
 
     dbj_clintro("corelib_smoke_test", semver);
 }
