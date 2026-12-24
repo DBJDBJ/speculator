@@ -58,14 +58,9 @@ This is an AADR, it is meant to be decided and adopted, not shelved. If it is no
 
 ### Findings
 
-Branch: `feature/dbj-alloc-tlsf-arena`. `corelib/dbj_alloc.h` (`DBJ_MALLOC`/`DBJ_CALLOC`/`DBJ_REALLOC`/`DBJ_FREE`/`DBJ_STRDUP`/`DBJ_STRNDUP`) now backs onto one process-wide `dbj_arena.h` block handed whole to a `dbj_pools.h` (TLSF) instance; `corelib_smoke_test.ini`'s `arena_megabytes` key (default 1) sizes it. 20 TAU suites pass, 0 warnings.
-
-Two distinct findings, kept as two separate tests on purpose -- they answer different questions:
-
-- **`dbj_alloc.exhaustion_and_demand_findings`** -- how much of *our own configured arena* is usable. With `arena_megabytes = 2`: **7918 x 256-byte blocks fit, 2,027,008 of 2,097,152 bytes usable (~96.7%)** -- the remaining ~3.3% is TLSF's own per-block header overhead. This tells us the efficiency of the allocator, not the machine.
-- **`dbj_alloc.oom_probe_how_fast_to_exhaustion`** -- how fast *this machine* reaches real OOM, independent of our arena (plain `malloc()`, not `DBJ_MALLOC` -- our arena's own ceiling is a configured choice, not a hardware fact). Grows 64 MB chunks, touches every page (defeats Linux's lazy overcommit -- an untouched chunk costs nothing until written), keeps every chunk until the end (frees immediately would let the allocator keep reusing the same pages and never show real pressure). Capped at **80% of currently-free RAM+swap** (`/proc/meminfo`'s `MemAvailable` + `SwapFree`, read fresh at probe time), not installed RAM, because this probe runs on a machine that may be doing other work at the same time -- on an 8 GB dev box with ~4.5-4.9 GB free, it hit that cap after **~72-76 x 64 MB chunks (~4.6-4.8 GB) in 3.3-6.5s**, every run ending at the safety cap rather than a genuine allocator failure. All memory is released at the end of the test.
-
-Caution for later re-runs: the first run (before the 80%-of-free cap was added, when it was capped at 1.5x *installed* RAM instead) measurably pushed this shared dev machine into swap (swap used rose from ~0.5 GB to ~2.9 GB) while the probe ran. The 80%-of-free cap is the fix for that -- re-confirm `free -h` looks sane after any future change to this test's cap logic.
+- Arena usable space: 7918 x 256-byte blocks fit 2,027,008 of 2,097,152 bytes (~96.7%; rest is TLSF header overhead).
+- Machine OOM headroom: ~72-76 x 64MB chunks (~4.6-4.8GB) committed in 3.3-6.5s before the 80%-of-free-RAM+swap safety cap, on an 8GB box. Capped on free RAM+swap, not installed RAM, so the probe can't thrash a machine doing other work at the same time.
+- 20 TAU suites pass, 0 warnings.
 
 ## the browser 
   * Start from 1MB predefined arena size
@@ -74,7 +69,7 @@ Caution for later re-runs: the first run (before the 80%-of-free cap was added, 
 
 ### Findings
 
-Not yet implemented -- the corelib smoke-test round above is proving the `DBJ_MALLOC` -> `dbj_arena.h` -> TLSF pipeline first, per the IMPLEMENTATION sequence. `src/` still uses raw libc allocation directly in 14 files (`browser/events.c`, `browser/tabs.c`, `CSS/parser.c`, `CSS/selectors.c`, `HTML/inline_layout.c`, `HTML/layout_tree.c`, `HTML/parser.c`, `HTML/serialize.c`, `HTML/tag.c`, `HTML/tokenizer.c`, `main.c`, `network/network.c`, `renderer/address_bar.c`, `renderer/renderer.c`, `utils/hashmap.c`); this section fills in once that round runs.
+Not yet run -- 14 files in `src/` still use raw libc allocation; fills in once that round runs.
 
 
 ---
