@@ -50,6 +50,13 @@ run: all
 clean:
 	rm -rf $(OBJ_DIR) $(TARGET)
 
+# Regenerates compile_commands.json (needs `bear`: apt install bear) so
+# editor tooling (cpptools, clangd, ...) sees each file's real compile
+# flags instead of guessing them. Goes stale whenever a .c file is
+# added/removed or these flags change -- rerun this after that.
+compiledb: clean
+	bear -- $(MAKE) all
+
 -include $(DEPS)
 
-.PHONY: all run clean bump-version
+.PHONY: all run clean bump-version compiledb
