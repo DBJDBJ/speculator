@@ -2,13 +2,12 @@
 #include "HTML/parser.h"
 #include "browser/tabs.h"
 #include "utils/dbj_browser_log.h"
-#include "utils/dbj_tab_pool.h"
 
 #include <string.h>
 
 static LayoutNode *allocateLayoutNode(Tab *tab)
 {
-    LayoutNode *node = tabCalloc(&tab->pool, 1, sizeof(*node));
+    LayoutNode *node = calloc(1, sizeof(*node));
     if (node)
     {
         node->nextAllocation = tab->layoutAllocations;
@@ -193,16 +192,13 @@ void buildLayout(Tab *tab)
     tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
 }
 
-/* nodes themselves are pool-allocated (allocateLayoutNode) and are
-   reclaimed wholesale when the tab's pool is destroyed; this only
-   releases the plain-heap LineNode/PositionedWord chains hanging off
-   each node, which the pool does not own. */
 void freeLayout(LayoutNode *nodes)
 {
     while (nodes)
     {
         LayoutNode *next = nodes->nextAllocation;
         clearLayoutLines(nodes);
+        free(nodes);
         nodes = next;
     }
 }

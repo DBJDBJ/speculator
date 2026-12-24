@@ -1,16 +1,16 @@
 #include "utils/hashmap.h"
-#include "utils/dbj_tab_pool.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <strings.h>
 #include <stdlib.h>
+#include <SDL2/SDL_stdinc.h>
 
-HashMapPtrResult createHashmap(dbj_tlsf_pool *pool)
+HashMapPtrResult createHashmap(void)
 {
-    HashMap *hashmap = tabCalloc(pool, 1, sizeof(HashMap));
+    HashMap *hashmap = calloc(1, sizeof(HashMap));
     if (!hashmap)
-        return DBJ_RESULT_ERR(HashMapPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "pool alloc failed for HashMap");
+        return DBJ_RESULT_ERR(HashMapPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashMap");
     return DBJ_RESULT_OK(HashMapPtr, hashmap);
 }
 
@@ -27,14 +27,14 @@ uint64_t hashString(const char *str)
     return hash;
 }
 
-HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, dbj_tlsf_pool *pool, char *key, char *value)
+HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, char *key, char *value)
 {
     if (!hashmap || !key || !value)
         return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_INVALID_ARGS, __func__, "null hashmap, key or value");
     int index = hashString(key) % HASHMAP_SIZE;
-    HashEntry *entry = tabCalloc(pool, 1, sizeof(HashEntry));
+    HashEntry *entry = calloc(1, sizeof(HashEntry));
     if (!entry)
-        return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "pool alloc failed for HashEntry");
+        return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashEntry");
     entry->key = key;
     entry->value = value;
 
@@ -59,3 +59,22 @@ char* getFromHashmap(HashMap* hashmap, char* key){
     return nullptr;
 }
 
+void freeHashmap(HashMap *hashmap)
+{
+    if (!hashmap)
+        return;
+
+    for (size_t index = 0; index < HASHMAP_SIZE; index++)
+    {
+        HashEntry *entry = hashmap->entries[index];
+        while (entry)
+        {
+            HashEntry *next = entry->next;
+            SDL_free(entry->key);
+            SDL_free(entry->value);
+            free(entry);
+            entry = next;
+        }
+    }
+    free(hashmap);
+}

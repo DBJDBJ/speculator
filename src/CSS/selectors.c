@@ -1,13 +1,12 @@
 #include "HTML/parser.h"
-#include "utils/dbj_tab_pool.h"
 
 #include <stdlib.h>
 #include <strings.h>
 
 static void addRule(TagNode *tag, const CSSBlockNode *rule, ContentNode **tail,
-                    CSSBlockNode **level, dbj_tlsf_pool *pool)
+                    CSSBlockNode **level)
 {
-    ContentNode *style = tabAlloc(pool, sizeof(*style));
+    ContentNode *style = malloc(sizeof(*style));
     if (!style)
         return;
     style->content = rule->content;
@@ -30,7 +29,7 @@ static void addRule(TagNode *tag, const CSSBlockNode *rule, ContentNode **tail,
     }
 }
 
-void applyCSOMtoDOM(TagNode *DOM, CSSBlockNode *CSSOM, dbj_tlsf_pool *pool)
+void applyCSOMtoDOM(TagNode *DOM, CSSBlockNode *CSSOM)
 {
     if (!CSSOM)
         return;
@@ -42,21 +41,21 @@ void applyCSOMtoDOM(TagNode *DOM, CSSBlockNode *CSSOM, dbj_tlsf_pool *pool)
         for (CSSBlockNode *rule = CSSOM; rule; rule = rule->next)
         {
             if (node->name && rule->name && !strcasecmp(node->name, rule->name))
-                addRule(node, rule, &tail, &level, pool);
+                addRule(node, rule, &tail, &level);
 
             for (ContentNode *class = node->classes; class; class = class->next)
             {
                 if (class->len && rule->name && rule->name[0] == '.' &&
                     !strcasecmp(class->content, rule->name + 1))
-                    addRule(node, rule, &tail, &level, pool);
+                    addRule(node, rule, &tail, &level);
             }
 
             if (node->attr_id && rule->name && rule->name[0] == '#' &&
                 !strcasecmp(node->attr_id, rule->name + 1))
-                addRule(node, rule, &tail, &level, pool);
+                addRule(node, rule, &tail, &level);
         }
 
-        applyCSOMtoDOM(node->child, level, pool);
+        applyCSOMtoDOM(node->child, level);
 
         while (level != CSSOM)
         {

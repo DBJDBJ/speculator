@@ -3,7 +3,6 @@
 
 #include <stdatomic.h>
 #include <dbj_result.h>
-#include <dbj_tlsf_pool.h>
 
 #include "HTML/layout.h"
 #include "CSS/parser.h"
@@ -52,7 +51,7 @@ typedef enum : unsigned short
     SERIALIZE_ERR_ALLOC_FAILED,
 } SerializeErrorCode;
 
-void parseTag(TagNode *tag, dbj_tlsf_pool *pool);
+void parseTag(TagNode *tag);
 void freePage(Tab *tab);
 void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled);
 SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab);
