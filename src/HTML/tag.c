@@ -152,7 +152,7 @@ void parseTag(TagNode *tag)
             HashMapPtrResult hashmapResult = createHashmap();
             if (DBJ_RESULT_IS_FATAL(hashmapResult))
             {
-                DBJ_FATAL_LOG("createHashmap failed: %s", hashmapResult.err.message);
+                DBJ_FATAL_LOG("Out of memory: createHashmap failed: %s", hashmapResult.err.message);
                 exit(1);
             }
             tag->attributes = hashmapResult.ok.my_value;
@@ -161,7 +161,7 @@ void parseTag(TagNode *tag)
         HashEntryPtrResult insertResult = insertIntoHashmap(tag->attributes, attrName, attrValue);
         if (DBJ_RESULT_IS_FATAL(insertResult))
         {
-            DBJ_FATAL_LOG("insertIntoHashmap failed: %s", insertResult.err.message);
+            DBJ_FATAL_LOG("Out of memory: insertIntoHashmap failed: %s", insertResult.err.message);
             exit(1);
         }
         if (DBJ_RESULT_IS_ERR(insertResult))

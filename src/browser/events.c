@@ -497,7 +497,7 @@ static void copyParsedHTML(void)
     SerializedHtmlPtrResult htmlResult = serializeParsedHTML(currentTab);
     if (DBJ_RESULT_IS_FATAL(htmlResult))
     {
-        DBJ_FATAL_LOG("Failed to serialize parsed HTML: %s", htmlResult.err.message);
+        DBJ_FATAL_LOG("Out of memory: failed to serialize parsed HTML: %s", htmlResult.err.message);
         exit(1);
     }
     if (DBJ_RESULT_IS_ERR(htmlResult))
@@ -627,7 +627,7 @@ static void openPageContextMenu(int x, int y)
         ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, currentTab->hoveredElement->tag->attr_href);
         if (DBJ_RESULT_IS_FATAL(resolved))
         {
-            DBJ_FATAL_LOG("openPageContextMenu: resolveURL failed: %s", resolved.err.message);
+            DBJ_FATAL_LOG("Out of memory: openPageContextMenu: resolveURL failed: %s", resolved.err.message);
             exit(1);
         }
         if (DBJ_RESULT_IS_OK(resolved))
@@ -968,7 +968,7 @@ static void mouseDown(SDL_Event event, int *running)
                     ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, href);
                     if (DBJ_RESULT_IS_FATAL(resolved))
                     {
-                        DBJ_FATAL_LOG("mouseDown: resolveURL failed: %s", resolved.err.message);
+                        DBJ_FATAL_LOG("Out of memory: mouseDown: resolveURL failed: %s", resolved.err.message);
                         exit(1);
                     }
                     if (DBJ_RESULT_IS_OK(resolved))
