@@ -55,10 +55,13 @@ int cssLengthHasNumericValue(CSSLength length)
     return 0;
 }
 
-static void layoutBlock(LayoutNode *node, int x, int y, int fitContent)
+// borderBoxY is this box's final border-box top: the caller has already
+// resolved margin collapsing with whatever came before, so this box's own
+// margin-top is not added again here.
+static void layoutBlock(LayoutNode *node, int x, int borderBoxY, int fitContent)
 {
     node->layout.x = x + CSSPX(node->tag, marginleft);
-    node->layout.y = y + CSSPX(node->tag, margintop);
+    node->layout.y = borderBoxY;
 
     double width = 0, height = 0;
 
@@ -165,14 +168,24 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
     LayoutNode *node = root;
     int offX = x;
     int offY = y;
+    // The open bottom margin of whichever in-flow sibling came before this
+    // one, not yet applied to offY: adjacent vertical margins collapse to
+    // the larger of the two instead of stacking, so the actual gap is
+    // resolved (max, not sum) only once the next sibling's own margin-top
+    // is known.
+    int pendingMarginBottom = 0;
 
     while (node)
     {
         if (node->type != 2 && node->tag)
         {
-            layoutBlock(node, offX, offY, fitContent);
+            int marginTop = CSSPX(node->tag, margintop);
+            int collapsedTop = marginTop > pendingMarginBottom ? marginTop : pendingMarginBottom;
 
-            offY += CSSPX(node->tag, margintop) + node->layout.h + CSSPX(node->tag, marginbottom);
+            layoutBlock(node, offX, offY + collapsedTop, fitContent);
+
+            offY = node->layout.y + node->layout.h;
+            pendingMarginBottom = CSSPX(node->tag, marginbottom);
 
             if (node->tag->name && !strcasecmp(node->tag->name, "br"))
             {
@@ -186,14 +199,15 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         }
         else
         {
-            layoutInlineBlock(node, offX, offY, fitContent);
+            layoutInlineBlock(node, offX, offY + pendingMarginBottom, fitContent);
+            pendingMarginBottom = 0;
 
             if (node->layout.w > *w)
             {
                 *w = node->layout.w;
             }
 
-            offY += node->layout.h;
+            offY = node->layout.y + node->layout.h;
         }
 
         node->layout.r.x = node->layout.x;
@@ -208,5 +222,5 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         node = node->next;
     }
 
-    *h = offY - y;
+    *h = (offY + pendingMarginBottom) - y;
 }

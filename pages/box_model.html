@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Box model</title>
+</head>
+<body>
+<div style="margin: 20px; padding: 15px; border: 2px solid black; background: #cce5ff; width: 300px;">
+This single block has a margin, a border, and padding, and a fixed width. Its text should wrap inside the box, and the border should sit outside the padding but inside the margin.
+<div style="margin: 10px; padding: 10px; border: 2px solid red; background: #ffffff; width: 150px;">
+This nested box is narrower than its parent's content area. Its own width, border, and padding should stay inside the parent's padding, not spill past it.
+</div>
+</div>
+<div style="margin: 20px; padding: 15px; border: 2px solid black; background: #d4ffcc; width: 300px;">
+This second, separate box sits below the first. The gap between the two boxes shows how their touching margins (20px bottom, 20px top) are handled.
+</div>
+</body>
+</html>
