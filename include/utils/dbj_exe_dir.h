@@ -85,11 +85,16 @@ static inline void dbj_chdir_project_root(void)
         return;
     *lastSeparator = '\0';
 
+    // A bare (void)chdir(...) still warns under _FORTIFY_SOURCE
+    // (-O2 release builds): chdir is warn_unused_result there, and
+    // only an actual use of the result silences it.
 #if defined(_WIN32)
-    (void)_chdir(dir);
+    int chdirFailed = _chdir(dir);
 #else
-    (void)chdir(dir);
+    int chdirFailed = chdir(dir);
 #endif
+    if (chdirFailed)
+        fprintf(stderr, "dbj_chdir_project_root: could not chdir to %s\n", dir);
 }
 
 #endif // DBJ_EXE_DIR_H

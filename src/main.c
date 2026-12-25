@@ -8,6 +8,7 @@
 #include "dbj_version_gen.h"
 
 #include <dbj_alloc.h>
+#include <dbj_required_compile_time.h>
 #include <utils/dbj_exe_dir.h>
 
 #include <stdio.h>
@@ -85,12 +86,25 @@ int main(int argc, char *argv[static argc + 1])
     networkInit();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     addTab("New Tab", "");
-    if (dbj_config.load_local_tests)
-    {
-        char *url = DBJ_STRDUP("file://pages/chapter.html");
-        if (url)
-            navigateTab(currentTab, url);
-    }
+
+#if DBJ_DEBUG_BUILD
+    // speculator.ini's load_local_tests: pages/default0.html..default5.html,
+    // each in its own tab, repeated this many times.
+    constexpr int localTestPageCount = 6;
+    for (int round = 0; round < dbj_config.load_local_tests; round++)
+        for (int pageIndex = 0; pageIndex < localTestPageCount; pageIndex++)
+        {
+            char title[16];
+            snprintf(title, sizeof title, "default%d", pageIndex);
+            addTab(title, "");
+
+            char url[32];
+            snprintf(url, sizeof url, "file://pages/default%d.html", pageIndex);
+            char *urlCopy = DBJ_STRDUP(url);
+            if (urlCopy)
+                navigateTab(currentTab, urlCopy);
+        }
+#endif
 
     int running = 1;
     SDL_Event event;

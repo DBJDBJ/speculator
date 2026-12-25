@@ -5,6 +5,7 @@
 #include <third_party/inifile/inifile.h>
 
 #include <dbj_alloc.h>
+#include <dbj_required_compile_time.h>
 #include <utils/dbj_exe_dir.h>
 
 #include <stdio.h>
@@ -20,22 +21,29 @@ DbjConfig dbj_config = {
     .show_statusbar = 0,
 };
 
-/* speculator_arena/speculator_memory, architecture/feasible/allocator_choice.md:
-   min 5 MB, max RAM/2, invalid value logged and the process exits --
-   this is the one key pair dbj_config does not quietly default. */
-static int dbj_config_megabytes_or_exit(const char *key, const char *value)
+/* Shared by speculator_arena/speculator_memory/load_local_tests: an
+   out-of-range or unparseable value is logged and the process exits,
+   the one family of keys dbj_config does not quietly default. */
+static int dbj_config_int_or_exit(const char *key, const char *value, long min, long max, const char *unit)
 {
     char *end = nullptr;
-    long megabytes = strtol(value, &end, 10);
-    size_t maxMegabytes = dbj_alloc_available_ram_bytes() / (1024 * 1024) / 2;
+    long parsed = strtol(value, &end, 10);
 
-    if (value[0] == '\0' || *end != '\0' || megabytes < 5 || (size_t)megabytes > maxMegabytes)
+    if (value[0] == '\0' || *end != '\0' || parsed < min || parsed > max)
     {
-        fprintf(stderr, "speculator.ini: %s = %s is invalid, must be 5..%zu MB\n", key, value, maxMegabytes);
-        DBJ_ERR_LOG("speculator.ini: %s = %s is invalid, must be 5..%zu MB", key, value, maxMegabytes);
+        fprintf(stderr, "speculator.ini: %s = %s is invalid, must be %ld..%ld%s\n", key, value, min, max, unit);
+        DBJ_ERR_LOG("speculator.ini: %s = %s is invalid, must be %ld..%ld%s", key, value, min, max, unit);
         exit(1);
     }
-    return (int)megabytes;
+    return (int)parsed;
+}
+
+/* speculator_arena/speculator_memory, architecture/feasible/allocator_choice.md:
+   min 5 MB, max RAM/2. */
+static int dbj_config_megabytes_or_exit(const char *key, const char *value)
+{
+    long maxMegabytes = (long)(dbj_alloc_available_ram_bytes() / (1024 * 1024) / 2);
+    return dbj_config_int_or_exit(key, value, 5, maxMegabytes, " MB");
 }
 
 /* "true"/quoted-or-bare values, same quote-stripping convention as
@@ -56,8 +64,10 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
 
     if (strcmp(name, "reset_log_on_start") == 0)
         dbj_config.reset_log_on_start = (strcmp(unquoted, "true") == 0);
+#if DBJ_DEBUG_BUILD
     else if (strcmp(name, "load_local_tests") == 0)
-        dbj_config.load_local_tests = (strcmp(unquoted, "true") == 0);
+        dbj_config.load_local_tests = dbj_config_int_or_exit(name, unquoted, 1, 64, "");
+#endif
     else if (strcmp(name, "speculator_copyright") == 0)
         snprintf(dbj_config.copyright, sizeof dbj_config.copyright, "%.*s", (int)sizeof dbj_config.copyright - 1, unquoted);
     else if (strcmp(name, "speculator_arena") == 0)

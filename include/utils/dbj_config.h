@@ -9,9 +9,9 @@
     same for speculator.log, see dbj_browser_log.h. A missing file, a
     missing key, or a value that fails to parse all
     leave dbj_config at the default already set below -- never a
-    crash, never a magic/invalid value. The one exception is
-    speculator_arena/speculator_memory: see the field comments below
-    and architecture/feasible/allocator_choice.md.
+    crash, never a magic/invalid value. The exceptions are
+    speculator_arena/speculator_memory (architecture/feasible/allocator_choice.md)
+    and load_local_tests: see the field comments below.
 */
 
 typedef struct
@@ -20,8 +20,13 @@ typedef struct
        to, across runs. */
     int reset_log_on_start;
     char copyright[128];
-    /* Nonzero: the first tab opens on pages/chapter.html, the local
-       test-pages list, instead of a blank New Tab. */
+    /* Debug builds only (see DBJ_DEBUG_BUILD) -- ignored otherwise, as
+       an unrecognized key would be. 0, the default: nothing auto-opens.
+       1..64: beyond the usual blank first tab, opens
+       pages/default0.html..default5.html each in its own tab, this
+       many times over. Out of range, or unparseable, and
+       dbj_config_load logs the error and exits, same as
+       speculator_arena/speculator_memory. */
     int load_local_tests;
     /* speculator_arena: present and nonzero selects the ARENA
        allocator, sized to this many MB -- dbj_config_load validates
