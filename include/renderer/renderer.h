@@ -50,6 +50,10 @@ typedef struct{
     int dtw;
     int th;
     int tw;
+    /* Byte offset into text where the next insert/backspace/arrow-key
+       acts, 0..strlen(text). Kept in range by whoever changes text or
+       moves it: clamped in place, never validated on read. */
+    int cursor;
     char* text;
     char* defaultText;
     SDL_Texture* t1;
@@ -102,6 +106,11 @@ void updateWindowSize(void);
 void drawBorder(Tab* tabHead, int tabOffset);
 void drawSearchBar(void);
 void drawStatusBar(void);
+/* Sets the message drawn in the status bar's wider, right-hand region.
+   message nullptr or "" clears it back to the default: speculator.ini's
+   speculator_copyright. isWarning picks the text colour (the same red
+   used for low heap headroom) over the normal foreground. */
+void setStatusMessage(const char *message, bool isWarning);
 void renderPage(Tab* tab);
 int verticalScrollbarRect(const Tab *tab, SDL_Rect *thumbOut);
 void drawVerticalScrollbar(const Tab *tab);
@@ -109,6 +118,11 @@ void renderSetting(void);
 int settingsRowHeight(void);
 SDL_Rect settingsMenuRect(void);
 SDL_Rect addressBarRect(void);
+int addressTextStartX(void);
+/* Byte offset into text (searchBar.text) closest to clickX -- browser/
+   events.c's mouseDown uses this to place the cursor where the user
+   clicked instead of always at the end. */
+int addressCursorFromX(char *text, int clickX);
 char *suggestionAt(int x, int y);
 size_t suggestionCount(void);
 char *suggestionTextAt(int index);

@@ -37,7 +37,7 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
     int currentWordIndex = 0;
     char *currentWord = DBJ_MALLOC(currentWordLen + 1);
     if (!currentWord)
-        return DBJ_RESULT_ERR(CSSBlockNodePtr, CSS_PARSER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentWord");
+        return DBJ_RESULT_FATAL(CSSBlockNodePtr, CSS_PARSER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentWord");
     defer { DBJ_FREE(currentWord); }
     currentWord[currentWordIndex] = '\0';
 
@@ -206,7 +206,7 @@ CSSBlockNodePtrResult parseFromStyle(const char *source)
     return DBJ_RESULT_OK(CSSBlockNodePtr, list);
 
 failed:
-    return DBJ_RESULT_ERR(CSSBlockNodePtr, CSS_PARSER_ERR_ALLOC_FAILED, __func__, "failed to allocate CSS parse storage");
+    return DBJ_RESULT_FATAL(CSSBlockNodePtr, CSS_PARSER_ERR_ALLOC_FAILED, __func__, "failed to allocate CSS parse storage");
 }
 
 CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)

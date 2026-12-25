@@ -19,6 +19,30 @@ static int dragStartScrollY = 0;
    pressed again, swap forward -- a toggle rather than a full stack). */
 static char *addressUndoText = nullptr;
 
+/* searchBar.cursor is a byte offset; these step it a whole UTF-8
+   codepoint at a time so Left/Right/Backspace never land inside a
+   multi-byte character. */
+static size_t utf8PrevBoundary(const char *text, size_t pos)
+{
+    if (pos == 0)
+        return 0;
+    pos--;
+    while (pos > 0 && (text[pos] & 0xC0) == 0x80)
+        pos--;
+    return pos;
+}
+
+static size_t utf8NextBoundary(const char *text, size_t pos)
+{
+    size_t len = strlen(text);
+    if (pos >= len)
+        return len;
+    pos++;
+    while (pos < len && (text[pos] & 0xC0) == 0x80)
+        pos++;
+    return pos;
+}
+
 static void pushAddressUndo(void)
 {
     char *copy = DBJ_STRDUP(searchBar.text ? searchBar.text : "");
@@ -69,6 +93,7 @@ void syncAddressBarText(void)
     searchBar.text = copy;
     searchBar.r1 = 0;
     searchBar.selected = 0;
+    searchBar.cursor = (int)strlen(copy);
     updateAddressTexture();
     SHOW_SEARCH_SUGGESTION = 0;
 }
@@ -116,6 +141,7 @@ static void clearSearchBarText(void)
     searchBar.t2 = nullptr;
     searchBar.tw = 0;
     searchBar.selected = 0;
+    searchBar.cursor = 0;
     selectedSuggestion = -1;
 }
 
@@ -130,11 +156,18 @@ static void textInput(SDL_Event event)
 
         size_t len = strlen(searchBar.text);
         size_t len2 = strlen(event.text.text);
-        char *txt = DBJ_REALLOC(searchBar.text, len + len2 + 1);
+        size_t cursor = (size_t)searchBar.cursor;
+        if (cursor > len)
+            cursor = len;
+        char *txt = DBJ_MALLOC(len + len2 + 1);
         if (!txt)
             return;
+        memcpy(txt, searchBar.text, cursor);
+        memcpy(txt + cursor, event.text.text, len2);
+        memcpy(txt + cursor + len2, searchBar.text + cursor, len - cursor + 1);
+        DBJ_FREE(searchBar.text);
         searchBar.text = txt;
-        strcat(searchBar.text, event.text.text);
+        searchBar.cursor = (int)(cursor + len2);
         updateAddressTexture();
     }
 }
@@ -144,7 +177,10 @@ static void textInput(SDL_Event event)
 static void addressBarSelectAll(void)
 {
     if (searchBar.text && searchBar.text[0])
+    {
         searchBar.selected = 1;
+        searchBar.cursor = (int)strlen(searchBar.text);
+    }
 }
 
 static void addressBarCopy(void)
@@ -173,11 +209,18 @@ static void addressBarPaste(void)
 
         size_t len = strlen(searchBar.text);
         size_t clipLen = strlen(clip);
-        char *txt = DBJ_REALLOC(searchBar.text, len + clipLen + 1);
+        size_t cursor = (size_t)searchBar.cursor;
+        if (cursor > len)
+            cursor = len;
+        char *txt = DBJ_MALLOC(len + clipLen + 1);
         if (txt)
         {
+            memcpy(txt, searchBar.text, cursor);
+            memcpy(txt + cursor, clip, clipLen);
+            memcpy(txt + cursor + clipLen, searchBar.text + cursor, len - cursor + 1);
+            DBJ_FREE(searchBar.text);
             searchBar.text = txt;
-            strcat(searchBar.text, clip);
+            searchBar.cursor = (int)(cursor + clipLen);
             updateAddressTexture();
         }
     }
@@ -192,6 +235,7 @@ static void addressBarUndo(void)
         searchBar.text = addressUndoText;
         addressUndoText = previous;
         searchBar.selected = 0;
+        searchBar.cursor = (int)strlen(searchBar.text);
         updateAddressTexture();
     }
 }
@@ -221,18 +265,24 @@ static void keyDown(SDL_Event event, int *running)
             else
             {
                 size_t len = strlen(searchBar.text);
-                if (len > 0)
+                size_t cursor = (size_t)searchBar.cursor;
+                if (cursor > len)
+                    cursor = len;
+
+                if (cursor > 0)
                 {
+                    size_t deleteFrom = utf8PrevBoundary(searchBar.text, cursor);
                     if (event.key.keysym.mod & KMOD_CTRL)
                     {
-                        while (len > 1 && searchBar.text[len - 2] != ' ')
-                        {
-                            len--;
-                        }
+                        while (deleteFrom > 0 && searchBar.text[deleteFrom - 1] != ' ')
+                            deleteFrom = utf8PrevBoundary(searchBar.text, deleteFrom);
                     }
-                    searchBar.text[len - 1] = '\0';
 
-                    if (len == 1)
+                    size_t tailLen = len - cursor;
+                    memmove(searchBar.text + deleteFrom, searchBar.text + cursor, tailLen + 1);
+                    searchBar.cursor = (int)deleteFrom;
+
+                    if (deleteFrom + tailLen == 0)
                     {
                         SDL_DestroyTexture(searchBar.t2);
                         searchBar.t2 = 0;
@@ -245,6 +295,41 @@ static void keyDown(SDL_Event event, int *running)
                     }
                 }
             }
+        }
+
+        if (key == SDLK_LEFT)
+        {
+            if (searchBar.selected)
+            {
+                searchBar.selected = 0;
+                searchBar.cursor = 0;
+            }
+            else
+            {
+                searchBar.cursor = (int)utf8PrevBoundary(searchBar.text, (size_t)searchBar.cursor);
+            }
+        }
+        else if (key == SDLK_RIGHT)
+        {
+            if (searchBar.selected)
+            {
+                searchBar.selected = 0;
+                searchBar.cursor = (int)strlen(searchBar.text);
+            }
+            else
+            {
+                searchBar.cursor = (int)utf8NextBoundary(searchBar.text, (size_t)searchBar.cursor);
+            }
+        }
+        else if (key == SDLK_HOME)
+        {
+            searchBar.selected = 0;
+            searchBar.cursor = 0;
+        }
+        else if (key == SDLK_END)
+        {
+            searchBar.selected = 0;
+            searchBar.cursor = (int)strlen(searchBar.text);
         }
 
         if (SHOW_SEARCH_SUGGESTION && (key == SDLK_DOWN || key == SDLK_UP))
@@ -397,6 +482,11 @@ static void copyParsedHTML(void)
         return;
     }
     SerializedHtmlPtrResult htmlResult = serializeParsedHTML(currentTab);
+    if (DBJ_RESULT_IS_FATAL(htmlResult))
+    {
+        DBJ_FATAL_LOG("Failed to serialize parsed HTML: %s", htmlResult.err.message);
+        exit(1);
+    }
     if (DBJ_RESULT_IS_ERR(htmlResult))
     {
         DBJ_ERR_LOG("Failed to serialize parsed HTML: %s", htmlResult.err.message);
@@ -522,6 +612,11 @@ static void openPageContextMenu(int x, int y)
         currentTab->hoveredElement->tag->attr_href)
     {
         ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, currentTab->hoveredElement->tag->attr_href);
+        if (DBJ_RESULT_IS_FATAL(resolved))
+        {
+            DBJ_FATAL_LOG("openPageContextMenu: resolveURL failed: %s", resolved.err.message);
+            exit(1);
+        }
         if (DBJ_RESULT_IS_OK(resolved))
             contextMenuLinkHref = resolved.ok.my_value;
         else
@@ -725,7 +820,15 @@ static void mouseDown(SDL_Event event, int *running)
         if (x > addressRect.x && x < addressRect.x + addressRect.w && y > addressRect.y && y < addressRect.y + addressRect.h)
         {
             if (!searchBar.r1 && searchBar.text[0])
+            {
                 searchBar.selected = 1;
+                searchBar.cursor = (int)strlen(searchBar.text);
+            }
+            else
+            {
+                searchBar.selected = 0;
+                searchBar.cursor = addressCursorFromX(searchBar.text, x);
+            }
             searchBar.r1 = 1;
         }
         else
@@ -850,6 +953,11 @@ static void mouseDown(SDL_Event event, int *running)
                 if (href)
                 {
                     ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, href);
+                    if (DBJ_RESULT_IS_FATAL(resolved))
+                    {
+                        DBJ_FATAL_LOG("mouseDown: resolveURL failed: %s", resolved.err.message);
+                        exit(1);
+                    }
                     if (DBJ_RESULT_IS_OK(resolved))
                         url = resolved.ok.my_value;
                     else

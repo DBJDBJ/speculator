@@ -297,7 +297,7 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
     }
 
     if (!ok)
-        return DBJ_RESULT_ERR(SerializedHtmlPtr, SERIALIZE_ERR_ALLOC_FAILED, __func__, "failed to allocate serialization buffer");
+        return DBJ_RESULT_FATAL(SerializedHtmlPtr, SERIALIZE_ERR_ALLOC_FAILED, __func__, "failed to allocate serialization buffer");
 
     return DBJ_RESULT_OK(SerializedHtmlPtr, buffer.data);
 }

@@ -68,6 +68,8 @@ typedef enum : unsigned short
 {
     DBJ_RESULT_OK  = 0,
     DBJ_RESULT_ERR = 1,
+    DBJ_RESULT_WARN = 2,
+    DBJ_RESULT_FATAL = 3
 } DBJResultTag;
 
 /*
@@ -158,6 +160,46 @@ typedef struct DBJResultErr
     })
 
 /*
+ * DBJ_RESULT_FATAL(Name_, c_, loc_, msg_)
+ *
+ * Same shape as DBJ_RESULT_ERR, tagged FATAL instead of ERR: for
+ * conditions a caller must not paper over and keep going from, such as
+ * an allocation failure. Shares the err payload -- there is nothing a
+ * FATAL result needs that an ERR one doesn't already carry. Pair the
+ * check with DBJ_FATAL_LOG (utils/dbj_browser_log.h), which exits in
+ * debug builds; a release build still needs the caller to exit() right
+ * after logging.
+ */
+#define DBJ_RESULT_FATAL(Name_, c_, loc_, msg_)                         \
+    ((Name_##Result){                                                    \
+        .tag = DBJ_RESULT_FATAL,                                        \
+        .err = {                                                         \
+            .code     = (c_),                                            \
+            .location = (loc_),                                          \
+            .message  = (msg_),                                          \
+        },                                                               \
+    })
+
+/*
+ * DBJ_RESULT_WARN(Name_, c_, loc_, msg_)
+ *
+ * Same shape again, tagged WARN instead of ERR: for a condition worth
+ * surfacing (pair the check with DBJ_WARN_LOG) that is milder than an
+ * outright ERR -- still no payload, same err fields, just a different
+ * tag for the caller to switch on. Distinct from FATAL (the process
+ * cannot continue at all).
+ */
+#define DBJ_RESULT_WARN(Name_, c_, loc_, msg_)                          \
+    ((Name_##Result){                                                    \
+        .tag = DBJ_RESULT_WARN,                                         \
+        .err = {                                                         \
+            .code     = (c_),                                            \
+            .location = (loc_),                                          \
+            .message  = (msg_),                                          \
+        },                                                               \
+    })
+
+/*
  * DBJ_RESULT_ERR_RT(Name_, r_, c_, loc_, msg_)
  *
  * Runtime form. `r_` must be an lvalue of type `Name_##Result`.
@@ -188,8 +230,10 @@ typedef struct DBJResultErr
 /* Predicates and accessors                                            */
 /* ================================================================== */
 
-#define DBJ_RESULT_IS_OK(r_)   ((r_).tag == DBJ_RESULT_OK)
-#define DBJ_RESULT_IS_ERR(r_)  ((r_).tag == DBJ_RESULT_ERR)
+#define DBJ_RESULT_IS_OK(r_)    ((r_).tag == DBJ_RESULT_OK)
+#define DBJ_RESULT_IS_ERR(r_)   ((r_).tag == DBJ_RESULT_ERR)
+#define DBJ_RESULT_IS_WARN(r_)  ((r_).tag == DBJ_RESULT_WARN)
+#define DBJ_RESULT_IS_FATAL(r_) ((r_).tag == DBJ_RESULT_FATAL)
 
 /*
  * Accessors return a pointer to the active payload, or nullptr if the

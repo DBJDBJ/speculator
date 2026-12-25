@@ -98,6 +98,11 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
         if (href)
         {
             ResolvedUrlPtrResult resolved = resolveURL(tab->src, href);
+            if (DBJ_RESULT_IS_FATAL(resolved))
+            {
+                DBJ_FATAL_LOG("collectStylesheet: resolveURL failed: %s", resolved.err.message);
+                exit(1);
+            }
             if (DBJ_RESULT_IS_OK(resolved))
                 url = resolved.ok.my_value;
             else
@@ -227,6 +232,11 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
         }
 
         CSSBlockNodePtrResult rulesResult = parseFromStyle(style->normalizedCSS);
+        if (DBJ_RESULT_IS_FATAL(rulesResult))
+        {
+            DBJ_FATAL_LOG("applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
+            exit(1);
+        }
         if (DBJ_RESULT_IS_ERR(rulesResult))
         {
             DBJ_WARN_LOG("applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
@@ -246,11 +256,10 @@ void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
         return;
 
     ItemNodePtrResult tokensResult = tokenizeHTML(source);
-    if (DBJ_RESULT_IS_ERR(tokensResult))
+    if (DBJ_RESULT_IS_FATAL(tokensResult))
     {
-        DBJ_ERR_LOG("createDOM: tokenizeHTML failed: %s", tokensResult.err.message);
-        freePage(tab);
-        return;
+        DBJ_FATAL_LOG("createDOM: tokenizeHTML failed: %s", tokensResult.err.message);
+        exit(1);
     }
 
     ItemNode *tokens = tokensResult.ok.my_value;

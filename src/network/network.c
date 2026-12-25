@@ -141,7 +141,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
     {
         char *copy = DBJ_STRDUP(href);
         if (!copy)
-            return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved URL");
+            return DBJ_RESULT_FATAL(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved URL");
         return DBJ_RESULT_OK(ResolvedUrlPtr, copy);
     }
 
@@ -160,7 +160,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
 
         char *resolved = DBJ_MALLOC(7 + dirLen + strlen(href) + 1);
         if (!resolved)
-            return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved file:// URL");
+            return DBJ_RESULT_FATAL(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved file:// URL");
         memcpy(resolved, "file://", 7);
         memcpy(resolved + 7, basePath, dirLen);
         strcpy(resolved + 7 + dirLen, href);

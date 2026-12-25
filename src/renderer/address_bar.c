@@ -113,6 +113,65 @@ SDL_Rect addressBarRect(void)
     return (SDL_Rect){x1, y1, x2 - x1, y2 - y1};
 }
 
+/* Pixel x where searchBar.text itself starts drawing -- shared by the
+   text/cursor rendering below and by mouseDown's click-to-cursor hit
+   test (browser/events.c), so the two never drift apart. */
+int addressTextStartX(void)
+{
+    return 20 * BORDER_PADDING + 5 * BORDER_ICON_H;
+}
+
+/* Pixel width of searchBar.text[0..cursor), measuring in place (text
+   is searchBar's own buffer, not a literal) by poking a temporary
+   nul at the boundary and restoring it right after. Single-threaded,
+   synchronous: safe the same way addressCursorFromX is. */
+static int addressTextWidthTo(char *text, size_t cursor)
+{
+    char saved = text[cursor];
+    text[cursor] = '\0';
+    int width = 0;
+    dbj_ttf_lock();
+    TTF_SizeUTF8(poppins_regular, text, &width, nullptr);
+    dbj_ttf_unlock();
+    text[cursor] = saved;
+    return width;
+}
+
+/* Byte offset into text (searchBar's own buffer, not a literal, so
+   this may poke/restore a temporary nul the same way addressTextWidthTo
+   does) whose glyph boundary is closest to clickX -- the inverse of
+   measuring a prefix's width. 0 for an empty bar or a click at/before
+   the text start, matching "click an empty address bar shows the
+   cursor at the beginning". */
+int addressCursorFromX(char *text, int clickX)
+{
+    int textStart = addressTextStartX();
+    size_t len = strlen(text);
+    if (len == 0 || clickX <= textStart)
+        return 0;
+
+    int fullWidth = addressTextWidthTo(text, len);
+    if (clickX >= textStart + fullWidth)
+        return (int)len;
+
+    size_t pos = 0;
+    int prevWidth = 0;
+    while (pos < len)
+    {
+        size_t next = pos + 1;
+        while (next < len && (text[next] & 0xC0) == 0x80)
+            next++;
+
+        int width = addressTextWidthTo(text, next);
+        if (clickX < textStart + (prevWidth + width) / 2)
+            return (int)pos;
+
+        prevWidth = width;
+        pos = next;
+    }
+    return (int)len;
+}
+
 void drawSearchBar()
 {
 
@@ -177,7 +236,7 @@ void drawSearchBar()
     if (strcmp(searchBar.text, "") == 0)
     {
         SDL_Rect textR = {
-            20 * BORDER_PADDING + 5 * BORDER_ICON_H,
+            addressTextStartX(),
             3 * BORDER_HEIGHT / 2 - searchBar.dth / 2,
             searchBar.dtw,
             searchBar.dth};
@@ -186,7 +245,7 @@ void drawSearchBar()
     else
     {
         SDL_Rect textR = {
-            20 * BORDER_PADDING + 5 * BORDER_ICON_H,
+            addressTextStartX(),
             3 * BORDER_HEIGHT / 2 - searchBar.th / 2,
             searchBar.tw,
             searchBar.th};
@@ -202,8 +261,14 @@ void drawSearchBar()
 
     if (searchBar.r1 && !searchBar.selected && (SDL_GetTicks() / 500) % 2 == 0)
     {
+        size_t textLen = strlen(searchBar.text);
+        size_t cursor = (size_t)searchBar.cursor;
+        if (cursor > textLen)
+            cursor = textLen;
+        int cursorOffset = cursor == textLen ? searchBar.tw : addressTextWidthTo(searchBar.text, cursor);
+
         SDL_Rect r = {
-            20 * BORDER_PADDING + 5 * BORDER_ICON_H + searchBar.tw + 1,
+            addressTextStartX() + cursorOffset + 1,
             3 * BORDER_HEIGHT / 2 - searchBar.th / 2,
             1,
             searchBar.th};

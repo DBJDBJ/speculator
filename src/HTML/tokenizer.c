@@ -57,7 +57,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     int currentTextIndex = 0;
     char *currentText = DBJ_MALLOC(currentTextLen + 1);
     if (!currentText)
-        return DBJ_RESULT_ERR(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentText");
+        return DBJ_RESULT_FATAL(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentText");
     defer { DBJ_FREE(currentText); }
 
     currentText[currentTextIndex] = '\0';
@@ -66,7 +66,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     int currentTagIndex = 0;
     char *currentTagText = DBJ_MALLOC(currentTagLen + 1);
     if (!currentTagText)
-        return DBJ_RESULT_ERR(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentTagText");
+        return DBJ_RESULT_FATAL(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentTagText");
     defer { DBJ_FREE(currentTagText); }
 
     currentTagText[currentTagIndex] = '\0';
@@ -221,5 +221,5 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
     return DBJ_RESULT_OK(ItemNodePtr, tokens);
 
 failed:
-    return DBJ_RESULT_ERR(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate HTML token storage");
+    return DBJ_RESULT_FATAL(ItemNodePtr, TOKENIZER_ERR_ALLOC_FAILED, __func__, "failed to allocate HTML token storage");
 }

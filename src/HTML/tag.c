@@ -150,15 +150,20 @@ void parseTag(TagNode *tag)
         if (!tag->attributes)
         {
             HashMapPtrResult hashmapResult = createHashmap();
-            if (DBJ_RESULT_IS_ERR(hashmapResult))
+            if (DBJ_RESULT_IS_FATAL(hashmapResult))
             {
-                DBJ_ERR_LOG("createHashmap failed: %s", hashmapResult.err.message);
-                break;
+                DBJ_FATAL_LOG("createHashmap failed: %s", hashmapResult.err.message);
+                exit(1);
             }
             tag->attributes = hashmapResult.ok.my_value;
         }
 
         HashEntryPtrResult insertResult = insertIntoHashmap(tag->attributes, attrName, attrValue);
+        if (DBJ_RESULT_IS_FATAL(insertResult))
+        {
+            DBJ_FATAL_LOG("insertIntoHashmap failed: %s", insertResult.err.message);
+            exit(1);
+        }
         if (DBJ_RESULT_IS_ERR(insertResult))
         {
             DBJ_ERR_LOG("insertIntoHashmap failed: %s", insertResult.err.message);

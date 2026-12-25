@@ -12,7 +12,7 @@ HashMapPtrResult createHashmap(void)
 {
     HashMap *hashmap = DBJ_CALLOC(1, sizeof(HashMap));
     if (!hashmap)
-        return DBJ_RESULT_ERR(HashMapPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashMap");
+        return DBJ_RESULT_FATAL(HashMapPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashMap");
     return DBJ_RESULT_OK(HashMapPtr, hashmap);
 }
 
@@ -36,7 +36,7 @@ HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, char *key, char *value)
     int index = hashString(key) % HASHMAP_SIZE;
     HashEntry *entry = DBJ_CALLOC(1, sizeof(HashEntry));
     if (!entry)
-        return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashEntry");
+        return DBJ_RESULT_FATAL(HashEntryPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashEntry");
     entry->key = key;
     entry->value = value;
 

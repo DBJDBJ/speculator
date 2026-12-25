@@ -21,10 +21,16 @@ struct TabLoad
     SDL_Thread *thread;
     atomic_bool cancelled;
     atomic_bool finished;
+    Uint32 startTicks;
     struct TabLoad *next;
 };
 
 static TabLoad *cancelledLoads;
+
+/* How long a page load may run before updateTabLoads warns the user in
+   the status bar (setStatusMessage) instead of leaving them staring at
+   a blank tab with nothing but speculator.log to explain why. */
+constexpr Uint32 slowLoadWarnMs = 5000;
 
 static void cancelTabLoad(Tab *tab)
 {
@@ -81,12 +87,18 @@ static void collectCancelledLoads(int wait)
 
 void updateTabLoads(void)
 {
+    bool slowLoad = false;
     for (Tab *tab = tabHead; tab; tab = tab->next)
     {
-        if (tab->load && atomic_load(&tab->load->finished))
+        if (!tab->load)
+            continue;
+        if (atomic_load(&tab->load->finished))
             finishTabLoad(tab->load, tab);
+        else if (SDL_GetTicks() - tab->load->startTicks > slowLoadWarnMs)
+            slowLoad = true;
     }
     collectCancelledLoads(0);
+    setStatusMessage(slowLoad ? "This page is taking longer than usual to load..." : nullptr, slowLoad);
 }
 
 static void pushHistory(char ***stack, int *count, int *cap, char *url)
@@ -290,6 +302,7 @@ void startTabLoad(Tab *tab)
 
     atomic_init(&load->cancelled, 0);
     atomic_init(&load->finished, 0);
+    load->startTicks = SDL_GetTicks();
     load->thread = SDL_CreateThread(loadTab, "page loader", load);
     if (!load->thread)
         return;
