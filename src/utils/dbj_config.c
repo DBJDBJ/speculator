@@ -91,7 +91,7 @@ void dbj_config_load(void)
 
     Inifile_result result = ini_parse(iniPath, dbj_config_handler, nullptr);
     if (result.error_)
-        DBJ_ERR_LOG("could not open %s (errno %d), using defaults", iniPath, result.error_);
+        DBJ_WARN_LOG("could not open %s (errno %d), using defaults", iniPath, result.error_);
     else if (result.optional_line_no_)
-        DBJ_ERR_LOG("parse error at line %d in %s", result.optional_line_no_, iniPath);
+        DBJ_WARN_LOG("parse error at line %d in %s", result.optional_line_no_, iniPath);
 }

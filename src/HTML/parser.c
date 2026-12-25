@@ -101,7 +101,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
             if (DBJ_RESULT_IS_OK(resolved))
                 url = resolved.ok.my_value;
             else
-                DBJ_ERR_LOG("collectStylesheet: resolveURL failed: %s", resolved.err.message);
+                DBJ_WARN_LOG("collectStylesheet: resolveURL failed: %s", resolved.err.message);
         }
         text->contentStorage = url ? fetchUrlSync(url, cancelled) : nullptr;
         text->content = text->contentStorage;
@@ -229,7 +229,7 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
         CSSBlockNodePtrResult rulesResult = parseFromStyle(style->normalizedCSS);
         if (DBJ_RESULT_IS_ERR(rulesResult))
         {
-            DBJ_ERR_LOG("applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
+            DBJ_WARN_LOG("applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
             continue;
         }
         CSSBlockNode *rules = rulesResult.ok.my_value;

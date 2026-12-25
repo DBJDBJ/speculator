@@ -393,7 +393,7 @@ static void copyParsedHTML(void)
 {
     if (!currentTab || currentTab->state != TAB_READY)
     {
-        DBJ_ERR_LOG("Cannot copy parsed HTML: no page is ready");
+        DBJ_WARN_LOG("Cannot copy parsed HTML: no page is ready");
         return;
     }
     SerializedHtmlPtrResult htmlResult = serializeParsedHTML(currentTab);
@@ -525,7 +525,7 @@ static void openPageContextMenu(int x, int y)
         if (DBJ_RESULT_IS_OK(resolved))
             contextMenuLinkHref = resolved.ok.my_value;
         else
-            DBJ_ERR_LOG("openPageContextMenu: resolveURL failed: %s", resolved.err.message);
+            DBJ_WARN_LOG("openPageContextMenu: resolveURL failed: %s", resolved.err.message);
     }
 
     int row = 0;
@@ -853,7 +853,7 @@ static void mouseDown(SDL_Event event, int *running)
                     if (DBJ_RESULT_IS_OK(resolved))
                         url = resolved.ok.my_value;
                     else
-                        DBJ_ERR_LOG("mouseDown: resolveURL failed: %s", resolved.err.message);
+                        DBJ_WARN_LOG("mouseDown: resolveURL failed: %s", resolved.err.message);
                 }
 
                 if (url)
