@@ -10,9 +10,11 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: done
+status: none
 uid: 2026-12-24 
 ---
+
+<h1 style="font-size:xxlarge;" >This AADR is abandoned by DBJs order 2926-12-25</h1>
 
 - [IMPLEMENTATION](#implementation)
   - [corelib smoke test](#corelib-smoke-test)
@@ -26,16 +28,10 @@ uid: 2026-12-24
   - [Why This Pairs Well with TLSF](#why-this-pairs-well-with-tlsf)
   - [Notes](#notes)
 
-> &nbsp;
->
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
->
->
 > Diagramming tool to be used: drawio
->
-> &nbsp;
 
-**CAUTION**
+**Caveat Emptor**
 
 This is an AADR, it is meant to be decided and adopted, not shelved. If it is not `done` yet, so it has not been decided. Folder `architecture/feasible/` holds AADRs while they are weighed against requirements and against other directions before application changes. Do not implement straight from this doc while its status is `doing`; wait for it to `done` first.
 

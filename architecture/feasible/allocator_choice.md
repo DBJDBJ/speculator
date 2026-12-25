@@ -16,29 +16,54 @@ uid: 2026-12-24-allocator-choice
 
 # Allocator choice
 
-- [Decision](#decision)
-- [Context](#context)
-- [Architecture](#architecture)
-- [Behaviour](#behaviour)
-- [Configuration](#configuration)
-- [Code shape](#code-shape)
-- [How the ini choice takes effect](#how-the-ini-choice-takes-effect)
-- [Roadmap](#roadmap)
-- [Consequences](#consequences)
-- [Implementation steps](#implementation-steps)
-- [Done when](#done-when)
+- [Allocator choice](#allocator-choice)
+  - [Decision and reason](#decision-and-reason)
+  - [Context](#context)
+  - [Architecture](#architecture)
+  - [Why one executable, not two builds](#why-one-executable-not-two-builds)
+  - [Roadmap](#roadmap)
+  - [Consequences](#consequences)
 
-## Decision
+> Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
+> Diagramming tool to be used: drawio
 
-The end user chooses the browser's memory allocator in `speculator.ini`: **TLSF** or **ARENA**. The choice is read once at startup, so a change applies on the next run. The default is a TLSF pool of 5 MB. To be changed as needed of course.
 
-The two are alternatives. TLSF does not run on top of the arena.
+## Decision and reason
+
+Benefit of ARENA is speculative. In theory it is faster solution but in practice hard to measure. And more importantly nature and performance of the browser is connected to remote resources, in turn depending on network speed and quality.
+
+The end user will have the ability to opt for the ARENA memory allocator in `speculator.ini`. The default is a TLSF pool of 5 MB. 
+
+```bash
+# speculator.ini
+# if present makes speculator to use the arena mem allocator
+# number is initial arena size in MB
+# min is 5
+# max is RAM / 2
+# in case of invalid value log  the error , printf to stderr and exit
+speculator_arena = 5
+# if present this field makes speculator not to use TLSF mem allocator
+```
+
+The two are alternatives. Also TLSF does not run on top of the arena.
+
+```bash
+# speculator.ini
+# if present sets the speculator TLSF memory pool size
+# number is initial TLSF pool size in MB
+# min is 5
+# max is RAM / 2
+# in case of invalid value log  the error , printf to stderr and exit
+speculator_memory = 5
+# this field is ignored if speculator_arena is present
+```
+
 
 ## Context
 
-[tlsf_with_arena.md](tlsf_with_arena.md) placed TLSF on top of an arena. In that design the arena makes one allocation, the whole region, and hands it to TLSF. It has no further effect, and the user has no choice to make.
+[tlsf_with_arena.md](tlsf_with_arena.md) placed TLSF on top of an arena: the arena made one allocation, the whole region, and handed it to TLSF, with no further effect and no choice for the user.
 
-This AADR replaces that arrangement. It keeps the rest of the earlier decision: every allocation in `src/` goes through `DBJ_MALLOC`, `DBJ_FREE` and the other `DBJ_*` macros, inside one fixed region obtained at startup.
+This AADR replaces that arrangement with a real choice between two allocators, while keeping the rest of the earlier decision: every allocation in `src/` goes through `DBJ_MALLOC`, `DBJ_FREE` and the other `DBJ_*` macros, inside one fixed region obtained at startup.
 
 ## Architecture
 
@@ -46,95 +71,29 @@ This AADR replaces that arrangement. It keeps the rest of the earlier decision: 
 
 Diagram source: [allocator_choice.drawio](allocator_choice.drawio)
 
-## Behaviour
+The `DBJ_*` macros are a compile-time mechanism, not a runtime abstraction: there is no allocator object, function table or dispatch layer. Mechanics (what each macro expands to, the block-size header an arena needs for `DBJ_REALLOC`, the one allocator-wide lock) live as comments in `corelib/mem/dbj_alloc.h` and `dbj_alloc.c`, which this decision governs.
 
-| | TLSF (default) | ARENA |
-|---|---|---|
-| Built on | `corelib/third_party/tlsf`, used directly | `corelib/mem/dbj_arena.h` |
-| `DBJ_MALLOC` | takes a free block from the pool | moves the arena offset forward |
-| `DBJ_FREE` | returns the block to the pool for reuse | does nothing |
-| `DBJ_REALLOC` | `tlsf_realloc` | when growing, allocates a new block and copies the data |
-| Memory becomes reusable | on each free | never during the run |
-| Region returned to the OS | at exit | at exit |
-| When full | returns `nullptr` | returns `nullptr` |
+## Why one executable, not two builds
 
-An arena does not know the size of a block it handed out, but `DBJ_REALLOC` needs it for the copy. The ARENA implementation therefore stores the size in a small header in front of each block.
-
-## Configuration
-
-```ini
-# added to the 5 MB base, for either allocator
-arena_increment_megabytes = 0
-# memory mechanism
-# default is a TLSF pool of 5 MB
-# unless the next line is present, without the leading #
-# arena_memory_mechanism = true
-```
-
-| `arena_memory_mechanism` | Allocator on the next run |
-|---|---|
-| missing or commented out | TLSF |
-| `true` | ARENA |
-| any other value | TLSF |
-
-This is how `dbj_config` already reads its other true/false settings.
-
-`arena_increment_megabytes` keeps its name, so existing ini files stay valid.
-
-## Code shape
-
-| File | Holds |
-|---|---|
-| `corelib/mem/dbj_alloc.h` | the `DBJ_*` macros, with a TLSF and an ARENA implementation |
-| `corelib/mem/dbj_alloc.c` | initialization and construction only: obtain the region, set up the chosen allocator, release the region at exit |
-
-The `DBJ_*` macros are a compile-time mechanism, not a runtime abstraction. A call site expands directly to the TLSF and ARENA implementations, and a flag selects between them. There is no allocator object, function table or dispatch layer in between.
-
-`DBJ_ALLOC_IMPLEMENTATION` is removed.
-
-## How the ini choice takes effect
-
-A macro is expanded when the browser is built, but `speculator.ini` is read when it starts. The options for connecting the two were:
+A macro is expanded when the browser is built, but `speculator.ini` is read when it starts. Three ways to connect the two were weighed:
 
 | | How it works | Cost |
 |---|---|---|
-| **A (chosen for now)** | One executable. Each macro expands to both direct calls, and a flag set once at startup selects one. | One test of a flag per call |
-| B | One build per macro implementation. The ini decides at startup which one is used. | Two builds to produce and ship |
-| C | One executable. `make` reads the ini and builds with the matching macros. | Changing the setting needs a rebuild, so the user needs the source and a compiler |
-
-`dbj_alloc.c` sets the flag during initialization, before the first allocation. It never changes during a run.
+| **A (chosen)** | One executable; a flag set once at startup selects the allocator | one flag test per call |
+| B | One build per allocator, ini picks which to run | two builds to produce and ship |
+| C | One executable; `make` reads the ini and builds accordingly | a setting change needs a rebuild, so the user needs the source and a compiler |
 
 ## Roadmap
 
-The intended successor to A is option B, built with dynamically loaded shared libraries (`.so`):
-
-- Each allocator is its own shared library, for example `libdbj_alloc_tlsf.so` and `libdbj_alloc_arena.so`. Both export the same functions.
-- At startup the browser reads `speculator.ini` and loads only the chosen library.
-- There is still one browser executable. Only the allocator is built twice, and the flag test per call goes away.
-- A further allocator can be added as another library, without rebuilding the browser.
-
-The `DBJ_*` macros hide the change, so call sites in `src/` stay as they are. This step is outside the scope of this AADR and needs its own.
+The intended successor to A is option B, built with dynamically loaded shared libraries: each allocator its own library, loaded at startup per the ini choice, still behind one browser executable, with the per-call flag test gone and a further allocator addable without rebuilding the browser. The `DBJ_*` macros hide the change from `src/` call sites. Out of scope here; needs its own AADR.
 
 ## Consequences
 
 - No `DBJ_*` call site in `src/` changes.
-- In ARENA mode memory use only grows. Closing a tab or reloading a page frees nothing, so a long session can fill the region. The user then has to restart, or raise `arena_increment_megabytes`.
-- In ARENA mode every `DBJ_REALLOC` that moves a block leaves the old copy behind, so buffers that grow repeatedly cost more than their final size.
-- Pages load on their own threads, and neither allocator is thread-safe. Every call that touches allocator state holds one mutex, which lives in `dbj_alloc.c`.
-- The status bar and the log lines say "arena" today. They must name the allocator in use.
-
-## Implementation steps
-
-1. Put the TLSF and ARENA macro implementations in `dbj_alloc.h`, and initialization in `dbj_alloc.c`, compiled as its own object in both Makefiles. TLSF gets the region directly, without the arena.
-2. Read `arena_memory_mechanism` in `dbj_config`, and pass it from `main.c` to `dbj_alloc_init`, which sets the flag.
-3. Name the active allocator in the status bar and log lines.
-4. Run the `dbj_alloc` smoke tests against both allocators.
-
-## Done when
-
-- The browser and the corelib smoke test build without warnings.
-- The smoke tests pass for both allocators, and show that freed memory is reused in TLSF mode and not in ARENA mode.
-- The browser loads `pages/chapter.html` with `arena_memory_mechanism` missing, set to `true`, and set to `false`.
+- In ARENA mode memory use only grows: closing a tab or reloading a page frees nothing, so a long session can fill the region, and the user has to restart or raise the ini's size setting.
+- In ARENA mode a `DBJ_REALLOC` that grows a block leaves the old copy behind, so buffers that grow repeatedly cost more than their final size.
+- Pages load on their own threads, and neither allocator is thread-safe, so every call that touches allocator state takes one lock.
+- The status bar and the log lines name the allocator in use, not just "arena".
 
 ---
 

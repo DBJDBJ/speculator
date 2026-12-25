@@ -26,7 +26,7 @@ typedef struct
        see dbj_alloc_init's call in main.c. */
     int arena_increment_megabytes;
     /* Nonzero: the heap is an ARENA, freed only at exit. Zero, the
-       default: a TLSF pool. */
+       default: a TLSF pool. See architecture/feasible/allocator_choice.md. */
     int arena_memory_mechanism;
     /* Nonzero: drawStatusBar() draws the one-line bar at the bottom of
        the window. Zero: no status bar, no extra per-frame work. */

@@ -7,9 +7,10 @@
 
 #include <stdio.h>
 
-/* First iteration: heap bytes in use vs. capacity, in MB. Red text
-   once headroom (capacity - in use) drops under 1 MB. Everything else
-   about this bar -- more fields, click targets -- is for later. */
+/* First iteration: heap bytes in use vs. capacity, in MB, labelled with
+   the active allocator's name (see architecture/feasible/allocator_choice.md).
+   Red text once headroom (capacity - in use) drops under 1 MB. Everything
+   else about this bar -- more fields, click targets -- is for later. */
 void drawStatusBar(void)
 {
     if (!dbj_config.show_statusbar || !poppins_regular)
