@@ -145,7 +145,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
         return DBJ_RESULT_OK(ResolvedUrlPtr, copy);
     }
 
-    /* Speculator's own file:// convention (file://pages/default0.html) is
+    /* Speculator's own file:// convention (file://pages/box_model.html) is
        not a valid RFC 8089 file URL -- fetchUrlSync() above loads it by
        stripping the "file://" prefix and opening the rest as a plain
        relative path, so libcurl's strict URL parser rejects it as a base

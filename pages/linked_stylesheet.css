@@ -1,0 +1,21 @@
+body {
+    margin: 20px;
+    font-size: large;
+}
+
+h1 {
+    color: #1b4f72;
+}
+
+.lead {
+    color: #1e8449;
+    font-weight: bold;
+}
+
+#panel {
+    margin: 15px 0;
+    padding: 15px;
+    border: 2px solid #1b4f72;
+    background: #eaf2f8;
+    width: 320px;
+}

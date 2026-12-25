@@ -22,10 +22,10 @@ typedef struct
     char copyright[128];
     /* Debug builds only (see DBJ_DEBUG_BUILD) -- ignored otherwise, as
        an unrecognized key would be. 0, the default: nothing auto-opens.
-       1..64: beyond the usual blank first tab, opens
-       pages/default0.html..default5.html each in its own tab, this
-       many times over. Out of range, or unparseable, and
-       dbj_config_load logs the error and exits, same as
+       1..64: beyond the usual blank first tab, opens each of pages/'s
+       five rendering-feature test pages (see pages/chapter.html) in
+       its own tab, this many times over. Out of range, or unparseable,
+       and dbj_config_load logs the error and exits, same as
        speculator_arena/speculator_memory. */
     int load_local_tests;
     /* speculator_arena: present and nonzero selects the ARENA

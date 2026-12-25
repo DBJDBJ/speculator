@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Linked stylesheet</title>
+<link rel="stylesheet" href="linked_stylesheet.css">
+</head>
+<body>
+<h1>Linked stylesheet</h1>
+<p class="lead">Every rule on this page comes from linked_stylesheet.css, reached through this page's own link rel="stylesheet" tag rather than an inline style block.</p>
+<div id="panel">
+This box is styled entirely by its id selector, #panel, declared in the linked file rather than here.
+</div>
+<p class="lead">This paragraph shares the same class as the one above. If both show the same green, bold text, class selectors are resolving correctly from a linked file too.</p>
+</body>
+</html>

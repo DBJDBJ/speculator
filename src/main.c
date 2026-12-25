@@ -88,9 +88,12 @@ int main(int argc, char *argv[static argc + 1])
     addTab("New Tab", "");
 
 #if DBJ_DEBUG_BUILD
-    // speculator.ini's load_local_tests: pages/default0.html..default5.html,
-    // each in its own tab, repeated this many times.
-    constexpr int localTestPageCount = 6;
+    // speculator.ini's load_local_tests: pages/'s five rendering-feature
+    // test pages, each in its own tab, repeated this many times -- see
+    // pages/chapter.html for what each one exercises.
+    static const char *const localTestPages[] = {
+        "box_model", "linked_stylesheet", "selectors", "text_wrapping", "flex_layout"};
+    constexpr int localTestPageCount = sizeof(localTestPages) / sizeof(*localTestPages);
     if (dbj_config.load_local_tests > 0)
         DBJ_WARN_LOG("load_local_tests=%d will open %d tabs and load them concurrently against "
                  "a %zu MB %s heap; if pages fail to load, raise speculator_memory or "
@@ -100,12 +103,10 @@ int main(int argc, char *argv[static argc + 1])
     for (int round = 0; round < dbj_config.load_local_tests; round++)
         for (int pageIndex = 0; pageIndex < localTestPageCount; pageIndex++)
         {
-            char title[16];
-            snprintf(title, sizeof title, "default%d", pageIndex);
-            addTab(title, "");
+            addTab(localTestPages[pageIndex], "");
 
-            char url[32];
-            snprintf(url, sizeof url, "file://pages/default%d.html", pageIndex);
+            char url[64];
+            snprintf(url, sizeof url, "file://pages/%s.html", localTestPages[pageIndex]);
             char *urlCopy = DBJ_STRDUP(url);
             if (urlCopy)
             {
