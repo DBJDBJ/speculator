@@ -9,7 +9,9 @@
     same assumption dbj_browser_log.h makes about speculator.log). A
     missing file, a missing key, or a value that fails to parse all
     leave dbj_config at the default already set below -- never a
-    crash, never a magic/invalid value.
+    crash, never a magic/invalid value. The one exception is
+    speculator_arena/speculator_memory: see the field comments below
+    and architecture/feasible/allocator_choice.md.
 */
 
 typedef struct
@@ -21,13 +23,19 @@ typedef struct
     /* Nonzero: the first tab opens on pages/chapter.html, the local
        test-pages list, instead of a blank New Tab. */
     int load_local_tests;
-    /* Added to the 5 MB predefined base to size the single process-
-       wide dbj_alloc.h heap, whichever allocator is chosen below --
-       see dbj_alloc_init's call in main.c. */
-    int arena_increment_megabytes;
-    /* Nonzero: the heap is an ARENA, freed only at exit. Zero, the
-       default: a TLSF pool. See architecture/feasible/allocator_choice.md. */
-    int arena_memory_mechanism;
+    /* speculator_arena: present and nonzero selects the ARENA
+       allocator, sized to this many MB -- dbj_config_load validates
+       it to [5, RAM/2] and exits the process if it is out of range or
+       does not parse, since running on a size nobody asked for is
+       worse than not running. 0 means the key was absent: then
+       speculator_memory decides. See
+       architecture/feasible/allocator_choice.md. */
+    int speculator_arena_megabytes;
+    /* speculator_memory: sizes the TLSF pool in MB, same validation
+       and exit-on-error as speculator_arena_megabytes. Ignored when
+       speculator_arena_megabytes is set. 0 means absent: the TLSF
+       pool then defaults to 5 MB. */
+    int speculator_memory_megabytes;
     /* Nonzero: drawStatusBar() draws the one-line bar at the bottom of
        the window. Zero: no status bar, no extra per-frame work. */
     int show_statusbar;

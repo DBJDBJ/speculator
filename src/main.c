@@ -57,10 +57,12 @@ int main(int argc, char *argv[static argc + 1])
     dbj_config_load();
 
     // TLSF or ARENA, chosen by speculator.ini -- architecture/feasible/allocator_choice.md.
-    constexpr size_t heapBaseMegabytes = 5;
-    size_t heapMegabytes = heapBaseMegabytes +
-        (dbj_config.arena_increment_megabytes > 0 ? (size_t)dbj_config.arena_increment_megabytes : 0);
-    dbj_alloc_init(dbj_config.arena_memory_mechanism, heapMegabytes * 1024 * 1024);
+    constexpr size_t heapDefaultMegabytes = 5;
+    bool useArena = dbj_config.speculator_arena_megabytes > 0;
+    size_t heapMegabytes = useArena ? (size_t)dbj_config.speculator_arena_megabytes
+        : dbj_config.speculator_memory_megabytes > 0 ? (size_t)dbj_config.speculator_memory_megabytes
+        : heapDefaultMegabytes;
+    dbj_alloc_init(useArena, heapMegabytes * 1024 * 1024);
 
     size_t availableRamMegabytes = dbj_alloc_available_ram_bytes() / (1024 * 1024);
     DBJ_LOG("speculator %s (%s) starting, %zu MB RAM available, %zu MB %s heap",
@@ -114,9 +116,9 @@ int main(int argc, char *argv[static argc + 1])
     size_t capacityBytes = dbj_alloc_capacity_bytes();
     size_t peakUsedBytes = dbj_alloc_peak_used_bytes();
     double peakUsedPercent = capacityBytes ? (100.0 * (double)peakUsedBytes / (double)capacityBytes) : 0.0;
-    DBJ_LOG("%s heap usage: peak %zu of %zu bytes (%.1f%%) -- raise arena_increment_megabytes "
-            "in speculator.ini if this is close to 100%%",
-            dbj_alloc_name(), peakUsedBytes, capacityBytes, peakUsedPercent);
+    DBJ_LOG("%s heap usage: peak %zu of %zu bytes (%.1f%%) -- raise %s in speculator.ini if this is close to 100%%",
+            dbj_alloc_name(), peakUsedBytes, capacityBytes, peakUsedPercent,
+            useArena ? "speculator_arena" : "speculator_memory");
 
     dbj_alloc_shutdown();
     return 0;

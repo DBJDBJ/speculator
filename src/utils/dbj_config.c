@@ -4,6 +4,8 @@
 #define DBJ_INIFILE_IMPLEMENTATION
 #include <third_party/inifile/inifile.h>
 
+#include <dbj_alloc.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,10 +14,28 @@ DbjConfig dbj_config = {
     .reset_log_on_start = 1,
     .copyright = "",
     .load_local_tests = 0,
-    .arena_increment_megabytes = 0,
-    .arena_memory_mechanism = 0,
+    .speculator_arena_megabytes = 0,
+    .speculator_memory_megabytes = 0,
     .show_statusbar = 0,
 };
+
+/* speculator_arena/speculator_memory, architecture/feasible/allocator_choice.md:
+   min 5 MB, max RAM/2, invalid value logged and the process exits --
+   this is the one key pair dbj_config does not quietly default. */
+static int dbj_config_megabytes_or_exit(const char *key, const char *value)
+{
+    char *end = nullptr;
+    long megabytes = strtol(value, &end, 10);
+    size_t maxMegabytes = dbj_alloc_available_ram_bytes() / (1024 * 1024) / 2;
+
+    if (value[0] == '\0' || *end != '\0' || megabytes < 5 || (size_t)megabytes > maxMegabytes)
+    {
+        fprintf(stderr, "speculator.ini: %s = %s is invalid, must be 5..%zu MB\n", key, value, maxMegabytes);
+        DBJ_ERR_LOG("speculator.ini: %s = %s is invalid, must be 5..%zu MB", key, value, maxMegabytes);
+        exit(1);
+    }
+    return (int)megabytes;
+}
 
 /* "true"/quoted-or-bare values, same quote-stripping convention as
    corelib_smoke_test.c's own ini_semver_handler. */
@@ -39,10 +59,10 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
         dbj_config.load_local_tests = (strcmp(unquoted, "true") == 0);
     else if (strcmp(name, "speculator_copyright") == 0)
         snprintf(dbj_config.copyright, sizeof dbj_config.copyright, "%.*s", (int)sizeof dbj_config.copyright - 1, unquoted);
-    else if (strcmp(name, "arena_increment_megabytes") == 0)
-        dbj_config.arena_increment_megabytes = atoi(unquoted);
-    else if (strcmp(name, "arena_memory_mechanism") == 0)
-        dbj_config.arena_memory_mechanism = (strcmp(unquoted, "true") == 0);
+    else if (strcmp(name, "speculator_arena") == 0)
+        dbj_config.speculator_arena_megabytes = dbj_config_megabytes_or_exit(name, unquoted);
+    else if (strcmp(name, "speculator_memory") == 0)
+        dbj_config.speculator_memory_megabytes = dbj_config_megabytes_or_exit(name, unquoted);
     else if (strcmp(name, "speculator_statusbar") == 0)
         dbj_config.show_statusbar = (strcmp(unquoted, "true") == 0);
 
