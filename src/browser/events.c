@@ -6,6 +6,7 @@
 #include "network/network.h"
 #include "utils/mouse.h"
 #include "utils/dbj_browser_log.h"
+#include "utils/dbj_config.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
@@ -54,6 +55,17 @@ static void pushAddressUndo(void)
 
 static void updateAddressTexture(void)
 {
+    if (searchBar.text[0] == '\0')
+    {
+        SDL_DestroyTexture(searchBar.t2);
+        searchBar.t2 = nullptr;
+        searchBar.tw = 0;
+        searchBar.th = searchBar.dth;
+        SHOW_SEARCH_SUGGESTION = 1;
+        selectedSuggestion = -1;
+        return;
+    }
+
     dbj_ttf_lock();
     SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, searchBar.text,
                                                   (SDL_Color){205, 205, 205, 255});
@@ -140,6 +152,7 @@ static void clearSearchBarText(void)
     SDL_DestroyTexture(searchBar.t2);
     searchBar.t2 = nullptr;
     searchBar.tw = 0;
+    searchBar.th = searchBar.dth;
     searchBar.selected = 0;
     searchBar.cursor = 0;
     selectedSuggestion = -1;
@@ -859,7 +872,7 @@ static void mouseDown(SDL_Event event, int *running)
         }
         else if (currentTab && x > homeRect.x && x < homeRect.x + homeRect.w && y > homeRect.y && y < homeRect.y + homeRect.h)
         {
-            char *url = DBJ_STRDUP("file://pages/chapter.html");
+            char *url = DBJ_STRDUP(dbj_config.home_url[0] ? dbj_config.home_url : "file://pages/chapter.html");
             if (url)
                 navigateTab(currentTab, url);
         }

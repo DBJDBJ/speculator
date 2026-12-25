@@ -28,6 +28,13 @@ typedef struct
        and dbj_config_load logs the error and exits, same as
        speculator_arena/speculator_memory. */
     int load_local_tests;
+    /* speculator_home: a URL for the browser's very first tab to open
+       on startup. Empty, the default: that tab opens blank, titled
+       "Home". Set: that tab navigates to the URL immediately (visible
+       in the address bar before the page finishes loading), and its
+       title becomes the loaded page's own title, same as any other
+       tab once a page replaces its titleSurface. */
+    char home_url[512];
     /* speculator_arena: present and nonzero selects the ARENA
        allocator, sized to this many MB -- dbj_config_load validates
        it to [5, RAM/2] and exits the process if it is out of range or

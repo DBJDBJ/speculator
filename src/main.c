@@ -85,7 +85,22 @@ int main(int argc, char *argv[static argc + 1])
 
     networkInit();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-    addTab("New Tab", "");
+
+#if DBJ_DEBUG_BUILD
+    if (dbj_config.load_local_tests <= 0)
+#endif
+    {
+        addTab("Home", "");
+        if (dbj_config.home_url[0])
+        {
+            char *homeCopy = DBJ_STRDUP(dbj_config.home_url);
+            if (homeCopy)
+            {
+                navigateTab(currentTab, homeCopy);
+                startTabLoad(currentTab);
+            }
+        }
+    }
 
 #if DBJ_DEBUG_BUILD
     // speculator.ini's load_local_tests: pages/'s five rendering-feature
