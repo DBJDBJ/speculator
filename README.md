@@ -2,13 +2,7 @@
 
 DBJ browser.
 
-Speculator is the new name for this project, continuing on from **Santra**. The Latin *speculator* means "scout" — one who observes and reports back. The codebase, build, and bundled pages are unchanged for now: `src/`, `include/`, `Makefile`, `pages/`, and `assets/` stay exactly where they were so the project keeps building while the rename and any further changes happen around it.
-
-Santra's own documentation, contribution guide, license, and screenshots are preserved under [santra_inheritance/](santra_inheritance/).
-
-![Santra rendering a bundled example page](santra_inheritance/screenshots/Screenshot%20from%202026-09-06%2018-23-33.png)
-
-[Watch the demo](santra_inheritance/screenshots/santra.gif)
+Speculator Browser is continuing on from **Santra**. The Latin *speculator* means "scout" — one who observes and reports back. 
 
 ## Quick start
 
@@ -23,8 +17,7 @@ From the repository root, build and launch it.
 ```sh
 make run
 ```
-
-The first tab opens a bundled example. Press **Ctrl+E**, enter `file://pages/default0.html`, and press **Enter** to try a page with a linked stylesheet. Press **Ctrl+Shift+C** to copy the parsed HTML and its collected stylesheets.
+Binaries, log's and ini's are in the bin folder.
 
 ## Rendering support
 
