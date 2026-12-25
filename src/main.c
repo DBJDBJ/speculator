@@ -91,6 +91,12 @@ int main(int argc, char *argv[static argc + 1])
     // speculator.ini's load_local_tests: pages/default0.html..default5.html,
     // each in its own tab, repeated this many times.
     constexpr int localTestPageCount = 6;
+    if (dbj_config.load_local_tests > 0)
+        DBJ_LOG("load_local_tests=%d will open %d tabs and load them concurrently against "
+                 "a %zu MB %s heap; if pages fail to load, raise speculator_memory or "
+                 "speculator_arena in speculator.ini",
+                 dbj_config.load_local_tests, dbj_config.load_local_tests * localTestPageCount,
+                 heapMegabytes, dbj_alloc_name());
     for (int round = 0; round < dbj_config.load_local_tests; round++)
         for (int pageIndex = 0; pageIndex < localTestPageCount; pageIndex++)
         {
@@ -102,7 +108,10 @@ int main(int argc, char *argv[static argc + 1])
             snprintf(url, sizeof url, "file://pages/default%d.html", pageIndex);
             char *urlCopy = DBJ_STRDUP(url);
             if (urlCopy)
+            {
                 navigateTab(currentTab, urlCopy);
+                startTabLoad(currentTab);
+            }
         }
 #endif
 

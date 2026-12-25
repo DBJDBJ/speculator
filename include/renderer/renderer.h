@@ -67,10 +67,21 @@ extern int BORDER_HEIGHT;
 extern int BORDER_PADDING;
 extern int BORDER_ICON_H;
 extern int TAB_WIDTH;
+extern int FAVICON_WIDTH;
 extern int MENU_BUTTON_WIDTH;
 
 extern TTF_Font* poppins_regular;
 extern TTF_Font* poppins_bold;
+
+/* Guards every SDL_ttf call (TTF_OpenFont/TTF_CloseFont/TTF_RenderUTF8_Blended/
+   TTF_FontHeight/...) across the whole program: SDL_ttf/FreeType is not
+   safe to call from more than one thread at a time, and each tab's page
+   load runs on its own background thread (src/browser/tabs.c's loadTab,
+   via createDOM -> buildDOM/buildLayout) alongside whatever the main
+   thread renders every frame. Not recursive: a function holding it must
+   not call another function that takes it. */
+void dbj_ttf_lock(void);
+void dbj_ttf_unlock(void);
 
 
 extern ImageElms borderIcons;

@@ -59,4 +59,10 @@ void goForwardTab(Tab *tab);
 void reloadTab(Tab *tab);
 int maxTabOffset(void);
 
+/* The on-screen width this tab's box should occupy in the tab bar: just
+   enough for its favicon, close button and however much of its title fits,
+   clamped to TAB_WIDTH. Shared by src/renderer/tab_bar.c (drawing) and
+   src/browser/events.c (hit-testing) so both agree on where each tab sits. */
+int tabWidth(const Tab *tab);
+
 #endif

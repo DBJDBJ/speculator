@@ -16,7 +16,9 @@ void drawStatusBar(void)
     if (!dbj_config.show_statusbar || !poppins_regular)
         return;
 
+    dbj_ttf_lock();
     int lineHeight = TTF_FontHeight(poppins_regular);
+    dbj_ttf_unlock();
     int barHeight = lineHeight + 2 * BORDER_PADDING;
 
     SDL_Rect barRect = {0, WINDOW_H - barHeight, WINDOW_W, barHeight};
@@ -31,7 +33,9 @@ void drawStatusBar(void)
     snprintf(label, sizeof label, "%s: %.1f / %.1f MB", dbj_alloc_name(), usedMb, capacityMb);
 
     SDL_Color fg = lowHeadroom ? (SDL_Color){220, 40, 40, 255} : tab_fg;
+    dbj_ttf_lock();
     SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, label, fg);
+    dbj_ttf_unlock();
     if (!surface)
         return;
     defer { SDL_FreeSurface(surface); }

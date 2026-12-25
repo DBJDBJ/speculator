@@ -129,12 +129,17 @@ static int updateTitle(Tab *tab, TagNode *parent)
     if (!parent->child)
         return 0;
 
+    dbj_ttf_lock();
     TTF_Font *font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", BORDER_ICON_H + 1);
+    dbj_ttf_unlock();
     if (!font)
         return 0;
-    defer { TTF_CloseFont(font); }
+    defer { dbj_ttf_lock(); TTF_CloseFont(font); dbj_ttf_unlock(); }
+
+    dbj_ttf_lock();
     SDL_Surface *title = TTF_RenderUTF8_Blended(font, parent->child->content,
                                                (SDL_Color){255, 255, 255, 255});
+    dbj_ttf_unlock();
     if (!title)
         return 0;
     SDL_FreeSurface(tab->titleSurface);

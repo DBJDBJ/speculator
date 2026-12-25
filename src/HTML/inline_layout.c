@@ -1,4 +1,5 @@
 #include "HTML/formatting.h"
+#include "renderer/renderer.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
@@ -26,7 +27,9 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
             {
                 currentWord[wordlen] = '\0';
 
+                dbj_ttf_lock();
                 SDL_Surface *s = TTF_RenderUTF8_Blended(font, currentWord, fg);
+                dbj_ttf_unlock();
                 int sOwned = 0;
                 defer { if (!sOwned) SDL_FreeSurface(s); }
 
@@ -117,6 +120,7 @@ static void loadText(TagNode *tag)
 {
     TTF_Font *font;
 
+    dbj_ttf_lock();
     if (tag->style.fontweight.value >= 500)
     {
         font = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", CSSPX(tag, fontsize));
@@ -129,10 +133,11 @@ static void loadText(TagNode *tag)
     {
         font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", CSSPX(tag, fontsize));
     }
+    dbj_ttf_unlock();
 
     if (!font)
         return;
-    defer { TTF_CloseFont(font); }
+    defer { dbj_ttf_lock(); TTF_CloseFont(font); dbj_ttf_unlock(); }
     tag->text = parseText(tag->content, font, tag->style.color);
 }
 

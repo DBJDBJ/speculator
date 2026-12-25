@@ -30,8 +30,10 @@ static void pushAddressUndo(void)
 
 static void updateAddressTexture(void)
 {
+    dbj_ttf_lock();
     SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, searchBar.text,
                                                   (SDL_Color){205, 205, 205, 255});
+    dbj_ttf_unlock();
     if (!surface)
         return;
     defer { SDL_FreeSurface(surface); }
@@ -473,8 +475,10 @@ static void rebuildContextMenuTextures(void)
     }
     for (int row = 0; row < contextMenuItemCount; row++)
     {
+        dbj_ttf_lock();
         SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, contextMenuLabels[row],
                                                       (SDL_Color){225, 225, 225, 255});
+        dbj_ttf_unlock();
         if (!surface)
             continue;
         defer { SDL_FreeSurface(surface); }
@@ -784,32 +788,28 @@ static void mouseDown(SDL_Event event, int *running)
 
     if (y < BORDER_HEIGHT + 50)
     {
-        int i = 0;
+        int tabX = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tabOffset;
         Tab *ptr = tabHead;
         while (ptr != nullptr)
         {
+            Tab *next = ptr->next;
+            int tabW = tabWidth(ptr);
 
-            int a = MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) + BORDER_ICON_H / 2 - tabOffset;
-
-            int dx = x - (a + TAB_WIDTH - 2 * BORDER_PADDING - BORDER_ICON_H);
+            int closeCenterX = tabX + tabW - 2 * BORDER_PADDING - BORDER_ICON_H / 2;
+            int dx = x - closeCenterX;
             int dy = y - BORDER_HEIGHT / 2;
 
             if (dx * dx + dy * dy <= (BORDER_ICON_H) * (BORDER_ICON_H))
             {
-                Tab *next = ptr->next;
                 closeTab(ptr);
-                i++;
-                ptr = next;
-                continue;
             }
-
-            if (x > MENU_BUTTON_WIDTH + BORDER_PADDING * 2 * (i + 1) + TAB_WIDTH * i - tabOffset && x < MENU_BUTTON_WIDTH + BORDER_PADDING * 2 * (i + 1) + TAB_WIDTH * (i + 1) - tabOffset && y > BORDER_PADDING * 1.3 && y < BORDER_HEIGHT - BORDER_PADDING)
+            else if (x > tabX && x < tabX + tabW && y > BORDER_PADDING * 1.3 && y < BORDER_HEIGHT - BORDER_PADDING)
             {
                 currentTab = ptr;
             }
 
-            i++;
-            ptr = ptr->next;
+            tabX += tabW + 2 * BORDER_PADDING;
+            ptr = next;
         }
     }
 
@@ -953,11 +953,12 @@ static void mouseMotion(SDL_Event event)
     hoveredCloseTab = nullptr;
     if (y < BORDER_HEIGHT + 50)
     {
-        int i = 0;
-        for (Tab *ptr = tabHead; ptr; ptr = ptr->next, i++)
+        int tabX = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tabOffset;
+        for (Tab *ptr = tabHead; ptr; ptr = ptr->next)
         {
-            int a = MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) + BORDER_ICON_H / 2 - tabOffset;
-            int dx = x - (a + TAB_WIDTH - 2 * BORDER_PADDING - BORDER_ICON_H);
+            int tabW = tabWidth(ptr);
+            int closeCenterX = tabX + tabW - 2 * BORDER_PADDING - BORDER_ICON_H / 2;
+            int dx = x - closeCenterX;
             int dy = y - BORDER_HEIGHT / 2;
 
             if (dx * dx + dy * dy <= (BORDER_ICON_H) * (BORDER_ICON_H))
@@ -965,6 +966,8 @@ static void mouseMotion(SDL_Event event)
                 hoveredCloseTab = ptr;
                 break;
             }
+
+            tabX += tabW + 2 * BORDER_PADDING;
         }
     }
 

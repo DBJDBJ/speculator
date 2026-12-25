@@ -270,7 +270,9 @@ static void renderSearchSuggestion(void)
     {
         if (labels[i] != filtered[i])
         {
+            dbj_ttf_lock();
             SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, filtered[i], tab_fg);
+            dbj_ttf_unlock();
             if (!surface)
                 continue;
             defer { SDL_FreeSurface(surface); }

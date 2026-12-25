@@ -153,7 +153,10 @@ void addTab(const char *title, const char *logoSrc)
     }
 
     tab->state = TAB_UNINITIALIZED;
-    tab->titleTexture = loadTabTexture(TTF_RenderUTF8_Blended(poppins_bold, title, tab_fg));
+    dbj_ttf_lock();
+    SDL_Surface *titleSurface = TTF_RenderUTF8_Blended(poppins_bold, title, tab_fg);
+    dbj_ttf_unlock();
+    tab->titleTexture = loadTabTexture(titleSurface);
     if (!tab->titleTexture)
     {
         DBJ_ERR_LOG("addTab: failed to create title texture: %s", SDL_GetError());
@@ -336,15 +339,34 @@ void closeTab(Tab *tab)
 
 int maxTabOffset(void)
 {
-    int count = 0;
+    int tabsWidth = 0;
     for (Tab *tab = tabHead; tab; tab = tab->next)
-        count++;
+        tabsWidth += tabWidth(tab) + 2 * BORDER_PADDING;
 
-    int tabsWidth = count * (TAB_WIDTH + 2 * BORDER_PADDING);
     int visibleWidth = (WINDOW_W - BORDER_PADDING * 8 - 3 * BORDER_ICON_H) - MENU_BUTTON_WIDTH;
 
     int max = tabsWidth - visibleWidth;
     return max > 0 ? max : 0;
+}
+
+int tabWidth(const Tab *tab)
+{
+    int textWidthPx = 0, textHeightPx = 0;
+    if (tab->titleTexture)
+        SDL_QueryTexture(tab->titleTexture, nullptr, nullptr, &textWidthPx, &textHeightPx);
+
+    int maxTextWidthPx = TAB_WIDTH - 40 - FAVICON_WIDTH;
+    if (textWidthPx > maxTextWidthPx)
+        textWidthPx = maxTextWidthPx;
+
+    int scaledTextWidth = textHeightPx > 0
+        ? (int)((textWidthPx + 0.0) / textHeightPx * (BORDER_ICON_H + 4.5))
+        : textWidthPx;
+
+    int overhead = FAVICON_WIDTH + BORDER_ICON_H + BORDER_PADDING * 9;
+    int width = scaledTextWidth + overhead;
+
+    return width > TAB_WIDTH ? TAB_WIDTH : width;
 }
 
 void clearTabs(void)
