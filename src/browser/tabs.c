@@ -176,11 +176,6 @@ void addTab(const char *title, const char *logoSrc)
         return;
     }
 
-    tab->faviconColor.r = rand() % 255;
-    tab->faviconColor.g = rand() % 255;
-    tab->faviconColor.b = rand() % 255;
-    tab->faviconColor.a = 255;
-
     if (logoSrc && *logoSrc)
     {
         tab->logoTexture = loadTabTexture(IMG_Load(logoSrc));

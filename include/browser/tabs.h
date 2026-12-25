@@ -20,7 +20,6 @@ typedef struct Tab{
     TabLoad *load;
     int scrollY;
     int MAXHEIGHT;
-    SDL_Color faviconColor;
     char* src;
     SDL_Surface *titleSurface;
     SDL_Texture *titleTexture;

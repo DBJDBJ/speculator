@@ -145,11 +145,6 @@ void drawBorder(Tab *tabHead, int tabOffset)
         {
             drawLoadingIndicator(faviconRect);
         }
-        else
-        {
-            SDL_SetRenderDrawColor(renderer, temp->faviconColor.r, temp->faviconColor.g, temp->faviconColor.b, 255);
-            SDL_RenderFillRect(renderer, &faviconRect);
-        }
 
         int wdth = w > TAB_WIDTH - 40 - FAVICON_WIDTH ? TAB_WIDTH - 40 - FAVICON_WIDTH : w;
         SDL_Rect textRect = {
