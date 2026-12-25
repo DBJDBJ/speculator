@@ -1,5 +1,6 @@
 #include "utils/dbj_browser_log.h"
 #include "utils/dbj_config.h"
+#include "utils/dbj_exe_dir.h"
 
 #include <dbj_required_compile_time.h>
 
@@ -23,7 +24,9 @@ FILE *dbj_log_file(void)
     if (!tried)
     {
         tried = 1;
-        file = fopen("speculator.log", dbj_config.reset_log_on_start ? "w" : "a");
+        char logPath[DBJ_EXE_PATH_BUFFER_SIZE];
+        dbj_exe_relative_path("speculator.log", logPath);
+        file = fopen(logPath, dbj_config.reset_log_on_start ? "w" : "a");
         if (file)
         {
             time_t now = time(nullptr);
@@ -32,7 +35,7 @@ FILE *dbj_log_file(void)
             fprintf(file, "%s speculator (%s build)\n", timestamp, DBJ_DEBUG_BUILD ? "DEBUG" : "RELEASE");
             fflush(file);
         } else {
-            fprintf(stderr, "speculator.log: %s\n", strerror(errno));
+            fprintf(stderr, "%s: %s\n", logPath, strerror(errno));
 #if DBJ_DEBUG_BUILD
             /* Debug build: fail loudly and immediately rather than
                quietly riding out the rest of the run on the stderr

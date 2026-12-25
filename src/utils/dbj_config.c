@@ -5,6 +5,7 @@
 #include <third_party/inifile/inifile.h>
 
 #include <dbj_alloc.h>
+#include <utils/dbj_exe_dir.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,9 +72,12 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
 
 void dbj_config_load(void)
 {
-    Inifile_result result = ini_parse("speculator.ini", dbj_config_handler, nullptr);
+    char iniPath[DBJ_EXE_PATH_BUFFER_SIZE];
+    dbj_exe_relative_path("speculator.ini", iniPath);
+
+    Inifile_result result = ini_parse(iniPath, dbj_config_handler, nullptr);
     if (result.error_)
-        DBJ_ERR_LOG("could not open speculator.ini (errno %d), using defaults", result.error_);
+        DBJ_ERR_LOG("could not open %s (errno %d), using defaults", iniPath, result.error_);
     else if (result.optional_line_no_)
-        DBJ_ERR_LOG("parse error at line %d in speculator.ini", result.optional_line_no_);
+        DBJ_ERR_LOG("parse error at line %d in %s", result.optional_line_no_, iniPath);
 }

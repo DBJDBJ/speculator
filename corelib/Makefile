@@ -11,7 +11,7 @@ TARGET    := $(BUILD_DIR)/corelib_smoke_test
 INI_SRC   := corelib_smoke_test.ini
 INI_OUT   := $(BUILD_DIR)/corelib_smoke_test.ini
 
-# Windows/MinGW ships plain gcc.exe (gcc 15+); Linux distros still default
+# Windows/MinGW ships plain gcc.exe (gcc 15+); Linux distro's still default
 # `gcc` to an older version, so pin the versioned binary there.
 ifeq ($(OS),Windows_NT)
 CC      := gcc

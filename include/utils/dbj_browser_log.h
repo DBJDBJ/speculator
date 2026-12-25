@@ -16,10 +16,10 @@
         DBJ_LOG(fmt, ...)      -- an informational line
         DBJ_ERR_LOG(fmt, ...)  -- an error line, same file, same format
 
-    The log file is speculator.log in the process's current working
-    directory (make run launches from the repo root, so that is where
-    it lands); dbj_config.h's reset_log_on_start says whether it is
-    truncated or appended to at the first write of a run. Either way
+    The log file is speculator.log beside the running executable (see
+    utils/dbj_exe_dir.h), not the caller's current working directory;
+    dbj_config.h's reset_log_on_start says whether it is truncated or
+    appended to at the first write of a run. Either way
     it is kept open and flushed after every line so a crash does not
     lose what led up to it. If it cannot be opened (read-only cwd,
     etc.), both macros fall back to stderr rather than silently

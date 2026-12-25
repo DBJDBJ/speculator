@@ -23,7 +23,18 @@ LDLIBS += -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lm -lcurl -pthread
 
 SRC_DIR := src
 OBJ_DIR ?= build/$(BUILD)
-TARGET ?= speculator
+BIN_DIR := bin
+# Debug and release are named differently so one never overwrites the
+# other in bin/, and so it's obvious which one you just ran.
+ifeq ($(BUILD),release)
+TARGET_NAME ?= speculator
+else
+TARGET_NAME ?= speculator_dbg
+endif
+TARGET := $(BIN_DIR)/$(TARGET_NAME)
+# bin/speculator.ini is tracked in place, not generated: dbj_config.c and
+# dbj_browser_log.c resolve it, and speculator.log, beside the running
+# executable, not the caller's cwd. Nothing here builds or touches it.
 
 SRCS := $(sort $(shell find $(SRC_DIR) -name '*.c'))
 OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
@@ -43,6 +54,7 @@ VERSION_HEADER := $(OBJ_DIR)/dbj_version_gen.h
 all: bump-version $(TARGET)
 
 $(TARGET): $(OBJS) Makefile
+	@mkdir -p $(BIN_DIR)
 	$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c Makefile
@@ -67,8 +79,15 @@ bump-version:
 run: all
 	./$(TARGET)
 
+# corelib/Makefile requires DBJ_BUILDS set with no fallback (see its own
+# comment); this is where this project points it, so corelib_smoke_test
+# and its copied .ini land in the same bin/ as the browser binaries.
+corelib-test:
+	$(MAKE) -C corelib DBJ_BUILDS=$(CURDIR)/$(BIN_DIR)
+
 clean:
-	rm -rf build $(TARGET)
+	rm -rf build
+	rm -f $(BIN_DIR)/speculator $(BIN_DIR)/speculator_dbg $(BIN_DIR)/corelib_smoke_test
 
 # Regenerates compile_commands.json (needs `bear`: apt install bear) so
 # editor tooling (cpptools, clangd, ...) sees each file's real compile
@@ -79,4 +98,4 @@ compiledb: clean
 
 -include $(DEPS)
 
-.PHONY: all run clean bump-version compiledb
+.PHONY: all run clean bump-version compiledb corelib-test

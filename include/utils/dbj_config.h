@@ -4,10 +4,10 @@
 /*
     dbj_config.h -- speculator.ini, read once at startup.
 
-    speculator.ini sits in the process's current working directory
-    (make run launches from the repo root, so that is where it lands --
-    same assumption dbj_browser_log.h makes about speculator.log). A
-    missing file, a missing key, or a value that fails to parse all
+    speculator.ini sits beside the running executable, in bin/ (see
+    utils/dbj_exe_dir.h), not the caller's current working directory --
+    same for speculator.log, see dbj_browser_log.h. A missing file, a
+    missing key, or a value that fails to parse all
     leave dbj_config at the default already set below -- never a
     crash, never a magic/invalid value. The one exception is
     speculator_arena/speculator_memory: see the field comments below
