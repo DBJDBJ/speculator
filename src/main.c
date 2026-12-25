@@ -8,6 +8,7 @@
 #include "dbj_version_gen.h"
 
 #include <dbj_alloc.h>
+#include <utils/dbj_exe_dir.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -53,6 +54,11 @@ int main(int argc, char *argv[static argc + 1])
         printf("%s\n", SPECULATOR_SEMVER_STR);
         return 0;
     }
+
+    // assets/ and pages/ are opened throughout src/ relative to the repo
+    // root; bin/speculator_dbg only sees them if its cwd is made to match,
+    // regardless of where it was launched from.
+    dbj_chdir_project_root();
 
     dbj_config_load();
 
