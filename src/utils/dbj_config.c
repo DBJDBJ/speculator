@@ -31,8 +31,12 @@ static int dbj_config_int_or_exit(const char *key, const char *value, long min, 
 
     if (value[0] == '\0' || *end != '\0' || parsed < min || parsed > max)
     {
+        // architecture/feasible/allocator_choice.md's "Decision and reason" requires
+        // this stderr line and the exit unconditionally, release builds included;
+        // DBJ_FATAL_LOG only adds its own stderr print and exit in debug builds,
+        // so both are repeated here explicitly for the release case.
         fprintf(stderr, "speculator.ini: %s = %s is invalid, must be %ld..%ld%s\n", key, value, min, max, unit);
-        DBJ_ERR_LOG("speculator.ini: %s = %s is invalid, must be %ld..%ld%s", key, value, min, max, unit);
+        DBJ_FATAL_LOG("speculator.ini: %s = %s is invalid, must be %ld..%ld%s", key, value, min, max, unit);
         exit(1);
     }
     return (int)parsed;

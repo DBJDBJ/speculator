@@ -14,7 +14,14 @@
     regardless of how it was launched.
 
         DBJ_LOG(fmt, ...)      -- an informational line
+        DBJ_WARN_LOG(fmt, ...) -- a warning line, same file, same format
         DBJ_ERR_LOG(fmt, ...)  -- an error line, same file, same format
+        DBJ_FATAL_LOG(fmt, ...) -- an error line; in debug builds it also
+                                   prints to stderr and exits (exit(1)).
+                                   In release builds it only logs: a
+                                   caller that must terminate regardless
+                                   of build calls exit() itself right
+                                   after it.
 
     The log file is speculator.log beside the running executable (see
     utils/dbj_exe_dir.h), not the caller's current working directory;
@@ -33,6 +40,8 @@
     one wrote, the moment a second file called DBJ_LOG.
 */
 #include <stdio.h>
+#include <stdlib.h>
+#include <dbj_required_compile_time.h>
 
 FILE *dbj_log_file(void);
 
@@ -44,6 +53,14 @@ FILE *dbj_log_file(void);
         fflush(dbj_log_target_);                                            \
     } while (0)
 
+#define DBJ_WARN_LOG(fmt, ...)                                               \
+    do {                                                                     \
+        FILE *dbj_log_target_ = dbj_log_file() ? dbj_log_file() : stderr;    \
+        fprintf(dbj_log_target_, "[WARN][%s:%d] " fmt "\n",                  \
+                __FILE__, __LINE__ __VA_OPT__(, ) __VA_ARGS__);              \
+        fflush(dbj_log_target_);                                            \
+    } while (0)
+
 #define DBJ_ERR_LOG(fmt, ...)                                                \
     do {                                                                     \
         FILE *dbj_log_target_ = dbj_log_file() ? dbj_log_file() : stderr;    \
@@ -51,5 +68,26 @@ FILE *dbj_log_file(void);
                 __FILE__, __LINE__ __VA_OPT__(, ) __VA_ARGS__);              \
         fflush(dbj_log_target_);                                            \
     } while (0)
+
+#if DBJ_DEBUG_BUILD
+#define DBJ_FATAL_LOG(fmt, ...)                                              \
+    do {                                                                     \
+        FILE *dbj_log_target_ = dbj_log_file() ? dbj_log_file() : stderr;    \
+        fprintf(dbj_log_target_, "[FATAL][%s:%d] " fmt "\n",                 \
+                __FILE__, __LINE__ __VA_OPT__(, ) __VA_ARGS__);              \
+        fflush(dbj_log_target_);                                            \
+        fprintf(stderr, "[FATAL][%s:%d] " fmt "\n",                          \
+                __FILE__, __LINE__ __VA_OPT__(, ) __VA_ARGS__);              \
+        exit(1);                                                            \
+    } while (0)
+#else
+#define DBJ_FATAL_LOG(fmt, ...)                                              \
+    do {                                                                     \
+        FILE *dbj_log_target_ = dbj_log_file() ? dbj_log_file() : stderr;    \
+        fprintf(dbj_log_target_, "[FATAL][%s:%d] " fmt "\n",                 \
+                __FILE__, __LINE__ __VA_OPT__(, ) __VA_ARGS__);              \
+        fflush(dbj_log_target_);                                            \
+    } while (0)
+#endif
 
 #endif // DBJ_BROWSER_LOG_H

@@ -92,7 +92,7 @@ int main(int argc, char *argv[static argc + 1])
     // each in its own tab, repeated this many times.
     constexpr int localTestPageCount = 6;
     if (dbj_config.load_local_tests > 0)
-        DBJ_LOG("load_local_tests=%d will open %d tabs and load them concurrently against "
+        DBJ_WARN_LOG("load_local_tests=%d will open %d tabs and load them concurrently against "
                  "a %zu MB %s heap; if pages fail to load, raise speculator_memory or "
                  "speculator_arena in speculator.ini",
                  dbj_config.load_local_tests, dbj_config.load_local_tests * localTestPageCount,
