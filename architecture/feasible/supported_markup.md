@@ -1,5 +1,5 @@
 ---
-version: 0.4
+version: 0.5
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -14,20 +14,18 @@ status: doing
 uid: 2026-12-25-supported-markup
 ---
 
-# Supported HTML tags
+<h1> Supported HTML tags</h1>
 
-- [Supported HTML tags](#supported-html-tags)
-  - [Decision and reason](#decision-and-reason)
-    - [Reference page](#reference-page)
-  - [Tag table](#tag-table)
-  - [Roadmap](#roadmap)
+- [Decision and reason](#decision-and-reason)
+  - [Reference page](#reference-page)
+- [Tag table](#tag-table)
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
 > Diagramming tool to be used: drawio
 
 ## Decision and reason
 
-One table, in this file, is the record of which HTML tags the renderer gives some meaning to and which it only parses without acting on. A tag not yet in the table has not been checked against the source and carries no claim either way -- add a row for it before relying on it.
+One table, in this file, is the record of HTML speculator supports, and to what extent.
 
 ### Reference page
 
@@ -37,41 +35,46 @@ https://method.dbj.org/
 
 ## Tag table
 
-| uid | tag | supported | comment |
+Status column uses the shared markup and colours from [dbj_statuses.md](../dbj_statuses.md): `yes` → done, `no` → tbd, `partial` → doing.
+
+<style>
+b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }
+b.dbj_tbd { background:#f4a6a6; } b.dbj_doing { background:#f7e27a; } b.dbj_done { background:#a8dca8; } b.dbj_none { background:#fff; }
+b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; } b.dbj_done::before { content:"done"; } b.dbj_none::before { content:"none"; }
+</style>
+
+| uid | tag | status | comment |
 |---|---|---|---|
-| 1 | html | yes | generic block container; recognized as the document root when reconstructing a full document for the Ctrl+Shift+C HTML-copy feature |
-| 2 | head | yes | hidden from layout; its `style`/`link` children are collected as stylesheets |
-| 3 | body | yes | generic block container, no special case needed |
-| 4 | title | yes | read once to set the tab's own title; never rendered inside the page |
-| 5 | meta | no | parsed as a void tag only; charset/viewport are not read |
-| 6 | link | yes | `rel="stylesheet"` is fetched and applied; any other `rel` is ignored |
-| 7 | style | yes | inline stylesheet, hidden from layout |
-| 8 | script | no | hidden from layout; content is parsed but never executed |
-| 9 | div | yes | generic block container |
-| 10 | p | yes | 16px top/bottom margin by default |
-| 11 | span | yes | inline |
-| 12 | a | yes | inline, blue by default, click navigates via its `href` |
-| 13 | b, strong | yes | bold (weight 700), inline |
-| 14 | i, em | partial | inline only; no italic is applied -- there is no `font-style` property yet |
-| 15 | u | partial | inline only; no underline is drawn -- there is no `text-decoration` property yet |
-| 16 | h1..h6 | yes | font-size and font-weight scale by level |
-| 17 | br | yes | forces a line break in block layout |
-| 18 | hr | no | void tag only; no rule line is drawn |
-| 19 | ul, ol | partial | children render as generic blocks; no bullets or numbers |
-| 20 | li | partial | top/bottom/left padding only; no marker glyph |
-| 21 | table, td, th | no | generic blocks; no grid/cell layout |
-| 22 | tr | partial | flex-row display only, outside any real table layout |
-| 23 | img | no | void tag; no image fetch or decode |
-| 24 | button | partial | border/padding/background styled; not an interactive control |
-| 25 | input, select, textarea, label, form | no | no form-control rendering or interactivity |
-| 26 | pre, code, blockquote | no | no special case: renders as a plain block, no monospace font, no whitespace preservation, no indent |
-| 27 | small | no | no special case: defaults to block, not inline, and not a smaller font |
-| 28 | nav, header, footer, main, section, article, aside | yes | generic block container, same baseline as `div` -- no extra semantics needed for that |
-| 29 | svg, canvas, iframe, video, audio | no | no embedded-content rendering of any kind |
+| 1 | html | <b class="dbj_done"></b> | generic block container; recognized as the document root when reconstructing a full document for the Ctrl+Shift+C HTML-copy feature |
+| 2 | head | <b class="dbj_done"></b> | hidden from layout; its `style`/`link` children are collected as stylesheets |
+| 3 | body | <b class="dbj_done"></b> | generic block container, no special case needed |
+| 4 | title | <b class="dbj_done"></b> | read once to set the tab's own title; never rendered inside the page |
+| 5 | meta | <b class="dbj_tbd"></b> | parsed as a void tag only; charset/viewport are not read |
+| 6 | link | <b class="dbj_done"></b> | `rel="stylesheet"` is fetched and applied; any other `rel` is ignored |
+| 7 | style | <b class="dbj_done"></b> | inline stylesheet, hidden from layout |
+| 8 | script | <b class="dbj_tbd"></b> | hidden from layout; content is parsed but never executed |
+| 9 | div | <b class="dbj_done"></b> | generic block container |
+| 10 | p | <b class="dbj_done"></b> | 16px top/bottom margin by default |
+| 11 | span | <b class="dbj_done"></b> | inline |
+| 12 | a | <b class="dbj_done"></b> | inline, blue by default, click navigates via its `href` |
+| 13 | b, strong | <b class="dbj_done"></b> | bold (weight 700), inline |
+| 14 | i, em | <b class="dbj_doing"></b> | inline only; no italic is applied -- there is no `font-style` property yet |
+| 15 | u | <b class="dbj_doing"></b> | inline only; no underline is drawn -- there is no `text-decoration` property yet |
+| 16 | h1..h6 | <b class="dbj_done"></b> | font-size and font-weight scale by level |
+| 17 | br | <b class="dbj_done"></b> | forces a line break in block layout |
+| 18 | hr | <b class="dbj_tbd"></b> | void tag only; no rule line is drawn |
+| 19 | ul, ol | <b class="dbj_doing"></b> | children render as generic blocks; no bullets or numbers |
+| 20 | li | <b class="dbj_doing"></b> | top/bottom/left padding only; no marker glyph |
+| 21 | table, td, th | <b class="dbj_tbd"></b> | generic blocks; no grid/cell layout |
+| 22 | tr | <b class="dbj_doing"></b> | flex-row display only, outside any real table layout |
+| 23 | img | <b class="dbj_tbd"></b> | void tag; no image fetch or decode |
+| 24 | button | <b class="dbj_doing"></b> | border/padding/background styled; not an interactive control |
+| 25 | input, select, textarea, label, form | <b class="dbj_tbd"></b> | no form-control rendering or interactivity |
+| 26 | pre, code, blockquote | <b class="dbj_tbd"></b> | no special case: renders as a plain block, no monospace font, no whitespace preservation, no indent |
+| 27 | small | <b class="dbj_tbd"></b> | no special case: defaults to block, not inline, and not a smaller font |
+| 28 | nav, header, footer, main, section, article, aside | <b class="dbj_done"></b> | generic block container, same baseline as `div` -- no extra semantics needed for that |
+| 29 | svg, canvas, iframe, video, audio | <b class="dbj_tbd"></b> | no embedded-content rendering of any kind |
 
-## Roadmap
-
-Not an audit done once: add a row (or correct one) whenever a tag's actual behaviour is checked against the source, the same way this table's first pass was built -- by reading `src/CSS/style.c`'s default-style cases, `include/HTML/utils.h`'s void-tag list, and `src/HTML/layout.c`'s per-tag layout rules, not by assuming from the tag's usual browser meaning.
 
 ---
 
