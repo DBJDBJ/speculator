@@ -1,5 +1,5 @@
 ---
-version: 0.1
+version: 0.4
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -19,9 +19,7 @@ uid: 2026-12-25-supported-markup
 - [Supported HTML tags](#supported-html-tags)
   - [Decision and reason](#decision-and-reason)
     - [Reference page](#reference-page)
-  - [Context](#context)
   - [Tag table](#tag-table)
-  - [Consequences](#consequences)
   - [Roadmap](#roadmap)
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
@@ -36,18 +34,6 @@ One table, in this file, is the record of which HTML tags the renderer gives som
 https://method.dbj.org/
 
 ![method.dbj.org](supported_markup.png)
-
-## Context
-
-The parser itself is tag-name agnostic: anything that looks like an element becomes a
-`TagNode`, styled and laid out the same generic way, whether the renderer gives that name
-any meaning or not. A handful of names get looked up explicitly -- a default
-style in `src/CSS/style.c`, a layout rule in `src/HTML/layout.c`, or a structural role in
-`src/HTML/parser.c`/`serialize.c` -- the rest fall through to a plain block container with
-styles inherited from its parent. That fallthrough is not a bug: a `<section>` or `<div>`
-with no special case still renders as an ordinary box, exactly the table's "generic block"
-comment below. "no" means the tag's usual browser behaviour (an image decoded, a list
-numbered, a form field editable) does not happen here, not that the tag breaks the page.
 
 ## Tag table
 
@@ -83,23 +69,9 @@ numbered, a form field editable) does not happen here, not that the tag breaks t
 | 28 | nav, header, footer, main, section, article, aside | yes | generic block container, same baseline as `div` -- no extra semantics needed for that |
 | 29 | svg, canvas, iframe, video, audio | no | no embedded-content rendering of any kind |
 
-## Consequences
-
-- A page that leans on an unsupported tag's native behaviour (list markers, table grid,
-  form controls, `<img>`) still parses and still renders its text content, just without
-  that behaviour -- it degrades, it does not fail. The table above tags this in advance;
-  without it, each gap is only found by noticing a page look wrong.
-- "partial" rows are the ones most likely to surprise someone reading the page's markup and
-  expecting ordinary browser output (a bulleted `<li>`, an underlined `<a>`): worth a second
-  look before assuming the engine, not the markup, is at fault.
-
 ## Roadmap
 
-Not an audit done once: add a row (or correct one) whenever a tag's actual behaviour is
-checked against the source, the same way this table's first pass was built -- by reading
-`src/CSS/style.c`'s default-style cases, `include/HTML/utils.h`'s void-tag list, and
-`src/HTML/layout.c`'s per-tag layout rules, not by assuming from the tag's usual browser
-meaning.
+Not an audit done once: add a row (or correct one) whenever a tag's actual behaviour is checked against the source, the same way this table's first pass was built -- by reading `src/CSS/style.c`'s default-style cases, `include/HTML/utils.h`'s void-tag list, and `src/HTML/layout.c`'s per-tag layout rules, not by assuming from the tag's usual browser meaning.
 
 ---
 
