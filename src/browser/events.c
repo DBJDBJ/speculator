@@ -621,7 +621,7 @@ static void openPageContextMenu(int x, int y)
     DBJ_FREE(contextMenuLinkHref);
     contextMenuLinkHref = nullptr;
     if (currentTab && currentTab->hoveredElement &&
-        !strcasecmp(currentTab->hoveredElement->tag->name, "a") &&
+        currentTab->hoveredElement->tag->element.enum_ == HTML_ELEMENT_A &&
         currentTab->hoveredElement->tag->attr_href)
     {
         ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, currentTab->hoveredElement->tag->attr_href);
@@ -956,7 +956,7 @@ static void mouseDown(SDL_Event event, int *running)
 
     if (y > 2 * BORDER_HEIGHT)
     {
-        if (currentTab && currentTab->hoveredElement && !strcasecmp(currentTab->hoveredElement->tag->name, "a"))
+        if (currentTab && currentTab->hoveredElement && currentTab->hoveredElement->tag->element.enum_ == HTML_ELEMENT_A)
         {
 
             if (currentTab && currentTab->hoveredElement->tag->attr_href)

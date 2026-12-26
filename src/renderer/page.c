@@ -36,7 +36,7 @@ void renderPage(Tab *tab)
     drawVerticalScrollbar(tab);
 
     LayoutNode *element = tab->hoveredElement;
-    int hoveringLink = element && !strcasecmp(element->tag->name, "a");
+    int hoveringLink = element && element->tag->element.enum_ == HTML_ELEMENT_A;
     setLinkCursor(hoveringLink);
 
     if (hoveringLink)

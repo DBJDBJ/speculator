@@ -206,10 +206,7 @@ static void appendChild(TagNode *parent, TagNode *child)
 
 static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelled)
 {
-    if (!tag->name)
-        return 1;
-
-    if (!strcasecmp(tag->name, "link"))
+    if (tag->element.enum_ == HTML_ELEMENT_LINK)
     {
         char *rel = getFromHashmap(tag->attributes, "rel");
         if (!rel || strcasecmp(rel, "stylesheet"))
@@ -239,7 +236,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
         text->content = text->contentStorage;
         tag->child = text;
     }
-    else if (strcasecmp(tag->name, "style"))
+    else if (tag->element.enum_ != HTML_ELEMENT_STYLE)
     {
         return 1;
     }
@@ -267,7 +264,7 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
    nothing but the placeholder box. */
 static void collectImageSize(Tab *tab, TagNode *tag, const atomic_bool *cancelled)
 {
-    if (!dbj_config.render_images || !tag->name || strcasecmp(tag->name, "img"))
+    if (!dbj_config.render_images || tag->element.enum_ != HTML_ELEMENT_IMG)
         return;
 
     char *src = getFromHashmap(tag->attributes, "src");
@@ -349,7 +346,7 @@ static char *extractNextInlineSvgSource(const char **cursor)
    collectImageSize's img. */
 static void collectInlineSvgContent(TagNode *tag, const char **svgCursor)
 {
-    if (!dbj_config.render_images || !tag->name || strcasecmp(tag->name, "svg"))
+    if (!dbj_config.render_images || tag->element.enum_ != HTML_ELEMENT_SVG)
         return;
 
     char *svgSource = extractNextInlineSvgSource(svgCursor);
@@ -370,7 +367,7 @@ static void collectInlineSvgContent(TagNode *tag, const char **svgCursor)
 
 static int updateTitle(Tab *tab, TagNode *parent)
 {
-    if (!parent || !parent->name || strcasecmp(parent->name, "title"))
+    if (!parent || parent->element.enum_ != HTML_ELEMENT_TITLE)
         return 1;
 
     if (!parent->child)

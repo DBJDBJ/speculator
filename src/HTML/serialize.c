@@ -108,8 +108,7 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
         if (!tag)
             continue;
 
-        int isLinkedStylesheet = tag->name &&
-                                 !strcasecmp(tag->name, "link");
+        int isLinkedStylesheet = tag->element.enum_ == HTML_ELEMENT_LINK;
         for (const TagNode *child = tag->child; child; child = child->next)
         {
             if ((child->isText || isLinkedStylesheet) && child->content &&
@@ -131,7 +130,7 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
 
 static int isStylesheetLink(const TagNode *tag)
 {
-    if (!tag || !tag->name || strcasecmp(tag->name, "link") ||
+    if (!tag || tag->element.enum_ != HTML_ELEMENT_LINK ||
         !tag->attributes)
         return 0;
 
@@ -140,23 +139,23 @@ static int isStylesheetLink(const TagNode *tag)
            tag->child && tag->child->content;
 }
 
-static int hasChildNamed(const TagNode *tag, const char *name)
+static int hasChildElement(const TagNode *tag, HtmlElementEnum kind)
 {
     for (const TagNode *child = tag ? tag->child : nullptr; child; child = child->next)
     {
-        if (!child->isText && child->name && !strcasecmp(child->name, name))
+        if (!child->isText && child->element.enum_ == kind)
             return 1;
     }
     return 0;
 }
 
-static int containsTagNamed(const TagNode *nodes, const char *name)
+static int containsTagElement(const TagNode *nodes, HtmlElementEnum kind)
 {
     for (const TagNode *node = nodes; node; node = node->next)
     {
-        if (!node->isText && node->name && !strcasecmp(node->name, name))
+        if (!node->isText && node->element.enum_ == kind)
             return 1;
-        if (containsTagNamed(node->child, name))
+        if (containsTagElement(node->child, kind))
             return 1;
     }
     return 0;
@@ -180,19 +179,19 @@ static int appendParsedElement(HtmlBuffer *buffer, const TagNode *node,
     if (node->name[0] == '!')
         return appendParsedNode(buffer, node->child, styles);
 
-    if (!strcasecmp(node->name, "style") || isStylesheetLink(node))
+    if (node->element.enum_ == HTML_ELEMENT_STYLE || isStylesheetLink(node))
         return 1;
 
     if (!appendTagStart(buffer, node))
         return 0;
 
-    if (!strcasecmp(node->name, "html") && !hasChildNamed(node, "head") &&
+    if (node->element.enum_ == HTML_ELEMENT_HTML && !hasChildElement(node, HTML_ELEMENT_HEAD) &&
         (!appendHTMLString(buffer, "<head>\n") ||
          !appendParsedStyles(buffer, styles) ||
          !appendHTMLString(buffer, "</head>\n")))
         return 0;
 
-    if (!strcasecmp(node->name, "head") &&
+    if (node->element.enum_ == HTML_ELEMENT_HEAD &&
         !appendParsedStyles(buffer, styles))
         return 0;
 
@@ -232,13 +231,13 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
     int hasHead = 0;
     int hasBody = 0;
 
-    hasHtml = containsTagNamed(tab->DOM, "html");
+    hasHtml = containsTagElement(tab->DOM, HTML_ELEMENT_HTML);
     for (const TagNode *node = tab->DOM; node; node = node->next)
     {
-        if (!node->isText && node->name)
+        if (!node->isText)
         {
-            hasHead |= !strcasecmp(node->name, "head");
-            hasBody |= !strcasecmp(node->name, "body");
+            hasHead |= node->element.enum_ == HTML_ELEMENT_HEAD;
+            hasBody |= node->element.enum_ == HTML_ELEMENT_BODY;
         }
     }
 
@@ -255,8 +254,7 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
         {
             for (const TagNode *node = tab->DOM; ok && node; node = node->next)
             {
-                if (!node->isText && node->name &&
-                    !strcasecmp(node->name, "head"))
+                if (!node->isText && node->element.enum_ == HTML_ELEMENT_HEAD)
                     ok = appendParsedElement(&buffer, node, tab->stylenodes);
             }
         }
@@ -265,9 +263,9 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
         {
             for (const TagNode *node = tab->DOM; ok && node; node = node->next)
             {
-                if (!node->isText && node->name &&
-                    (!strcasecmp(node->name, "!doctype") ||
-                     !strcasecmp(node->name, "head")))
+                if (!node->isText &&
+                    (node->element.enum_ == HTML_ELEMENT_DOCTYPE ||
+                     node->element.enum_ == HTML_ELEMENT_HEAD))
                     continue;
                 ok = appendParsedElement(&buffer, node, tab->stylenodes);
             }
@@ -278,9 +276,9 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
 
             for (const TagNode *node = tab->DOM; ok && node; node = node->next)
             {
-                if (!node->isText && node->name &&
-                    (!strcasecmp(node->name, "!doctype") ||
-                     !strcasecmp(node->name, "head")))
+                if (!node->isText &&
+                    (node->element.enum_ == HTML_ELEMENT_DOCTYPE ||
+                     node->element.enum_ == HTML_ELEMENT_HEAD))
                     continue;
                 ok = appendParsedElement(&buffer, node, tab->stylenodes);
             }

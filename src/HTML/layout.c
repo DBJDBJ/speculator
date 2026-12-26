@@ -187,7 +187,7 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
             offY = node->layout.y + node->layout.h;
             pendingMarginBottom = CSSPX(node->tag, marginbottom);
 
-            if (node->tag->name && !strcasecmp(node->tag->name, "br"))
+            if (node->tag->element.enum_ == HTML_ELEMENT_BR)
             {
                 offY += 10;
             }
