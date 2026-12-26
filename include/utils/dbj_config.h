@@ -21,10 +21,12 @@ typedef struct
     int reset_log_on_start;
     char copyright[128];
     /* Debug builds only (see DBJ_DEBUG_BUILD) -- ignored otherwise, as
-       an unrecognized key would be. 0, the default: nothing auto-opens.
-       1..64: beyond the usual blank first tab, opens each of pages/'s
-       five rendering-feature test pages (see pages/chapter.html) in
-       its own tab, this many times over. Out of range, or unparseable,
+       an unrecognized key would be. Must sit under speculator.ini's
+       [DEBUG] section; one outside it is logged as ignored and left
+       at the default. 0, the default: nothing auto-opens. 1..64:
+       beyond the usual blank first tab, opens each of pages/'s five
+       rendering-feature test pages (see pages/chapter.html) in its
+       own tab, this many times over. Out of range, or unparseable,
        and dbj_config_load logs the error and exits, same as
        speculator_arena/speculator_memory. */
     int load_local_tests;

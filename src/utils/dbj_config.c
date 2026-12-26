@@ -60,7 +60,6 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
                                const char value[static DBJ_INIFILE_MAX_LINE])
 {
     (void)user;
-    (void)section;
 
     char unquoted[DBJ_INIFILE_MAX_LINE];
     size_t len = strlen(value);
@@ -73,7 +72,12 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
         dbj_config.reset_log_on_start = (strcmp(unquoted, "true") == 0);
 #if DBJ_DEBUG_BUILD
     else if (strcmp(name, "load_local_tests") == 0)
-        dbj_config.load_local_tests = dbj_config_int_or_exit(name, unquoted, 1, 64, "");
+    {
+        if (strcmp(section, "DEBUG") == 0)
+            dbj_config.load_local_tests = dbj_config_int_or_exit(name, unquoted, 1, 64, "");
+        else
+            DBJ_WARN_LOG("speculator.ini: load_local_tests belongs under [DEBUG], ignoring the one in section \"%s\"", section);
+    }
 #endif
     else if (strcmp(name, "speculator_home") == 0)
         snprintf(dbj_config.home_url, sizeof dbj_config.home_url, "%.*s", (int)sizeof dbj_config.home_url - 1, unquoted);
