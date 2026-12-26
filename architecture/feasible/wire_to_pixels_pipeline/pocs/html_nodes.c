@@ -444,6 +444,6 @@ int main(void)
             printf(" [%.*s = %.*s]", VIEW(a->name), VIEW(a->value));
         putchar('\n');
     }
-    fprintf(stderr, "arena: %zu bytes\n", mem.used);
+    fprintf(stderr, "used arena bytes: %zu bytes\n", mem.used);
 }
 #endif
