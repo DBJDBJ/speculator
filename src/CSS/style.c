@@ -159,6 +159,62 @@ void parseStyle(TagNode *tag)
         tag->style.paddingbottom = makeCSSLength(10, CSS_PX);
         tag->style.paddingleft = makeCSSLength(20, CSS_PX);
     }
+    else if (tag->name && strcasecmp(tag->name, "hr") == 0)
+    {
+        tag->style.height = makeCSSLength(1, CSS_PX);
+        tag->style.margintop = makeCSSLength(8, CSS_PX);
+        tag->style.marginbottom = makeCSSLength(8, CSS_PX);
+        tag->style.background = (SDL_Color){180, 180, 180, 255};
+    }
+    else if (tag->name && strcasecmp(tag->name, "small") == 0)
+    {
+        tag->style.fontsize = makeCSSLength(computedFontSize(tag->parent) * 0.83, CSS_PX);
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
+    }
+    else if (tag->name && (strcasecmp(tag->name, "input") == 0 || strcasecmp(tag->name, "select") == 0 || strcasecmp(tag->name, "textarea") == 0))
+    {
+        tag->style.border = makeCSSLength(1, CSS_PX);
+        tag->style.paddingleft = makeCSSLength(6, CSS_PX);
+        tag->style.paddingtop = makeCSSLength(2, CSS_PX);
+        tag->style.paddingright = makeCSSLength(6, CSS_PX);
+        tag->style.paddingbottom = makeCSSLength(2, CSS_PX);
+        tag->style.background = (SDL_Color){255, 255, 255, 255};
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
+    }
+    else if (tag->name && strcasecmp(tag->name, "label") == 0)
+    {
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
+    }
+    else if (tag->name && strcasecmp(tag->name, "blockquote") == 0)
+    {
+        tag->style.borderleft = makeCSSLength(3, CSS_PX);
+        tag->style.paddingleft = makeCSSLength(12, CSS_PX);
+        tag->style.margintop = makeCSSLength(16, CSS_PX);
+        tag->style.marginbottom = makeCSSLength(16, CSS_PX);
+        tag->style.color = (SDL_Color){90, 90, 90, 255};
+    }
+    else if (tag->name && strcasecmp(tag->name, "pre") == 0)
+    {
+        tag->style.background = (SDL_Color){240, 240, 240, 255};
+        tag->style.border = makeCSSLength(1, CSS_PX);
+        tag->style.paddingleft = makeCSSLength(10, CSS_PX);
+        tag->style.paddingright = makeCSSLength(10, CSS_PX);
+        tag->style.paddingtop = makeCSSLength(10, CSS_PX);
+        tag->style.paddingbottom = makeCSSLength(10, CSS_PX);
+        tag->style.margintop = makeCSSLength(16, CSS_PX);
+        tag->style.marginbottom = makeCSSLength(16, CSS_PX);
+    }
+    else if (tag->name && strcasecmp(tag->name, "code") == 0)
+    {
+        tag->style.background = (SDL_Color){240, 240, 240, 255};
+        tag->style.paddingleft = makeCSSLength(4, CSS_PX);
+        tag->style.paddingright = makeCSSLength(4, CSS_PX);
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
+    }
 
     ContentNode *cnode = tag->styleContentNodes;
     while (cnode)
