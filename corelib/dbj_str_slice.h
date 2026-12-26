@@ -40,6 +40,16 @@ typedef struct
     ptrdiff_t len;
 } dbj_str_slice;
 
+///////////////////////////////////////////////////////////////////////////////
+// VIEW is for printing a slice with printf. A view is a pointer plus a length with 
+// no \0 at the end, so plain %s would read past it. %.*s takes two arguments, 
+// the length as an int and the pointer, and VIEW supplies both:
+//
+// printf("%.*s", VIEW(n->name));
+// expands to
+// printf("%.*s", (int)(n->name).len, (n->name).data);
+#define VIEW(v) (int)(v).len, (v).data
+///////////////////////////////////////////////////////////////////////////////
 /* String literal -> dbj_str_slice, length computed at compile time,
    no strlen. Only ever pass a literal or a true char array. */
 #define DBJ_SS(s_) (dbj_str_slice){(s_), sizeof(s_) - 1}
