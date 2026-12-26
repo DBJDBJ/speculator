@@ -60,6 +60,7 @@ flowchart
     W -.- WN["Raw response bytes\n(char* source)"]
     T --- TN["ItemNode\nisText\nisClosing\ncontent\nnext"]
     T -.- TNN["Flat list of ItemNodes"]
+    D --- DN["TagNode\nisText\nisClosing\nname\ncontent\ncontentStorage\ntype\nlayout\nstyle\nstyleContentNodes\nclasses\nattr_href\nattr_id\nattr_class\nattr_style\nattributes\nnext\nprev\nchild\nparent\nlastChild\ntext\nimagePixelWidth\nimagePixelHeight\nimageSurface\nimageTexture\nelement"]
     D -.- DSN["Tree of TagNode's (tab->DOM), each\nwith an HtmlElement tag; style:\nStyles filled in next, per node"]
     ST -.- DSN
     L -.- LFN["Parallel tree of LayoutNode's\n(tab->LAYOUT), one per TagNode; text\nas Text/PositionedWord/LineNode;\nlayout: Layout (x, y, w, h) filled in next"]
@@ -68,6 +69,7 @@ flowchart
 
     classDef note fill:#222,stroke:#888,stroke-dasharray: 4 2,color:#ccc;
     class WN,TNN,DSN,LFN,PN note
+    linkStyle default stroke-width:3px;
 ```
 
 1. **Network fetch** — [`src/network/network.c`](../../../src/network/network.c)
