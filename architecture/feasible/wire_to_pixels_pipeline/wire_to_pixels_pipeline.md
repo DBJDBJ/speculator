@@ -57,6 +57,17 @@ flowchart TB
     F --> P["7. Paint\nrenderLayout()"]
     F -. "re-run alone on resize" .-> F
     P -. "re-run alone every frame" .-> P
+
+    W -.- WN["Raw response bytes\n(char* source)"]
+    T -.- TN["Flat list of ItemNode's"]
+    D -.- DN["Tree of TagNode's (tab->DOM),\neach with an HtmlElement tag"]
+    ST -.- STN["Same TagNode tree,\nnow with style: Styles\nfilled in per node"]
+    L -.- LN["Parallel tree of LayoutNode's\n(tab->LAYOUT), one per TagNode;\ntext as Text/PositionedWord/LineNode"]
+    F -.- FN["Same LayoutNode tree,\nnow with layout: Layout\n(x, y, w, h) filled in"]
+    P -.- PN["SDL surfaces/textures painted\nto the window -- no new tree"]
+
+    classDef note fill:#222,stroke:#888,stroke-dasharray: 4 2,color:#ccc;
+    class WN,TN,DN,STN,LN,FN,PN note
 ```
 
 1. **Network fetch** — [`src/network/network.c`](../../../src/network/network.c)
