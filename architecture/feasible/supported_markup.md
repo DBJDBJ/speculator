@@ -1,5 +1,5 @@
 ---
-version: 0.8
+version: 0.9
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -73,7 +73,8 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 26 | pre, code, blockquote | <b class="dbj_doing"></b> | `blockquote` gets a left border, indent and muted colour; `pre` gets a padded, bordered background box; `code` is an inline padded background span -- all three still wrap and reflow like normal text: no monospace font (none is bundled in `assets/`) and no literal whitespace preservation (the tokenizer collapses runs of spaces/tabs/newlines before any per-tag logic sees them) |
 | 27 | small | <b class="dbj_done"></b> | inline, font-size scaled to 0.83x the parent's computed size |
 | 28 | nav, header, footer, main, section, article, aside | <b class="dbj_done"></b> | generic block container, same baseline as `div` -- no extra semantics needed for that |
-| 29 | svg, canvas, iframe, video, audio | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- just show the bounding box |
+| 29 | svg, canvas | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- bounding box is sized to the element's own `width`/`height` attributes (its real intrinsic size), falling back to the generic 300x150 replaced-element default when either is missing |
+| 30 | iframe, video, audio | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- just shows the generic 300x150 bounding box |
 
 
 ---

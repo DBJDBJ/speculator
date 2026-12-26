@@ -2,9 +2,25 @@
 #include "HTML/parser.h"
 #include "renderer/renderer.h"
 
+#include <stdlib.h>
+
 static int isStyle(const char *source, int offset)
 {
     return strncmp(source + offset, "style=\"", 7) == 0;
+}
+
+/* A plain HTML sizing attribute (svg/canvas's own "width"/"height",
+   not CSS): the leading run of digits, or fallback when the
+   attribute is absent or has no leading digits. */
+static int intrinsicSizeAttr(const TagNode *tag, char *name, int fallback)
+{
+    char *value = getFromHashmap(tag->attributes, name);
+    if (!value)
+        return fallback;
+
+    char *end = nullptr;
+    long parsed = strtol(value, &end, 10);
+    return (end != value && parsed > 0) ? (int)parsed : fallback;
 }
 
 static double computedFontSize(const TagNode *tag)
@@ -227,8 +243,20 @@ void parseStyle(TagNode *tag)
         tag->style.border = makeCSSLength(1, CSS_PX);
         tag->style.background = (SDL_Color){240, 240, 240, 255};
     }
-    else if (tag->name && (strcasecmp(tag->name, "svg") == 0 || strcasecmp(tag->name, "canvas") == 0 ||
-                           strcasecmp(tag->name, "iframe") == 0 || strcasecmp(tag->name, "video") == 0 ||
+    else if (tag->name && (strcasecmp(tag->name, "svg") == 0 || strcasecmp(tag->name, "canvas") == 0))
+    {
+        // No embedded-content rendering of any kind (architecture/feasible/supported_markup.md,
+        // uid 29), but unlike img's fetched content, both elements declare their
+        // own size right on the tag: their "width"/"height" HTML attributes give
+        // the box its real intrinsic dimensions, falling back to the generic
+        // replaced-element default (300x150, also both elements' own spec
+        // default) when either attribute is missing.
+        tag->style.width = makeCSSLength(intrinsicSizeAttr(tag, "width", 300), CSS_PX);
+        tag->style.height = makeCSSLength(intrinsicSizeAttr(tag, "height", 150), CSS_PX);
+        tag->style.border = makeCSSLength(1, CSS_PX);
+        tag->style.background = (SDL_Color){240, 240, 240, 255};
+    }
+    else if (tag->name && (strcasecmp(tag->name, "iframe") == 0 || strcasecmp(tag->name, "video") == 0 ||
                            strcasecmp(tag->name, "audio") == 0))
     {
         // No embedded-content rendering of any kind (architecture/feasible/supported_markup.md,
