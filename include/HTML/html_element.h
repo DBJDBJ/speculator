@@ -1,7 +1,7 @@
 #ifndef HTML_ELEMENT_H
 #define HTML_ELEMENT_H
 
-/* Roadmap step 1 of architecture/feasible/html_element.md: the tagged
+/* Roadmap step 1 of architecture/feasible/html_element/html_element.md: the tagged
    union that step 3 onward migrates every tag->name dispatch chain
    (CSS/style.c, CSS/selectors.c, CSS/parser.c, HTML/layout.c,
    HTML/serialize.c, HTML/parser.c, renderer/page.c, browser/events.c)
@@ -33,7 +33,7 @@ static_assert(sizeof("blockquote") <= sizeof(((HtmlTagName *)0)->data),
 #define HTML_TAG_NAME_LITERAL(s_) ((HtmlTagName){.size_ = 16, .data = "" s_ ""})
 
 /* One value per tag name any of the eight files above special-cases
-   today (architecture/feasible/html_element.md's Context section),
+   today (architecture/feasible/html_element/html_element.md's Context section),
    plus UNKNOWN for every tag that falls through to the same default
    block/flow styling already -- most tags. No default case is ever
    allowed in a switch on this enum: a kind nothing handles yet must
@@ -86,7 +86,7 @@ typedef enum : unsigned short
 
 static_assert(sizeof(HtmlElementEnum) == sizeof(unsigned short),
               "HtmlElementEnum's underlying size changed -- "
-              "architecture/feasible/html_element.md assumes unsigned short");
+              "architecture/feasible/html_element/html_element.md assumes unsigned short");
 
 /* kind plus a payload arm only for kinds that carry data beyond their
    identity: img and svg (the real decoded content and pixel size
@@ -123,11 +123,11 @@ typedef struct HtmlElement
 
 /* A union arm that quietly grows past this budget is a build break
    here, not something found later by measuring -- see
-   architecture/feasible/html_element.md's Architecture section. */
+   architecture/feasible/html_element/html_element.md's Architecture section. */
 static_assert(sizeof(HtmlElement) <= 32,
               "HtmlElement grew past its budget -- "
               "rethink before adding another union arm "
-              "(see architecture/feasible/html_element.md)");
+              "(see architecture/feasible/html_element/html_element.md)");
 
 DBJ_MAKERESULT_DECL(HtmlElement, HtmlElement);
 typedef HtmlElementResult Html_element_return_t;

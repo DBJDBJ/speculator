@@ -340,7 +340,7 @@ static char *extractNextInlineSvgSource(const char **cursor)
    pulls out its original text (self-closing children and all) and
    SDL_image's bundled nanosvg decoder rasterizes it directly, no
    network fetch involved. svg's box size itself (uid 29,
-   architecture/feasible/supported_markup.md) already comes from the
+   architecture/feasible/supported_markup/supported_markup.md) already comes from the
    element's own width/height attributes regardless of this flag; this
    only decides whether that box also gets real content painted into
    it, the same renderLayout()-side lazy texture conversion as

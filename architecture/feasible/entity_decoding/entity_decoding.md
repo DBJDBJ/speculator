@@ -18,7 +18,7 @@ uid: 2026-12-26-entity-decoding
 
 This table, in this file, is the record of which HTML character references `decodeEntities()` (`src/HTML/parser.c`) decodes, and to what extent. Implemented in text nodes only, not attribute values. An unrecognized named reference, or a malformed one missing its terminating `;`, is left exactly as written rather than decoded.
 
-Status column uses the shared markup and colours from [dbj_statuses.md](../dbj_statuses.md): `yes` → done, `no` → tbd, `partial` → doing.
+Status column uses the shared markup and colours from [dbj_statuses.md](../../dbj_statuses.md): `yes` → done, `no` → tbd, `partial` → doing.
 
 <style>
 b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }

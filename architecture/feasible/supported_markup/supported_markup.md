@@ -35,7 +35,7 @@ https://method.dbj.org/
 
 ## Tag table
 
-Status column uses the shared markup and colours from [dbj_statuses.md](../dbj_statuses.md): `yes` → done, `no` → tbd, `partial` → doing.
+Status column uses the shared markup and colours from [dbj_statuses.md](../../dbj_statuses.md): `yes` → done, `no` → tbd, `partial` → doing.
 
 <style>
 b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }
@@ -77,7 +77,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 30 | canvas, iframe, video, audio | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- `canvas`'s own `width`/`height` attributes still size its box (uid 29's reasoning), `iframe`/`video`/`audio` just show the generic 300x150 bounding box; unlike `img`/`svg`, `render_images = true` changes nothing here -- `canvas` has no markup or fetchable content to decode, only a scripting API nothing here executes, and the other three are out of scope for now regardless |
 | 31 | details, summary | <b class="dbj_doing"></b> | generic block container, same baseline as `div` -- no extra semantics needed, same reasoning as uid 28; no disclosure triangle yet, unlike `li`'s marker glyph (uid 20) this one is still to be implemented, not out of scope |
 
-HTML entity decoding (`&amp;`, `&#NNN;`, ...) is tracked separately in [entity_decoding.md](entity_decoding.md), since it isn't a tag.
+HTML entity decoding (`&amp;`, `&#NNN;`, ...) is tracked separately in [entity_decoding.md](../entity_decoding/entity_decoding.md), since it isn't a tag.
 
 
 ---

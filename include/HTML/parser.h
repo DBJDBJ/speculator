@@ -56,7 +56,7 @@ typedef struct TagNode{
        conversion src/HTML/inline_layout.c already does per word. */
     SDL_Surface* imageSurface;
     SDL_Texture* imageTexture;
-    /* Roadmap step 2 of architecture/feasible/html_element.md: built
+    /* Roadmap step 2 of architecture/feasible/html_element/html_element.md: built
        once per TagNode, in buildDOM (src/HTML/parser.c), from the
        `name` string above -- both present, side by side, until a
        later step migrates a dispatch site to switch on element.enum_

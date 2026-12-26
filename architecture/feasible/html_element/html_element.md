@@ -24,7 +24,7 @@ next starts, rather than one large rewrite:
 1. Add `html_element.h` and `Html_element_return_t`, unused by
    anything yet — compiles standalone.
 2. Build the `HtmlElement` once per `TagNode`, in `buildDOM`
-   ([parser.c](../../src/HTML/parser.c)), alongside the existing
+   ([parser.c](../../../src/HTML/parser.c)), alongside the existing
    `name` string (both present, nothing downstream changed yet).
 3. Migrate `CSS/style.c` first — it has the densest, most duplicated
    `tag->name` dispatch today — to switch on `element.kind`.
@@ -34,7 +34,7 @@ next starts, rather than one large rewrite:
    attribute lookups still want the raw tag text).
 
 Status column uses the shared markup and colours from
-[dbj_statuses.md](../dbj_statuses.md). Every step starts `t.b.d.`;
+[dbj_statuses.md](../../dbj_statuses.md). Every step starts `t.b.d.`;
 this table, not the prose above, is the record of progress.
 
 <style>
@@ -46,9 +46,9 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | uid | step | status | comment |
 |---|---|---|---|
 | 1 | Add `html_element.h` and `Html_element_return_t`, unused by anything yet | <b class="dbj_done"></b> | `include/HTML/html_element.h` + `src/HTML/html_element.c`: `HtmlElementEnum`, `HtmlElement`, both `static_assert`s, `Html_element_return_t`, `htmlElementFromName()`, and `HtmlTagName` (`dbj_str.h`'s `DEFINE_DBJSTR_TYPE`, now carrying its own `size_` field — a change made to `dbj_str.h` itself, and propagated to its other users, `dbj_hash_key.h` and `dbj_hash_string.h`) for the name table; compiles standalone, nothing calls it yet |
-| 2 | Build the `HtmlElement` once per `TagNode`, in `buildDOM` | <b class="dbj_done"></b> | `TagNode` gains `HtmlElement element;` ([parser.h](../../include/HTML/parser.h)); `buildDOM` ([parser.c](../../src/HTML/parser.c)) calls `htmlElementFromName(tag->name)` right after `parseTag`, for every tag including text nodes (which leave it at `HTML_ELEMENT_UNKNOWN`, same as any unrecognized tag); `name` untouched, nothing downstream reads `element` yet; verified with a temporary log dump against `box_model.html` (`div`→`UNKNOWN`, `img`→`IMG`, `svg`→`SVG`, `canvas`→`CANVAS`, `!DOCTYPE`→`DOCTYPE`, ...) |
-| 3 | Migrate `CSS/style.c` to switch on `element.kind` | <b class="dbj_done"></b> | the 27-branch `tag->name` `if`/`else if` chain in `parseStyle` ([style.c](../../src/CSS/style.c)) replaced by one `switch (tag->element.enum_)`, no `default`, every `HtmlElementEnum` value a case (grouped tags, e.g. `b`/`strong`, keep one shared case body via fallthrough); confirmed exhaustive with a standalone `-Wswitch-enum -Werror` compile (the main `Makefile` doesn't pass that flag); verified with a temporary log dump of the resulting computed style against the bundled test pages -- `h1`/`h2` font sizes, `canvas`/`svg` intrinsic sizing, `img`'s placeholder fallback, and plain tags' defaults all unchanged |
-| 4 | Migrate the remaining seven files, one at a time | <b class="dbj_done"></b> | five files had genuine `tag->name` kind-dispatch migrated to `tag->element.enum_`: [page.c](../../src/renderer/page.c) (hover-link check), [layout.c](../../src/HTML/layout.c) (`br` line-break), [events.c](../../src/browser/events.c) (two link-hit-test sites), [parser.c](../../src/HTML/parser.c) (`collectStylesheet`, `collectImageSize`, `collectInlineSvgContent`, `updateTitle`), [serialize.c](../../src/HTML/serialize.c) (`isLinkedStylesheet`, `isStylesheetLink`, `hasChildNamed`→`hasChildElement`, `containsTagNamed`→`containsTagElement`, and `appendParsedElement`/`serializeParsedHTML`'s `style`/`html`/`head`/`body` checks); two listed files turned out to have no migration target and were deliberately left as-is: `CSS/selectors.c`'s `applyCSOMtoDOM` and `CSS/parser.c`'s duplicate-block merge compare a DOM tag's name against arbitrary CSS selector/rule text, not a fixed `HtmlElementEnum` kind, so collapsing many distinct names to one `UNKNOWN` case would wrongly match unrelated tags; `parser.c`'s `closingParent` (matching a closing tag to the right open-tag stack frame) has the same problem, as does `serialize.c`'s generic `name[0] == '!'` doctype-style check, which is already more general than one enum value; confirmed with a non-trivial end-to-end test of the real `Ctrl+Shift+C` → `serializeParsedHTML` pipeline against both a fully-wrapped page (`flex_layout.html`) and a wrapper-less fragment page -- the fragment run surfaced a pre-existing, unrelated `buildDOM` defect (a root-level `<title>` with no enclosing `<head>`/`<html>` swallows its following siblings as children), confirmed via `git stash`/rebuild-at-step-2/re-run/`git stash pop` to reproduce byte-for-byte identically before this migration existed, so it's flagged here, not fixed, and not a regression |
+| 2 | Build the `HtmlElement` once per `TagNode`, in `buildDOM` | <b class="dbj_done"></b> | `TagNode` gains `HtmlElement element;` ([parser.h](../../../include/HTML/parser.h)); `buildDOM` ([parser.c](../../../src/HTML/parser.c)) calls `htmlElementFromName(tag->name)` right after `parseTag`, for every tag including text nodes (which leave it at `HTML_ELEMENT_UNKNOWN`, same as any unrecognized tag); `name` untouched, nothing downstream reads `element` yet; verified with a temporary log dump against `box_model.html` (`div`→`UNKNOWN`, `img`→`IMG`, `svg`→`SVG`, `canvas`→`CANVAS`, `!DOCTYPE`→`DOCTYPE`, ...) |
+| 3 | Migrate `CSS/style.c` to switch on `element.kind` | <b class="dbj_done"></b> | the 27-branch `tag->name` `if`/`else if` chain in `parseStyle` ([style.c](../../../src/CSS/style.c)) replaced by one `switch (tag->element.enum_)`, no `default`, every `HtmlElementEnum` value a case (grouped tags, e.g. `b`/`strong`, keep one shared case body via fallthrough); confirmed exhaustive with a standalone `-Wswitch-enum -Werror` compile (the main `Makefile` doesn't pass that flag); verified with a temporary log dump of the resulting computed style against the bundled test pages -- `h1`/`h2` font sizes, `canvas`/`svg` intrinsic sizing, `img`'s placeholder fallback, and plain tags' defaults all unchanged |
+| 4 | Migrate the remaining seven files, one at a time | <b class="dbj_done"></b> | five files had genuine `tag->name` kind-dispatch migrated to `tag->element.enum_`: [page.c](../../../src/renderer/page.c) (hover-link check), [layout.c](../../../src/HTML/layout.c) (`br` line-break), [events.c](../../../src/browser/events.c) (two link-hit-test sites), [parser.c](../../../src/HTML/parser.c) (`collectStylesheet`, `collectImageSize`, `collectInlineSvgContent`, `updateTitle`), [serialize.c](../../../src/HTML/serialize.c) (`isLinkedStylesheet`, `isStylesheetLink`, `hasChildNamed`→`hasChildElement`, `containsTagNamed`→`containsTagElement`, and `appendParsedElement`/`serializeParsedHTML`'s `style`/`html`/`head`/`body` checks); two listed files turned out to have no migration target and were deliberately left as-is: `CSS/selectors.c`'s `applyCSOMtoDOM` and `CSS/parser.c`'s duplicate-block merge compare a DOM tag's name against arbitrary CSS selector/rule text, not a fixed `HtmlElementEnum` kind, so collapsing many distinct names to one `UNKNOWN` case would wrongly match unrelated tags; `parser.c`'s `closingParent` (matching a closing tag to the right open-tag stack frame) has the same problem, as does `serialize.c`'s generic `name[0] == '!'` doctype-style check, which is already more general than one enum value; confirmed with a non-trivial end-to-end test of the real `Ctrl+Shift+C` → `serializeParsedHTML` pipeline against both a fully-wrapped page (`flex_layout.html`) and a wrapper-less fragment page -- the fragment run surfaced a pre-existing, unrelated `buildDOM` defect (a root-level `<title>` with no enclosing `<head>`/`<html>` swallows its following siblings as children), confirmed via `git stash`/rebuild-at-step-2/re-run/`git stash pop` to reproduce byte-for-byte identically before this migration existed, so it's flagged here, not fixed, and not a regression |
 | 5 | Retire the `name`-string dispatch pattern | <b class="dbj_done"></b> | re-ran the Context section's `grep -rn 'strcasecmp(.*->name\|strcmp(.*->name'` across `src/`/`include/` after step 4: the only hits left are the three already-excluded sites (`CSS/selectors.c`'s `applyCSOMtoDOM`, `CSS/parser.c`'s duplicate-block merge, `parser.c`'s `closingParent`), confirming no tag-kind dispatch via `tag->name` string comparison remains anywhere; `serialize.c`'s generic `name[0] == '!'` check and the separate `DBJ_IS_VOID_TAG` macro are unchanged, as decided in step 4; `name` itself stays on `TagNode` for these, plus serialization and attribute lookups |
 
 - [HTML element as a tagged union](#html-element-as-a-tagged-union)
@@ -80,7 +80,7 @@ sizeable refactor (see [Roadmap](#roadmap)), not a drop-in one.
 
 ## Context
 
-[`TagNode`](../../include/HTML/parser.h) is one flat struct shared by
+[`TagNode`](../../../include/HTML/parser.h) is one flat struct shared by
 every tag: identity is a runtime `char *name` string, and every
 tag-specific field any tag might ever need lives on the struct
 regardless of which tag it is — `attr_href`, `attr_id`, `attr_class`,
@@ -107,11 +107,11 @@ src/HTML/parser.c
 Eight files, 33 call sites, each its own `if`/`else if` chain on the
 same string. Adding or changing a tag's behavior — this session's
 `img`/`svg` bounding-box and content rendering,
-[supported_markup.md](supported_markup.md) uids 23, 29, 30 — means
+[supported_markup.md](../supported_markup/supported_markup.md) uids 23, 29, 30 — means
 finding and editing several of these chains by hand, and nothing
 catches one left unedited. The only place anything like a tag
 taxonomy already exists is
-[`DBJ_IS_VOID_TAG`](../../include/HTML/utils.h), and that only
+[`DBJ_IS_VOID_TAG`](../../../include/HTML/utils.h), and that only
 answers one narrow question (is this tag void), not "what kind of tag
 is this" or "what data does this kind legitimately carry."
 
@@ -145,7 +145,7 @@ flowchart TB
   value for every tag that falls through to the same default
   block/flow styling already — most tags, per `style.c`'s
   default-before-the-if/else-chain pattern (see
-  [supported_markup.md](supported_markup.md) uid 31's note on `nav`,
+  [supported_markup.md](../supported_markup/supported_markup.md) uid 31's note on `nav`,
   `header`, `footer`, `details`, `summary`).
 - `typedef struct HtmlElement { HtmlElementEnum kind; union { ... } }
   HtmlElement;` — the union has an arm only for kinds that carry extra
@@ -158,7 +158,7 @@ flowchart TB
   `sizeof(HtmlElement)`, the same compile-time size pin the worked
   example below (`DBJ Synopsis`) puts on `html_kind` and `str256`, and
   the same pattern already used for `DBJ_HASHMAP_SLOTS` in
-  [`dbj_make_hashmap.h`](../../corelib/dbj_hashmap/dbj_make_hashmap.h)
+  [`dbj_make_hashmap.h`](../../../corelib/dbj_hashmap/dbj_make_hashmap.h)
   — so a union arm that quietly grows past what every `TagNode` should
   pay for is a build break, caught at the declaration, not found later
   by measuring.

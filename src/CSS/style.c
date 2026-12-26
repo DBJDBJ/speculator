@@ -84,7 +84,7 @@ void parseStyle(TagNode *tag)
     tag->style.paddingtop = makeCSSLength(0, CSS_PX);
     tag->style.paddingbottom = makeCSSLength(0, CSS_PX);
 
-    // Roadmap step 3 of architecture/feasible/html_element.md: switches
+    // Roadmap step 3 of architecture/feasible/html_element/html_element.md: switches
     // on tag->element.enum_ (built once per TagNode in buildDOM,
     // src/HTML/parser.c) instead of repeating a tag->name strcasecmp
     // chain. No default case: -Wswitch-enum makes a kind nothing here
@@ -227,7 +227,7 @@ void parseStyle(TagNode *tag)
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
     case HTML_ELEMENT_IMG:
-        // No actual image rendering yet (architecture/feasible/supported_markup.md,
+        // No actual image rendering yet (architecture/feasible/supported_markup/supported_markup.md,
         // uid 23): collectImageSize() in parser.c already read the real decoded
         // size into imagePixelWidth/imagePixelHeight when render_images is on in
         // speculator.ini. Fall back to the generic replaced-element placeholder
@@ -239,7 +239,7 @@ void parseStyle(TagNode *tag)
         break;
     case HTML_ELEMENT_SVG:
     case HTML_ELEMENT_CANVAS:
-        // No embedded-content rendering of any kind (architecture/feasible/supported_markup.md,
+        // No embedded-content rendering of any kind (architecture/feasible/supported_markup/supported_markup.md,
         // uid 29), but unlike img's fetched content, both elements declare their
         // own size right on the tag: their "width"/"height" HTML attributes give
         // the box its real intrinsic dimensions, falling back to the generic
@@ -253,7 +253,7 @@ void parseStyle(TagNode *tag)
     case HTML_ELEMENT_IFRAME:
     case HTML_ELEMENT_VIDEO:
     case HTML_ELEMENT_AUDIO:
-        // No embedded-content rendering of any kind (architecture/feasible/supported_markup.md,
+        // No embedded-content rendering of any kind (architecture/feasible/supported_markup/supported_markup.md,
         // uid 29): the CSS default-replaced-element size (300x150) stands in for
         // whatever content would normally size the box, so it still shows as a box.
         tag->style.width = makeCSSLength(300, CSS_PX);
