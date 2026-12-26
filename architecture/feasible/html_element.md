@@ -22,6 +22,7 @@ uid: 2026-12-26-html-element
   - [Architecture](#architecture)
   - [Roadmap](#roadmap)
   - [Consequences](#consequences)
+- [DBJ Synopsis](#dbj-synopsis)
 
 ## Decision and reason
 
@@ -118,6 +119,14 @@ flowchart TB
   `Html_element_return_t` the same `DBJ_RESULT_OK` /
   `DBJ_RESULT_ERR` / `DBJ_RESULT_FATAL` shape every other result type
   in this codebase already uses.
+- A `static_assert` on `HtmlElementKind`'s underlying size and on
+  `sizeof(HtmlElement)`, the same compile-time size pin the worked
+  example below (`DBJ Synopsis`) puts on `html_kind` and `str256`, and
+  the same pattern already used for `DBJ_HASHMAP_SLOTS` in
+  [`dbj_make_hashmap.h`](../../corelib/dbj_hashmap/dbj_make_hashmap.h)
+  — so a union arm that quietly grows past what every `TagNode` should
+  pay for is a build break, caught at the declaration, not found later
+  by measuring.
 
 `TagNode` keeps `name` (the tokenizer still reads raw text) but gains
 one `HtmlElement element;`, built once when the tag is recognized;
@@ -164,6 +173,134 @@ schedule when the roadmap starts.
   migration elsewhere in the codebase; needs its own sequencing once
   started, not bundled into unrelated feature work.
 
+
+# DBJ Synopsis
+
+This version uses the C23 features that do real work here:
+
+```c
+// html_node.c — gcc-15 -std=c23 -Wall -Wextra -Werror html_node.c
+#if !__has_include("dbj_str.h")                 // C23: __has_include
+#error "dbj_str.h not found"
+#endif
+
+#include <stdint.h>
+#include <stddef.h>                            // unreachable()
+#include <stdio.h>
+#include "dbj_str.h"
+
+constexpr size_t STR_SZ = 256;                 // C23: constexpr object
+DEFINE_DBJSTR_TYPE(str256, STR_SZ)
+static_assert(sizeof(str256) == STR_SZ);       // C23: keyword, no message
+
+/* C23: storage class in compound literal — one static 256-byte buffer per call site */
+#define S256(lit) str256_create((static const unsigned char[STR_SZ]){ lit })
+// pay attention to this essential macro
+#define CSTR(s)   ((const char *)(s).data)
+#define countof(a) (sizeof(a) / sizeof((a)[0]))
+
+typedef enum html_kind : uint8_t {             // C23: fixed underlying type
+    HTML_ELEMENT = 0,
+    HTML_TEXT,
+    HTML_COMMENT,
+} html_kind;
+
+static_assert(sizeof(html_kind) == 1);
+
+typedef struct html_attr { str256 name, value; } html_attr;
+
+typedef struct html_node html_node;
+
+struct html_node {
+    html_kind kind;
+    union {
+        struct {
+            str256           tag;
+            const html_attr *attrs;    size_t attr_count;
+            const html_node *children; size_t child_count;
+        } element;
+        struct { str256 text; } text;
+        struct { str256 text; } comment;
+    };
+};
+
+/* C23: [[nodiscard]], [[unsequenced]] (pure, no side effects) */
+[[nodiscard, unsequenced]] static inline html_node
+html_element(str256 tag,
+             const html_attr *attrs, size_t na,
+             const html_node *kids,  size_t nk)
+{
+    return (html_node){ .kind = HTML_ELEMENT,
+        .element = { tag, attrs, na, kids, nk } };
+}
+
+[[nodiscard, unsequenced]] static inline html_node html_text(str256 s)
+{ return (html_node){ .kind = HTML_TEXT, .text = { s } }; }
+
+[[nodiscard, unsequenced]] static inline html_node html_comment(str256 s)
+{ return (html_node){ .kind = HTML_COMMENT, .comment = { s } }; }
+
+/* n[static 1]: caller must pass non-null */
+static void html_print(const html_node n[static 1], FILE *out)
+{
+    switch (n->kind) {                         // no default: -Wswitch checks exhaustiveness
+    case HTML_ELEMENT:
+        fprintf(out, "<%s", CSTR(n->element.tag));
+        for (size_t i = 0; i < n->element.attr_count; ++i)
+            fprintf(out, " %s=\"%s\"",
+                    CSTR(n->element.attrs[i].name),
+                    CSTR(n->element.attrs[i].value));
+        fputc('>', out);
+        for (size_t i = 0; i < n->element.child_count; ++i)
+            html_print(&n->element.children[i], out);
+        fprintf(out, "</%s>", CSTR(n->element.tag));
+        return;
+    case HTML_TEXT:
+        fputs(CSTR(n->text.text), out);
+        return;
+    case HTML_COMMENT:
+        fprintf(out, "<!--%s-->", CSTR(n->comment.text));
+        return;
+    }
+    unreachable();                             // C23: <stddef.h>
+}
+
+int main(void)
+{
+    /* C23: u8"" literals are unsigned char — same as dbjs_tr data */
+    const html_attr attrs[] = { { S256(u8"class"), S256(u8"greeting") } };
+    const html_node kids[]  = { html_text(S256(u8"Hello")),
+                                html_comment(S256(u8" note ")) };
+    const html_node body[]  = { html_element(S256(u8"p"),
+                                    attrs, countof(attrs),
+                                    kids,  countof(kids)) };
+
+    const auto div = html_element(S256(u8"div"),          // C23: auto
+                                  nullptr, 0,             // C23: nullptr
+                                  body, countof(body));
+
+    html_print(&div, stdout); // <div><p class="greeting">Hello<!-- note --></p></div>
+    putchar('\n');
+}
+```
+
+**C23 features used:** `__has_include`, `constexpr` objects, `static_assert` without a message, an enum with a fixed underlying type, the `[[nodiscard]]` and `[[unsequenced]]` attributes, a storage-class specifier inside a compound literal, `u8""` literals as `unsigned char`, `auto` type inference, `nullptr` and `unreachable()`.
+
+**Left out because they add nothing here:**
+- `#embed`, `_BitInt`, `<stdbit.h>`, `<stdckdint.h>` and `typeof`
+- `defer`, which GCC 15 doesn't have
+- `_Countof`, which is C2y and arrives in GCC 16
+
+**Things to check when you compile:**
+- `static` inside `S256` means each call site has one fixed buffer. That's fine here because `str256_create` copies the bytes out.
+- I'm least sure that GCC 15 accepts `[[unsequenced]]`. If it complains, drop that attribute and keep `[[nodiscard]]`.
+
+I haven't compiled this here.
+
+
+
 ---
+
+
 
 (c) 2026 by dbj@dbj.org | MIT license
