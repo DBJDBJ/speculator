@@ -109,7 +109,7 @@ typedef struct
 /* Truncates what does not fit, as the value-side fillers do. */
 [[nodiscard]] static inline HashKey hash_key_string(const char *text)
 {
-    HashKey result = {.kind = KT_STRING, .str = {}};
+    HashKey result = {.kind = KT_STRING, .str = {.size_ = sizeof(result.str.data)}};
     size_t length = strlen(text);
     if (length > sizeof(result.str.data))
     {

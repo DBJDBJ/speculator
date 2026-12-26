@@ -1,11 +1,26 @@
 #pragma once
 
+// pay attention to this essential macro
+#define DBJ_CSTR(s)   ((const char *)(s).data)
+
 /*
+Length: it isn't stored, so you need strlen((char *)x.data) at runtime.
 
 DBJ String Type Definition
 ```c
-#define dbjstr( sz ) struct { unsigned char data[sz]; }
+#define dbjstr( sz ) struct { size_t size_; unsigned char data[sz]; }
 typedef dbjstr(256) str256;
+
+// for literals it is easy and fast -- but size_ is on you: a raw
+// compound literal does not go through name##_create, so nothing sets
+// it for you.
+static_assert(sizeof(__FILE__) <= sizeof(((str256*)0)->data));
+str256 me_literal = { .size_ = 256, .data = __FILE__ };
+
+#define str256_literal(s_) ((str256){ .size_ = 256, .data = "" s_ "" })
+
+str256 b = str256_literal("Hello");
+b = me_literal;   // struct assignment copies the whole array
 
 ```
 
@@ -15,18 +30,25 @@ This implementation adheres to the principle of generating standard operations t
 ensuring type safety via `static` array constraints and maintaining a functional (non-OOP) data flow.
 
 */
+#include <stddef.h>
 #include <string.h>
 
 #define DEFINE_DBJSTR_TYPE(name, sz)                                             \
     typedef struct                                                               \
     {                                                                            \
+        size_t        size_;                                                    \
         unsigned char data[sz];                                                  \
     } name;                                                                      \
                                                                                  \
-    /* Create: Factory method with static constraint */                          \
+    /* Create: Factory method with static constraint. size_ is set here,         \
+       once, to sz -- every instance of this type carries its own               \
+       capacity rather than making every caller know the type name to           \
+       find it out. A raw compound literal bypassing this factory (see          \
+       str256_literal above) must set size_ itself or leave it                  \
+       indeterminate. */                                                        \
     static inline name name##_create(const unsigned char src[static sz])         \
     {                                                                            \
-        name s;                                                                  \
+        name s = {.size_ = sz};                                                 \
         memcpy(s.data, src, sz);                                                 \
         return s;                                                                \
     }                                                                            \

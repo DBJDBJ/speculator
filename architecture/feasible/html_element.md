@@ -16,11 +16,46 @@ uid: 2026-12-26-html-element
 
 <h1> HTML element as a tagged union </h1>
 
+## Roadmap
+
+Migrate one pipeline stage at a time, each kept buildable before the
+next starts, rather than one large rewrite:
+
+1. Add `html_element.h` and `Html_element_return_t`, unused by
+   anything yet — compiles standalone.
+2. Build the `HtmlElement` once per `TagNode`, in `buildDOM`
+   ([parser.c](../../src/HTML/parser.c)), alongside the existing
+   `name` string (both present, nothing downstream changed yet).
+3. Migrate `CSS/style.c` first — it has the densest, most duplicated
+   `tag->name` dispatch today — to switch on `element.kind`.
+4. Migrate the remaining seven files, one at a time.
+5. Only once every site is migrated: retire the `name`-string
+   dispatch pattern. `name` itself stays (serialization, debugging,
+   attribute lookups still want the raw tag text).
+
+Status column uses the shared markup and colours from
+[dbj_statuses.md](../dbj_statuses.md). Every step starts `t.b.d.`;
+this table, not the prose above, is the record of progress.
+
+<style>
+b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }
+b.dbj_tbd { background:#f4a6a6; } b.dbj_doing { background:#f7e27a; } b.dbj_done { background:#a8dca8; } b.dbj_none { background:#fff; }
+b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; } b.dbj_done::before { content:"done"; } b.dbj_none::before { content:"none"; }
+</style>
+
+| uid | step | status | comment |
+|---|---|---|---|
+| 1 | Add `html_element.h` and `Html_element_return_t`, unused by anything yet | <b class="dbj_done"></b> | `include/HTML/html_element.h` + `src/HTML/html_element.c`: `HtmlElementEnum`, `HtmlElement`, both `static_assert`s, `Html_element_return_t`, `htmlElementFromName()`, and `HtmlTagName` (`dbj_str.h`'s `DEFINE_DBJSTR_TYPE`, now carrying its own `size_` field — a change made to `dbj_str.h` itself, and propagated to its other users, `dbj_hash_key.h` and `dbj_hash_string.h`) for the name table; compiles standalone, nothing calls it yet |
+| 2 | Build the `HtmlElement` once per `TagNode`, in `buildDOM` | <b class="dbj_tbd"></b> | alongside the existing `name` string, both present |
+| 3 | Migrate `CSS/style.c` to switch on `element.kind` | <b class="dbj_tbd"></b> | densest, most duplicated `tag->name` dispatch today |
+| 4 | Migrate the remaining seven files, one at a time | <b class="dbj_tbd"></b> | selectors.c, layout.c, serialize.c, page.c, events.c, parser.c, CSS/parser.c |
+| 5 | Retire the `name`-string dispatch pattern | <b class="dbj_tbd"></b> | only once every site above is migrated; `name` itself stays |
+
 - [HTML element as a tagged union](#html-element-as-a-tagged-union)
+  - [Roadmap](#roadmap)
   - [Decision and reason](#decision-and-reason)
   - [Context](#context)
   - [Architecture](#architecture)
-  - [Roadmap](#roadmap)
   - [Consequences](#consequences)
 - [DBJ Synopsis](#dbj-synopsis)
 
@@ -33,7 +68,7 @@ together with its own result type, `Html_element_return_t`, built from
 operations that construct an `HtmlElement` from a tag name and its
 attributes and can fail.
 
-`HtmlElement` carries a `HtmlElementKind` enum tag and a payload
+`HtmlElement` carries a `HtmlElementEnum` enum tag and a payload
 `union` holding only the fields a given kind actually needs. Every
 place that currently branches on `tag->name` switches on that enum
 instead, exhaustively, with no `default` case, so `-Wswitch-enum`
@@ -94,7 +129,7 @@ flowchart TB
     end
 
     subgraph proposed["Proposed: tagged union, exhaustive switch"]
-        HE["HtmlElement\nkind: HtmlElementKind\nunion { img; svg; canvas; ... }"]
+        HE["HtmlElement\nkind: HtmlElementEnum\nunion { img; svg; canvas; ... }"]
         HE --> X1["style.c: switch (kind), no default"]
         HE --> X2["selectors.c: switch (kind), no default"]
         HE --> X3["layout.c: switch (kind), no default"]
@@ -104,22 +139,22 @@ flowchart TB
 
 `include/HTML/html_element.h` holds:
 
-- `enum : unsigned short HtmlElementKind { ... }` — one value per tag
+- `enum : unsigned short HtmlElementEnum { ... }` — one value per tag
   kind that needs special handling anywhere in the pipeline today
-  (`img`, `svg`, `canvas`, the void tags, ...), plus one `GENERIC`
+  (`img`, `svg`, `canvas`, the void tags, ...), plus one `UNKNOWN`
   value for every tag that falls through to the same default
   block/flow styling already — most tags, per `style.c`'s
   default-before-the-if/else-chain pattern (see
   [supported_markup.md](supported_markup.md) uid 31's note on `nav`,
   `header`, `footer`, `details`, `summary`).
-- `typedef struct HtmlElement { HtmlElementKind kind; union { ... } }
+- `typedef struct HtmlElement { HtmlElementEnum kind; union { ... } }
   HtmlElement;` — the union has an arm only for kinds that carry extra
-  data; `GENERIC` carries none.
+  data; `UNKNOWN` carries none.
 - `DBJ_MAKERESULT_DECL(HtmlElement, HtmlElement)`, giving
   `Html_element_return_t` the same `DBJ_RESULT_OK` /
   `DBJ_RESULT_ERR` / `DBJ_RESULT_FATAL` shape every other result type
   in this codebase already uses.
-- A `static_assert` on `HtmlElementKind`'s underlying size and on
+- A `static_assert` on `HtmlElementEnum`'s underlying size and on
   `sizeof(HtmlElement)`, the same compile-time size pin the worked
   example below (`DBJ Synopsis`) puts on `html_kind` and `str256`, and
   the same pattern already used for `DBJ_HASHMAP_SLOTS` in
@@ -133,41 +168,6 @@ one `HtmlElement element;`, built once when the tag is recognized;
 every site in the eight files above switches on `element.kind`
 instead of re-deriving the kind from `name` itself.
 
-## Roadmap
-
-Migrate one pipeline stage at a time, each kept buildable before the
-next starts, rather than one large rewrite:
-
-1. Add `html_element.h` and `Html_element_return_t`, unused by
-   anything yet — compiles standalone.
-2. Build the `HtmlElement` once per `TagNode`, in `buildDOM`
-   ([parser.c](../../src/HTML/parser.c)), alongside the existing
-   `name` string (both present, nothing downstream changed yet).
-3. Migrate `CSS/style.c` first — it has the densest, most duplicated
-   `tag->name` dispatch today — to switch on `element.kind`.
-4. Migrate the remaining seven files, one at a time.
-5. Only once every site is migrated: retire the `name`-string
-   dispatch pattern. `name` itself stays (serialization, debugging,
-   attribute lookups still want the raw tag text).
-
-Status column uses the shared markup and colours from
-[dbj_statuses.md](../dbj_statuses.md). Every step starts `t.b.d.`;
-this table, not the prose above, is the record of progress.
-
-<style>
-b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }
-b.dbj_tbd { background:#f4a6a6; } b.dbj_doing { background:#f7e27a; } b.dbj_done { background:#a8dca8; } b.dbj_none { background:#fff; }
-b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; } b.dbj_done::before { content:"done"; } b.dbj_none::before { content:"none"; }
-</style>
-
-| uid | step | status | comment |
-|---|---|---|---|
-| 1 | Add `html_element.h` and `Html_element_return_t`, unused by anything yet | <b class="dbj_tbd"></b> | compiles standalone |
-| 2 | Build the `HtmlElement` once per `TagNode`, in `buildDOM` | <b class="dbj_tbd"></b> | alongside the existing `name` string, both present |
-| 3 | Migrate `CSS/style.c` to switch on `element.kind` | <b class="dbj_tbd"></b> | densest, most duplicated `tag->name` dispatch today |
-| 4 | Migrate the remaining seven files, one at a time | <b class="dbj_tbd"></b> | selectors.c, layout.c, serialize.c, page.c, events.c, parser.c, CSS/parser.c |
-| 5 | Retire the `name`-string dispatch pattern | <b class="dbj_tbd"></b> | only once every site above is migrated; `name` itself stays |
-
 ## Consequences
 
 - A real refactor across eight files, not a contained addition —
@@ -177,11 +177,11 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
   `imageTexture`, ...) move into the union, so a `TagNode` for a tag
   that isn't `img`/`svg` no longer carries their weight.
 - Adding a new specially-handled tag becomes: add one
-  `HtmlElementKind` value and one union arm, then let
+  `HtmlElementEnum` value and one union arm, then let
   `-Wswitch-enum` with `-Werror` point at every `switch` that now
   needs a case — instead of grepping for every existing
   `strcasecmp(tag->name, ...)` chain and hoping none were missed.
-- No `default` case in any `switch` on `HtmlElementKind`, per this
+- No `default` case in any `switch` on `HtmlElementEnum`, per this
   repo's core coding principles — a missing case is a build break,
   not a silent runtime fallthrough.
 - Separate from, and does not block, the ongoing C23/`corelib`

@@ -69,7 +69,7 @@ typedef struct
 #define DBJ_HASH_STRING_FILLER(type_)                      \
     [[nodiscard]] static inline type_ type_##_fill(const char *text) \
     {                                                      \
-        type_ result = {0};                                \
+        type_ result = {.size_ = sizeof(result.data)};      \
         size_t length = strlen(text);                      \
         if (length > sizeof(result.data))                  \
         {                                                  \

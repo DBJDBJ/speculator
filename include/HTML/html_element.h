@@ -1,0 +1,142 @@
+#ifndef HTML_ELEMENT_H
+#define HTML_ELEMENT_H
+
+/* Roadmap step 1 of architecture/feasible/html_element.md: the tagged
+   union that step 3 onward migrates every tag->name dispatch chain
+   (CSS/style.c, CSS/selectors.c, CSS/parser.c, HTML/layout.c,
+   HTML/serialize.c, HTML/parser.c, renderer/page.c, browser/events.c)
+   onto. Unused by anything else yet -- this header and html_element.c
+   compile standalone; nothing under src/ constructs or switches on an
+   HtmlElement until a later step wires it in. */
+
+#include <dbj_result.h>
+#include <dbj_str.h>
+#include <SDL2/SDL.h>
+
+/* Longest name in html_element.c's name table is "blockquote", 10
+   bytes. 8 (textarea's and !doctype's own length, with no room left
+   for the NUL dbj_str.h's own note -- "Length: it isn't stored, so
+   you need strlen" -- relies on) isn't enough; 16 leaves a NUL and a
+   few bytes of slack without reaching for custom-element-sized
+   names, out of scope everywhere else in this codebase too. */
+DEFINE_DBJSTR_TYPE(HtmlTagName, 16)
+static_assert(sizeof("blockquote") <= sizeof(((HtmlTagName *)0)->data),
+              "a tag name longer than HtmlTagName turned up -- widen it");
+
+/* dbj_str.h's own str256_literal, sized for HtmlTagName: a tag name
+   literal, zero-padded (and so already NUL-terminated) to fill the
+   fixed buffer, built at the call site rather than through
+   HtmlTagName_create (which demands a full-size source array -- fine
+   for a runtime buffer, awkward for a 1-10 byte literal). size_ is
+   set here for the same reason name##_create sets it: every
+   HtmlTagName should carry its own capacity, this literal included. */
+#define HTML_TAG_NAME_LITERAL(s_) ((HtmlTagName){.size_ = 16, .data = "" s_ ""})
+
+/* One value per tag name any of the eight files above special-cases
+   today (architecture/feasible/html_element.md's Context section),
+   plus UNKNOWN for every tag that falls through to the same default
+   block/flow styling already -- most tags. No default case is ever
+   allowed in a switch on this enum: a kind nothing handles yet must
+   be a build break (-Wswitch-enum), not a silent fallthrough. */
+typedef enum : unsigned short
+{
+    HTML_ELEMENT_UNKNOWN = 0,
+    HTML_ELEMENT_A,
+    HTML_ELEMENT_HEAD,
+    HTML_ELEMENT_STYLE,
+    HTML_ELEMENT_SCRIPT,
+    HTML_ELEMENT_H1,
+    HTML_ELEMENT_H2,
+    HTML_ELEMENT_H3,
+    HTML_ELEMENT_H4,
+    HTML_ELEMENT_H5,
+    HTML_ELEMENT_H6,
+    HTML_ELEMENT_B,
+    HTML_ELEMENT_STRONG,
+    HTML_ELEMENT_P,
+    HTML_ELEMENT_BUTTON,
+    HTML_ELEMENT_SPAN,
+    HTML_ELEMENT_I,
+    HTML_ELEMENT_EM,
+    HTML_ELEMENT_U,
+    HTML_ELEMENT_TR,
+    HTML_ELEMENT_LI,
+    HTML_ELEMENT_HR,
+    HTML_ELEMENT_SMALL,
+    HTML_ELEMENT_INPUT,
+    HTML_ELEMENT_SELECT,
+    HTML_ELEMENT_TEXTAREA,
+    HTML_ELEMENT_LABEL,
+    HTML_ELEMENT_BLOCKQUOTE,
+    HTML_ELEMENT_PRE,
+    HTML_ELEMENT_CODE,
+    HTML_ELEMENT_IMG,
+    HTML_ELEMENT_SVG,
+    HTML_ELEMENT_CANVAS,
+    HTML_ELEMENT_IFRAME,
+    HTML_ELEMENT_VIDEO,
+    HTML_ELEMENT_AUDIO,
+    HTML_ELEMENT_LINK,
+    HTML_ELEMENT_HTML,
+    HTML_ELEMENT_BODY,
+    HTML_ELEMENT_TITLE,
+    HTML_ELEMENT_BR,
+    HTML_ELEMENT_DOCTYPE,
+} HtmlElementEnum;
+
+static_assert(sizeof(HtmlElementEnum) == sizeof(unsigned short),
+              "HtmlElementEnum's underlying size changed -- "
+              "architecture/feasible/html_element.md assumes unsigned short");
+
+/* kind plus a payload arm only for kinds that carry data beyond their
+   identity: img and svg (the real decoded content and pixel size
+   collectImageSize/collectInlineSvgContent in src/HTML/parser.c
+   already compute, once TagNode.element replaces TagNode.imageSurface
+   etc.) and canvas (its own width/height attributes). Every other
+   kind carries no payload -- UNKNOWN and the rest are pure identity. */
+typedef struct HtmlElement
+{
+    HtmlElementEnum enum_;
+    union
+    {
+        struct
+        {
+            int pixelWidth;
+            int pixelHeight;
+            SDL_Surface *surface;
+            SDL_Texture *texture;
+        } img;
+        struct
+        {
+            int pixelWidth;
+            int pixelHeight;
+            SDL_Surface *surface;
+            SDL_Texture *texture;
+        } svg;
+        struct
+        {
+            int width;
+            int height;
+        } canvas;
+    };
+} HtmlElement;
+
+/* A union arm that quietly grows past this budget is a build break
+   here, not something found later by measuring -- see
+   architecture/feasible/html_element.md's Architecture section. */
+static_assert(sizeof(HtmlElement) <= 32,
+              "HtmlElement grew past its budget -- "
+              "rethink before adding another union arm "
+              "(see architecture/feasible/html_element.md)");
+
+DBJ_MAKERESULT_DECL(HtmlElement, HtmlElement);
+typedef HtmlElementResult Html_element_return_t;
+
+/* The one place a tag name is mapped to its HtmlElementEnum -- every
+   site this roadmap migrates switches on the resulting kind instead
+   of repeating this mapping itself. Payload fields start zeroed;
+   filling img/svg/canvas's payload is a later step, done where that
+   data is already collected (src/HTML/parser.c). */
+Html_element_return_t htmlElementFromName(const char *name);
+
+#endif
