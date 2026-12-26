@@ -191,6 +191,7 @@ void freePage(Tab *tab)
 
 static void appendChild(TagNode *parent, TagNode *child)
 {
+    child->parent = parent;
     if (!parent->child)
     {
         parent->child = child;
@@ -393,7 +394,7 @@ static int updateTitle(Tab *tab, TagNode *parent)
 
 static TagNode *closingParent(TagNode *parent, const char *name)
 {
-    for (TagNode *node = parent; node && node->parent; node = node->parent)
+    for (TagNode *node = parent; node; node = node->parent)
     {
         if (node->name && name && !strcmp(node->name, name))
             return node->parent;
@@ -401,9 +402,34 @@ static TagNode *closingParent(TagNode *parent, const char *name)
     return parent;
 }
 
+/* A synthetic ancestor (html/head/body) buildDOM inserts below when
+   the source has none -- e.g. a page that starts straight with
+   <title> or <p>, with no wrapping <html>. Same shape and ownership
+   as a real parsed tag (name heap-allocated, freed by freeDOM), just
+   never backed by a token, so unlike a real tag it never goes through
+   collectStylesheet/collectImageSize/collectInlineSvgContent. */
+static TagNode *makeSyntheticTag(const char *name, HtmlElementEnum kind)
+{
+    TagNode *tag = DBJ_CALLOC(1, sizeof(*tag));
+    if (!tag)
+        return nullptr;
+    tag->name = DBJ_STRDUP(name);
+    tag->element.enum_ = kind;
+    return tag;
+}
+
 static int buildDOM(Tab *tab, ItemNode *tokens, const char *source, const atomic_bool *cancelled)
 {
     TagNode *parent = nullptr;
+    /* Built lazily, the first time real content shows up with no
+       enclosing <html>: head content (title, style, script, link)
+       before that point goes under syntheticHead; the first tag that
+       isn't switches to syntheticBody, which then holds everything
+       else. A document that already opens with <!doctype>, <html>,
+       <head> or <body> is untouched -- these three stay nullptr. */
+    TagNode *syntheticHtml = nullptr;
+    TagNode *syntheticHead = nullptr;
+    TagNode *syntheticBody = nullptr;
     const char *svgCursor = source;
     for (ItemNode *token = tokens; token; token = token->next)
     {
@@ -414,7 +440,6 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const char *source, const atomic
         if (!tag)
             return 0;
 
-        tag->parent = parent;
         tag->isText = token->isText;
         tag->isClosing = token->isClosing;
         tag->contentStorage = token->content;
@@ -430,6 +455,45 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const char *source, const atomic
                 tag->element = elementResult.ok.my_value;
         }
 
+        int isWrapperTag = tag->element.enum_ == HTML_ELEMENT_HTML || tag->element.enum_ == HTML_ELEMENT_HEAD ||
+                            tag->element.enum_ == HTML_ELEMENT_BODY || tag->element.enum_ == HTML_ELEMENT_DOCTYPE;
+        if (!isWrapperTag && !tag->isText && !tag->isClosing &&
+            (!tab->DOM || parent == syntheticHead || parent == syntheticBody))
+        {
+            if (!syntheticHtml)
+            {
+                syntheticHtml = makeSyntheticTag("html", HTML_ELEMENT_HTML);
+                if (!syntheticHtml)
+                    return 0;
+                tab->DOM = syntheticHtml;
+            }
+
+            int isHeadContent = tag->element.enum_ == HTML_ELEMENT_TITLE || tag->element.enum_ == HTML_ELEMENT_STYLE ||
+                                 tag->element.enum_ == HTML_ELEMENT_SCRIPT || tag->element.enum_ == HTML_ELEMENT_LINK;
+            if (isHeadContent && !syntheticBody)
+            {
+                if (!syntheticHead)
+                {
+                    syntheticHead = makeSyntheticTag("head", HTML_ELEMENT_HEAD);
+                    if (!syntheticHead)
+                        return 0;
+                    appendChild(syntheticHtml, syntheticHead);
+                }
+                parent = syntheticHead;
+            }
+            else
+            {
+                if (!syntheticBody)
+                {
+                    syntheticBody = makeSyntheticTag("body", HTML_ELEMENT_BODY);
+                    if (!syntheticBody)
+                        return 0;
+                    appendChild(syntheticHtml, syntheticBody);
+                }
+                parent = syntheticBody;
+            }
+        }
+
         if (!tab->DOM)
         {
             tab->DOM = tag;
@@ -439,7 +503,16 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const char *source, const atomic
 
         if (!tag->isClosing)
         {
-            appendChild(parent, tag);
+            if (parent)
+                appendChild(parent, tag);
+            else
+            {
+                TagNode *last = tab->DOM;
+                while (last->next)
+                    last = last->next;
+                last->next = tag;
+                tag->prev = last;
+            }
             if (tag->isText)
                 continue;
             parent = tag;
