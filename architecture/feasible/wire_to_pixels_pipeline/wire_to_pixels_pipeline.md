@@ -22,6 +22,9 @@ uid: 2026-12-26-wire-to-pixels-pipeline
   - [Pipeline](#pipeline)
 - [Future State](#future-state)
 
+> Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
+> Diagramming tool to be used: drawio
+
 ## Decision and reason
 
 Write down, in one file, the fixed sequence by which bytes received
@@ -46,32 +49,9 @@ stage, in detail — this AADR is the map they all sit on.
 
 ## Architecture
 
-```mermaid
-flowchart 
-    W["1. Network fetch\nsrc/network/network.c"] --> T["2. Tokenize\ntokenizeHTML()"]
-    T -->|"ItemNode has no hierarchy -- buildDOM\nrebuilds it with one 'parent' cursor:\nopen tag -> descend (parent = tag);\nclose/void tag -> closingParent() follows\nthe tag's own ->parent arrow back up"| D["3. Build DOM\nbuildDOM() -> tab->DOM"]
-    D --> ST["4. Apply styles\napplyStyles()/parseStyle()"]
-    ST --> L["5. Build layout tree\nbuildLayout() -> tab->LAYOUT"]
-    L --> F["6. Flow (box model)\nBFCLayout()"]
-    F --> P["7. Paint\nrenderLayout()"]
-    F -. "re-run alone on resize" .-> F
-    P -. "re-run alone every frame" .-> P
+![Seven steps run in order: network fetch, tokenize, build DOM, apply styles, build layout tree, flow, paint. Each creates or fills in the data beside it: raw bytes, a list of ItemNodes, the DOM tree of TagNodes, the layout tree of LayoutNodes, and window pixels. ItemNodes have no hierarchy, so buildDOM rebuilds it with one parent cursor. Flow runs again on its own on window resize, and paint on every frame.](current_state.drawio.png)
 
-    W -.- WN["Raw response bytes\n(char* source)"]
-    T --- TN["ItemNode\nisText\nisClosing\ncontent\nnext"]
-    T -.- TNN["Flat list of ItemNodes"]
-    D --- DN["TagNode\nisText\nisClosing\nname\ncontent\ncontentStorage\ntype\nlayout\nstyle\nstyleContentNodes\nclasses\nattr_href\nattr_id\nattr_class\nattr_style\nattributes\nnext\nprev\nchild\nparent\nlastChild\ntext\nimagePixelWidth\nimagePixelHeight\nimageSurface\nimageTexture\nelement"]
-    D -.- DSN["Tree of TagNode's (tab->DOM), each\nwith an HtmlElement tag; style:\nStyles filled in next, per node"]
-    ST -.- DSN
-    L --- LN["LayoutNode\nlayout\ntag\ntype\nlines\nlastLine\nnext\nprev\nparent\nchild\nlastChild\nnextAllocation"]
-    L -.- LFN["Parallel tree of LayoutNode's\n(tab->LAYOUT), one per TagNode; text\nas Text/PositionedWord/LineNode;\nlayout: Layout (x, y, w, h) filled in next"]
-    F -.- LFN
-    P -.- PN["SDL surfaces/textures painted\nto the window -- no new tree"]
-
-    classDef note fill:#222,stroke:#888,stroke-dasharray: 4 2,color:#ccc;
-    class WN,TNN,DSN,LFN,PN note
-    linkStyle default stroke-width:3px;
-```
+Diagram source: [current_state.drawio](current_state.drawio)
 
 ### Pipeline
 
@@ -128,33 +108,9 @@ flowchart
 
 ## Future State
 
-```mermaid
-flowchart 
-    W["1. Network fetch\nsrc/network/network.c"] --> T["2. Tokenize\ntokenizeHTML()"]
-    T --> D["3. Build DOM\nbuildDOM() -> tab->DOM"]
-    D --> ST["4. Apply styles\napplyStyles()/parseStyle()"]
-    ST --> L["5. Build layout tree\nbuildLayout() -> tab->LAYOUT"]
-    L --> F["6. Flow (box model)\nBFCLayout()"]
-    F --> P["7. Paint\nrenderLayout()"]
-    F -. "re-run alone on resize" .-> F
-    P -. "re-run alone every frame" .-> P
+![Seven steps run in order: network fetch, tokenize, build DOM, apply styles, build layout tree, flow, paint. Each creates or fills in the data beside it: raw bytes, a list of ItemNodes, the DOM tree of DomNodes, the layout tree of LayoutNodes, and window pixels. DomNode is the new name for TagNode, with the same fields. Flow runs again on its own on window resize, and paint on every frame.](future_state.drawio.png)
 
-    W -.- WN["Raw response bytes\n(char* source)"]
-    T --- TN["ItemNode\nisText\nisClosing\ncontent\nnext"]
-    T -.- TNN["Flat list of ItemNodes"]
-    D --- DN["DomNode\nisText\nisClosing\nname\ncontent\ncontentStorage\ntype\nlayout\nstyle\nstyleContentNodes\nclasses\nattr_href\nattr_id\nattr_class\nattr_style\nattributes\nnext\nprev\nchild\nparent\nlastChild\ntext\nimagePixelWidth\nimagePixelHeight\nimageSurface\nimageTexture\nelement"]
-    D -.- DNN["Renamed from TagNode -- same\nfields, unchanged; name only,\nto name what it is (a DOM node)\nrather than its origin (one\nparsed tag)"]
-    D -.- DSN["Tree of DomNode's (tab->DOM), each\nwith an HtmlElement tag; style:\nStyles filled in next, per node"]
-    ST -.- DSN
-    L --- LN["LayoutNode\nlayout\ntag\ntype\nlines\nlastLine\nnext\nprev\nparent\nchild\nlastChild\nnextAllocation"]
-    L -.- LFN["Parallel tree of LayoutNode's\n(tab->LAYOUT), one per DomNode; text\nas Text/PositionedWord/LineNode;\nlayout: Layout (x, y, w, h) filled in next"]
-    F -.- LFN
-    P -.- PN["SDL surfaces/textures painted\nto the window -- no new tree"]
-
-    classDef note fill:#222,stroke:#888,stroke-dasharray: 4 2,color:#ccc;
-    class WN,TNN,DSN,LFN,PN,DNN note
-    linkStyle default stroke-width:3px;
-```
+Diagram source: [future_state.drawio](future_state.drawio)
 
 ---
 
