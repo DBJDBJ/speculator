@@ -16,12 +16,11 @@ uid: 2026-12-26-wire-to-pixels-pipeline
 
 <h1> Wire to pixels pipeline </h1>
 
-- [Wire to pixels pipeline](#wire-to-pixels-pipeline)
-  - [Decision and reason](#decision-and-reason)
-  - [Context](#context)
-  - [Architecture](#architecture)
-  - [Roadmap](#roadmap)
-  - [Consequences](#consequences)
+- [Decision and reason](#decision-and-reason)
+- [Context](#context)
+- [Architecture](#architecture)
+- [Roadmap](#roadmap)
+- [Consequences](#consequences)
 
 ## Decision and reason
 
@@ -48,7 +47,7 @@ stage, in detail — this AADR is the map they all sit on.
 ## Architecture
 
 ```mermaid
-flowchart TB
+flowchart 
     W["1. Network fetch\nsrc/network/network.c"] --> T["2. Tokenize\ntokenizeHTML()"]
     T --> D["3. Build DOM\nbuildDOM() -> tab->DOM"]
     D --> ST["4. Apply styles\napplyStyles()/parseStyle()"]
@@ -59,15 +58,16 @@ flowchart TB
     P -. "re-run alone every frame" .-> P
 
     W -.- WN["Raw response bytes\n(char* source)"]
-    T -.- TN["Flat list of ItemNode's"]
-    D -.- DN["Tree of TagNode's (tab->DOM),\neach with an HtmlElement tag"]
-    ST -.- STN["Same TagNode tree,\nnow with style: Styles\nfilled in per node"]
-    L -.- LN["Parallel tree of LayoutNode's\n(tab->LAYOUT), one per TagNode;\ntext as Text/PositionedWord/LineNode"]
-    F -.- FN["Same LayoutNode tree,\nnow with layout: Layout\n(x, y, w, h) filled in"]
+    T --- TN["ItemNode\nisText\nisClosing\ncontent\nnext"]
+    T -.- TNN["Flat list of ItemNodes"]
+    D -.- DSN["Tree of TagNode's (tab->DOM), each\nwith an HtmlElement tag; style:\nStyles filled in next, per node"]
+    ST -.- DSN
+    L -.- LFN["Parallel tree of LayoutNode's\n(tab->LAYOUT), one per TagNode; text\nas Text/PositionedWord/LineNode;\nlayout: Layout (x, y, w, h) filled in next"]
+    F -.- LFN
     P -.- PN["SDL surfaces/textures painted\nto the window -- no new tree"]
 
     classDef note fill:#222,stroke:#888,stroke-dasharray: 4 2,color:#ccc;
-    class WN,TN,DN,STN,LN,FN,PN note
+    class WN,TNN,DSN,LFN,PN note
 ```
 
 1. **Network fetch** — [`src/network/network.c`](../../../src/network/network.c)
