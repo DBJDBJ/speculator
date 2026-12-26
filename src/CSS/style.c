@@ -215,6 +215,18 @@ void parseStyle(TagNode *tag)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
     }
+    else if (tag->name && (strcasecmp(tag->name, "img") == 0 || strcasecmp(tag->name, "svg") == 0 ||
+                           strcasecmp(tag->name, "canvas") == 0 || strcasecmp(tag->name, "iframe") == 0 ||
+                           strcasecmp(tag->name, "video") == 0 || strcasecmp(tag->name, "audio") == 0))
+    {
+        // No fetch/decode/embedding of any kind (architecture/feasible/supported_markup.md,
+        // uid 23/29): the CSS default-replaced-element size (300x150) stands in for
+        // whatever content would normally size the box, so it still shows as a box.
+        tag->style.width = makeCSSLength(300, CSS_PX);
+        tag->style.height = makeCSSLength(150, CSS_PX);
+        tag->style.border = makeCSSLength(1, CSS_PX);
+        tag->style.background = (SDL_Color){240, 240, 240, 255};
+    }
 
     ContentNode *cnode = tag->styleContentNodes;
     while (cnode)

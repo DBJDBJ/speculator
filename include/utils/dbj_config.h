@@ -51,6 +51,13 @@ typedef struct
     /* Nonzero: drawStatusBar() draws the one-line bar at the bottom of
        the window. Zero: no status bar, no extra per-frame work. */
     int show_statusbar;
+    /* script_content_parsing: zero (the default) -- the tokenizer
+       skips a <script> element's content outright, as if it were not
+       there. Nonzero: that content is tokenized like any other text,
+       so it exists as a DOM text node -- still hidden from layout by
+       style.c's display:none default for <script>, and never
+       executed either way. */
+    int script_content_parsing;
 } DbjConfig;
 
 extern DbjConfig dbj_config;

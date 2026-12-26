@@ -1,5 +1,5 @@
 ---
-version: 0.6
+version: 0.7
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -52,7 +52,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 5 | meta | <b class="dbj_tbd"></b> | parsed as a void tag only; charset/viewport are not read |
 | 6 | link | <b class="dbj_done"></b> | `rel="stylesheet"` is fetched and applied; any other `rel` is ignored |
 | 7 | style | <b class="dbj_done"></b> | inline stylesheet, hidden from layout |
-| 8 | script | <b class="dbj_tbd"></b> | hidden from layout; content is parsed but never executed |
+| 8 | script | <b class="dbj_doing"></b> | hidden from layout; content parsing is switched off by default, on when `script_content_parsing = true` in the ini file -- parsed content is never executed |
 | 9 | div | <b class="dbj_done"></b> | generic block container |
 | 10 | p | <b class="dbj_done"></b> | 16px top/bottom margin by default |
 | 11 | span | <b class="dbj_done"></b> | inline |
@@ -67,13 +67,13 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 20 | li | <b class="dbj_doing"></b> | top/bottom/left padding only; no marker glyph |
 | 21 | table, td, th | <b class="dbj_tbd"></b> | generic blocks; no grid/cell layout |
 | 22 | tr | <b class="dbj_doing"></b> | flex-row display only, outside any real table layout |
-| 23 | img | <b class="dbj_tbd"></b> | void tag; no image fetch or decode |
+| 23 | img | <b class="dbj_doing"></b> | void tag; no image fetch or decode -- just show the bounding box |
 | 24 | button | <b class="dbj_doing"></b> | border/padding/background styled; not an interactive control |
 | 25 | input, select, textarea, label, form | <b class="dbj_doing"></b> | `input`/`select`/`textarea` styled as a bordered, padded inline box like `button`; `label` is inline; `form` is a generic block (same as `div`) -- none is an interactive control, no focus/typing/dropdown |
 | 26 | pre, code, blockquote | <b class="dbj_doing"></b> | `blockquote` gets a left border, indent and muted colour; `pre` gets a padded, bordered background box; `code` is an inline padded background span -- all three still wrap and reflow like normal text: no monospace font (none is bundled in `assets/`) and no literal whitespace preservation (the tokenizer collapses runs of spaces/tabs/newlines before any per-tag logic sees them) |
 | 27 | small | <b class="dbj_done"></b> | inline, font-size scaled to 0.83x the parent's computed size |
 | 28 | nav, header, footer, main, section, article, aside | <b class="dbj_done"></b> | generic block container, same baseline as `div` -- no extra semantics needed for that |
-| 29 | svg, canvas, iframe, video, audio | <b class="dbj_tbd"></b> | no embedded-content rendering of any kind |
+| 29 | svg, canvas, iframe, video, audio | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- just show the bounding box |
 
 
 ---

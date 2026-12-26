@@ -1,4 +1,5 @@
 #include "HTML/tokenizer.h"
+#include "utils/dbj_config.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
@@ -170,7 +171,7 @@ ItemNodePtrResult tokenizeHTML(const char *file_content)
             int closing = currentTagText[0] == '/';
             if (!appendToken(&tokens, &lastToken, currentTagText, 0, closing))
                 goto failed;
-            if (!closing && !strncasecmp(currentTagText, "script", 6))
+            if (!closing && !dbj_config.script_content_parsing && !strncasecmp(currentTagText, "script", 6))
                 isScript = 1;
 
             currentTagText[0] = '\0';
