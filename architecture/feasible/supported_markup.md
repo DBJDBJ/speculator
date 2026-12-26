@@ -1,5 +1,5 @@
 ---
-version: 1.1
+version: 1.2
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -67,14 +67,14 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 20 | li | <b class="dbj_doing"></b> | top/bottom/left padding only; no marker glyph |
 | 21 | table, td, th | <b class="dbj_tbd"></b> | generic blocks; no grid/cell layout |
 | 22 | tr | <b class="dbj_doing"></b> | flex-row display only, outside any real table layout |
-| 23 | img | <b class="dbj_doing"></b> | void tag; no image rendering yet -- off by default, on when `render_images = true` in the ini file its `src` is fetched and decoded for its real pixel size, so the placeholder box is sized to that instead of the generic 300x150 default; the decoded pixels are still never drawn |
+| 23 | img | <b class="dbj_doing"></b> | void tag; off by default, on when `render_images = true` in the ini file its `src` is fetched, decoded, and painted into the box, sized to its real pixel dimensions instead of the generic 300x150 default -- stretched to the box, no `object-fit`-style cropping |
 | 24 | button | <b class="dbj_doing"></b> | border/padding/background styled; not an interactive control |
 | 25 | input, select, textarea, label, form | <b class="dbj_doing"></b> | `input`/`select`/`textarea` styled as a bordered, padded inline box like `button`; `label` is inline; `form` is a generic block (same as `div`) -- none is an interactive control, no focus/typing/dropdown |
 | 26 | pre, code, blockquote | <b class="dbj_doing"></b> | `blockquote` gets a left border, indent and muted colour; `pre` gets a padded, bordered background box; `code` is an inline padded background span -- all three still wrap and reflow like normal text: no monospace font (none is bundled in `assets/`) and no literal whitespace preservation (the tokenizer collapses runs of spaces/tabs/newlines before any per-tag logic sees them) |
 | 27 | small | <b class="dbj_done"></b> | inline, font-size scaled to 0.83x the parent's computed size |
 | 28 | nav, header, footer, main, section, article, aside | <b class="dbj_done"></b> | generic block container, same baseline as `div` -- no extra semantics needed for that |
-| 29 | svg, canvas | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- bounding box is sized to the element's own `width`/`height` attributes (its real intrinsic size), falling back to the generic 300x150 replaced-element default when either is missing |
-| 30 | iframe, video, audio | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- just shows the generic 300x150 bounding box |
+| 29 | svg | <b class="dbj_doing"></b> | box is sized to the element's own `width`/`height` attributes (its real intrinsic size), falling back to the generic 300x150 replaced-element default when either is missing; off by default, on when `render_images = true` in the ini file its own markup (not a fetch -- it's already inline) is rasterized by SDL_image's bundled SVG decoder and painted into that box |
+| 30 | canvas, iframe, video, audio | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- `canvas`'s own `width`/`height` attributes still size its box (uid 29's reasoning), `iframe`/`video`/`audio` just show the generic 300x150 bounding box; unlike `img`/`svg`, `render_images = true` changes nothing here -- `canvas` has no markup or fetchable content to decode, only a scripting API nothing here executes, and the other three are out of scope for now regardless |
 | 31 | details, summary | <b class="dbj_doing"></b> | generic block container, same baseline as `div` -- no extra semantics needed, same reasoning as uid 28; no disclosure triangle yet, unlike `li`'s marker glyph (uid 20) this one is still to be implemented, not out of scope |
 
 HTML entity decoding (`&amp;`, `&#NNN;`, ...) is tracked separately in [entity_decoding.md](entity_decoding.md), since it isn't a tag.

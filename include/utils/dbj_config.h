@@ -61,10 +61,15 @@ typedef struct
        executed either way. */
     int script_content_parsing;
     /* render_images: zero (the default) -- an <img>'s box always uses
-       the generic replaced-element placeholder size. Nonzero: its
-       "src" is fetched and decoded to read the image's real pixel
-       size, so the placeholder box is sized to that instead -- the
-       decoded pixels themselves are still never drawn. */
+       the generic replaced-element placeholder size, and no box
+       (<img>'s or an inline <svg>'s) ever has real content painted
+       into it. Nonzero: an <img>'s "src" is fetched and decoded, and
+       an inline <svg>'s own markup is rasterized, both for their real
+       pixel size (so the placeholder box is sized to that instead)
+       and to actually paint that decoded content into the box. canvas
+       stays a placeholder either way -- it has no "src" and no markup
+       of its own to decode, only a scripting API nothing here
+       executes. */
     int render_images;
 } DbjConfig;
 

@@ -156,6 +156,8 @@ static void freeDOM(TagNode *node)
         freeContentNodes(node->classes, 1);
         freeContentNodes(node->styleContentNodes, 0);
         freeHashmap(node->attributes);
+        SDL_FreeSurface(node->imageSurface);
+        SDL_DestroyTexture(node->imageTexture);
         DBJ_FREE(node->name);
         DBJ_FREE(node->contentStorage);
         DBJ_FREE(node);
@@ -252,14 +254,17 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
 }
 
 /* speculator.ini's render_images, off by default: fetches an <img>'s
-   "src" and decodes just enough to read its real pixel size, so
-   style.c can size the placeholder box to it instead of the generic
-   replaced-element default -- the decoded pixels themselves are
-   discarded, nothing is drawn from them yet. Any failure along the
-   way (no "src", resolveURL failing, the fetch failing, or the bytes
-   not decoding as an image SDL_image recognizes) leaves
-   imagePixelWidth/imagePixelHeight at their zero-init, which is
-   style.c's signal to fall back. */
+   "src" and decodes it, both for its real pixel size (so style.c can
+   size the placeholder box to it instead of the generic
+   replaced-element default) and, now, to actually paint it --
+   renderLayout() (src/renderer/layout.c) lazily turns the decoded
+   imageSurface into imageTexture and blits it into that same box on
+   first paint. Any failure along the way (no "src", resolveURL
+   failing, the fetch failing, or the bytes not decoding as an image
+   SDL_image recognizes) leaves imagePixelWidth/imagePixelHeight at
+   their zero-init and imageSurface nullptr, which is style.c's signal
+   to fall back to the placeholder size, and renderLayout's to paint
+   nothing but the placeholder box. */
 static void collectImageSize(Tab *tab, TagNode *tag, const atomic_bool *cancelled)
 {
     if (!dbj_config.render_images || !tag->name || strcasecmp(tag->name, "img"))
@@ -295,10 +300,72 @@ static void collectImageSize(Tab *tab, TagNode *tag, const atomic_bool *cancelle
     SDL_Surface *decoded = IMG_Load_RW(stream, 1);
     if (!decoded)
         return;
-    defer { SDL_FreeSurface(decoded); }
 
     tag->imagePixelWidth = decoded->w;
     tag->imagePixelHeight = decoded->h;
+    tag->imageSurface = decoded;
+}
+
+/* The raw "<svg ...>...</svg>" source text starting at or after
+   *cursor, advanced past what it finds so the next call starts after
+   it -- buildDOM visits <svg> tags in the same order they appear in
+   the page source, so one forward-only cursor is all that is needed
+   to tell repeated icons on one page apart. Returns a newly allocated
+   copy (caller frees with DBJ_FREE), or nullptr once there is no
+   further "<svg" in the remaining source. Matches the first "</svg>"
+   after the opening tag: correct for icon-style markup (the only kind
+   this is for), not a general nested-<svg> XML parser. Working from
+   the original source text, rather than re-serializing the parsed
+   TagNode tree, sidesteps every self-closing child tag inside it
+   (<path/>, <circle/>, ...) -- buildDOM has no general notion of a
+   self-closing tag, so a reconstruction from the parsed tree would
+   nest every sibling after the first self-closing child underneath
+   it instead of beside it. */
+static char *extractNextInlineSvgSource(const char **cursor)
+{
+    const char *start = strcasestr(*cursor, "<svg");
+    if (!start)
+        return nullptr;
+
+    const char *closeTag = strcasestr(start, "</svg>");
+    if (!closeTag)
+        return nullptr;
+
+    const char *end = closeTag + strlen("</svg>");
+    *cursor = end;
+    return DBJ_STRNDUP(start, (size_t)(end - start));
+}
+
+/* speculator.ini's render_images, same flag collectImageSize checks:
+   an inline <svg>'s own markup, unlike an <img>'s fetched "src", is
+   already sitting right there in the page source -- extractNextInlineSvgSource()
+   pulls out its original text (self-closing children and all) and
+   SDL_image's bundled nanosvg decoder rasterizes it directly, no
+   network fetch involved. svg's box size itself (uid 29,
+   architecture/feasible/supported_markup.md) already comes from the
+   element's own width/height attributes regardless of this flag; this
+   only decides whether that box also gets real content painted into
+   it, the same renderLayout()-side lazy texture conversion as
+   collectImageSize's img. */
+static void collectInlineSvgContent(TagNode *tag, const char **svgCursor)
+{
+    if (!dbj_config.render_images || !tag->name || strcasecmp(tag->name, "svg"))
+        return;
+
+    char *svgSource = extractNextInlineSvgSource(svgCursor);
+    if (!svgSource)
+        return;
+    defer { DBJ_FREE(svgSource); }
+
+    SDL_RWops *stream = SDL_RWFromConstMem(svgSource, (int)strlen(svgSource));
+    if (!stream)
+        return;
+
+    SDL_Surface *decoded = IMG_Load_RW(stream, 1);
+    if (!decoded)
+        return;
+
+    tag->imageSurface = decoded;
 }
 
 static int updateTitle(Tab *tab, TagNode *parent)
@@ -337,9 +404,10 @@ static TagNode *closingParent(TagNode *parent, const char *name)
     return parent;
 }
 
-static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
+static int buildDOM(Tab *tab, ItemNode *tokens, const char *source, const atomic_bool *cancelled)
 {
     TagNode *parent = nullptr;
+    const char *svgCursor = source;
     for (ItemNode *token = tokens; token; token = token->next)
     {
         if (cancelled && atomic_load(cancelled))
@@ -375,6 +443,7 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
             if (!collectStylesheet(tab, tag, cancelled))
                 return 0;
             collectImageSize(tab, tag, cancelled);
+            collectInlineSvgContent(tag, &svgCursor);
         }
 
         if (tag->isClosing || DBJ_IS_VOID_TAG(tag->name))
@@ -442,7 +511,7 @@ void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
 
     ItemNode *tokens = tokensResult.ok.my_value;
     defer { freeTokens(tokens); }
-    int built = buildDOM(tab, tokens, cancelled);
+    int built = buildDOM(tab, tokens, source, cancelled);
     if (!built)
     {
         if (!cancelled || !atomic_load(cancelled))

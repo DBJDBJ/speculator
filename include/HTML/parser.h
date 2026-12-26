@@ -45,6 +45,16 @@ typedef struct TagNode{
        replaced-element placeholder size in that case. */
     int imagePixelWidth;
     int imagePixelHeight;
+    /* The real decoded content behind imagePixelWidth/imagePixelHeight
+       (an <img>'s fetched "src", or an inline <svg>'s own markup
+       rasterized by SDL_image), when speculator.ini's render_images is
+       true -- nullptr otherwise, or on any failure along the way.
+       imageSurface is owned by this TagNode until renderLayout()
+       (src/renderer/layout.c) lazily turns it into imageTexture on
+       first paint and frees it, the same lazy surface-to-texture
+       conversion src/HTML/inline_layout.c already does per word. */
+    SDL_Surface* imageSurface;
+    SDL_Texture* imageTexture;
 } TagNode;
 
 /* a bare char* return can't be pasted into an identifier, so it is

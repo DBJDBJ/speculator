@@ -141,6 +141,23 @@ void renderLayout(LayoutNode *root, Tab *tab)
 
             SDL_RenderFillRect(renderer, &r);
 
+            // speculator.ini's render_images (collectImageSize/collectInlineSvgContent,
+            // src/HTML/parser.c): an <img>'s fetched "src" or an inline <svg>'s own
+            // markup, already decoded into imageSurface. Lazily turned into a texture
+            // here, on first paint, the same way src/HTML/inline_layout.c already
+            // turns each word's text surface into a texture on first paint -- texture
+            // creation needs the renderer, which only this, the main thread, owns.
+            if (ptr->tag->imageSurface)
+            {
+                ptr->tag->imageTexture = SDL_CreateTextureFromSurface(renderer, ptr->tag->imageSurface);
+                SDL_FreeSurface(ptr->tag->imageSurface);
+                ptr->tag->imageSurface = nullptr;
+            }
+            if (ptr->tag->imageTexture)
+            {
+                SDL_RenderCopy(renderer, ptr->tag->imageTexture, nullptr, &r);
+            }
+
             SDL_SetRenderDrawColor(renderer, 100, 100, 100, 100);
 
             if (CSSPX(ptr->tag, border))
