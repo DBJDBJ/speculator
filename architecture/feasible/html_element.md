@@ -10,11 +10,11 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: tbd
+status: doing
 uid: 2026-12-26-html-element
 ---
 
-# HTML element as a tagged union
+<h1> HTML element as a tagged union </h1>
 
 - [HTML element as a tagged union](#html-element-as-a-tagged-union)
   - [Decision and reason](#decision-and-reason)
@@ -150,8 +150,23 @@ next starts, rather than one large rewrite:
    dispatch pattern. `name` itself stays (serialization, debugging,
    attribute lookups still want the raw tag text).
 
-This AADR records the decision and the shape; it does not itself
-schedule when the roadmap starts.
+Status column uses the shared markup and colours from
+[dbj_statuses.md](../dbj_statuses.md). Every step starts `t.b.d.`;
+this table, not the prose above, is the record of progress.
+
+<style>
+b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }
+b.dbj_tbd { background:#f4a6a6; } b.dbj_doing { background:#f7e27a; } b.dbj_done { background:#a8dca8; } b.dbj_none { background:#fff; }
+b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; } b.dbj_done::before { content:"done"; } b.dbj_none::before { content:"none"; }
+</style>
+
+| uid | step | status | comment |
+|---|---|---|---|
+| 1 | Add `html_element.h` and `Html_element_return_t`, unused by anything yet | <b class="dbj_tbd"></b> | compiles standalone |
+| 2 | Build the `HtmlElement` once per `TagNode`, in `buildDOM` | <b class="dbj_tbd"></b> | alongside the existing `name` string, both present |
+| 3 | Migrate `CSS/style.c` to switch on `element.kind` | <b class="dbj_tbd"></b> | densest, most duplicated `tag->name` dispatch today |
+| 4 | Migrate the remaining seven files, one at a time | <b class="dbj_tbd"></b> | selectors.c, layout.c, serialize.c, page.c, events.c, parser.c, CSS/parser.c |
+| 5 | Retire the `name`-string dispatch pattern | <b class="dbj_tbd"></b> | only once every site above is migrated; `name` itself stays |
 
 ## Consequences
 
