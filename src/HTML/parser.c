@@ -10,6 +10,130 @@
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
 
+#include <stdint.h>
+
+/* A UTF-8 encoder for one codepoint: entities decode to Unicode, and
+   every text surface in src/HTML/inline_layout.c is rendered with
+   TTF_RenderUTF8_Blended, so this is the one encoding every decoded
+   entity needs to land in. Returns the number of bytes written. */
+static int encodeUtf8(uint32_t codepoint, char dest[static 4])
+{
+    if (codepoint < 0x80)
+    {
+        dest[0] = (char)codepoint;
+        return 1;
+    }
+    if (codepoint < 0x800)
+    {
+        dest[0] = (char)(0xC0 | (codepoint >> 6));
+        dest[1] = (char)(0x80 | (codepoint & 0x3F));
+        return 2;
+    }
+    if (codepoint < 0x10000)
+    {
+        dest[0] = (char)(0xE0 | (codepoint >> 12));
+        dest[1] = (char)(0x80 | ((codepoint >> 6) & 0x3F));
+        dest[2] = (char)(0x80 | (codepoint & 0x3F));
+        return 3;
+    }
+    dest[0] = (char)(0xF0 | (codepoint >> 18));
+    dest[1] = (char)(0x80 | ((codepoint >> 12) & 0x3F));
+    dest[2] = (char)(0x80 | ((codepoint >> 6) & 0x3F));
+    dest[3] = (char)(0x80 | (codepoint & 0x3F));
+    return 4;
+}
+
+/* The common named references plus decimal/hex numeric ones
+   (&#NNN; / &#xHH;), decoded in place: every replacement is the same
+   length or shorter than what it replaces (an entity is at least
+   "&#0;", 4 bytes, and the longest UTF-8 encoding is 4 bytes; every
+   named one here is longer than its single-byte replacement), so a
+   read/write cursor pair over the same buffer never writes past what
+   it has already read. An unrecognized or malformed "&...;" (no ';'
+   within a generous entity-name length, or a name matching nothing
+   below) is left exactly as written -- this is a decoder for the
+   handful of entities real pages actually use, not a full HTML5
+   named-character-reference table. */
+static void decodeEntities(char *text)
+{
+    static const struct
+    {
+        const char *name;
+        uint32_t codepoint;
+    } named[] = {
+        {"nbsp", 0xA0}, {"amp", '&'}, {"lt", '<'}, {"gt", '>'}, {"quot", '"'}, {"apos", '\''},
+    };
+    constexpr size_t maxEntityLen = 32;
+
+    char *dst = text;
+    const char *src = text;
+    while (*src)
+    {
+        if (*src != '&')
+        {
+            *dst++ = *src++;
+            continue;
+        }
+
+        const char *semicolon = strchr(src, ';');
+        if (!semicolon || (size_t)(semicolon - src) > maxEntityLen)
+        {
+            *dst++ = *src++;
+            continue;
+        }
+
+        const char *name = src + 1;
+        size_t nameLen = (size_t)(semicolon - name);
+        uint32_t codepoint = 0;
+        int matched = 0;
+
+        if (nameLen >= 2 && name[0] == '#')
+        {
+            int isHex = name[1] == 'x' || name[1] == 'X';
+            const char *digits = name + (isHex ? 2 : 1);
+            size_t digitLen = nameLen - (isHex ? 2 : 1);
+            char digitBuffer[16];
+            if (digitLen > 0 && digitLen < sizeof digitBuffer)
+            {
+                memcpy(digitBuffer, digits, digitLen);
+                digitBuffer[digitLen] = '\0';
+                char *end = nullptr;
+                unsigned long value = strtoul(digitBuffer, &end, isHex ? 16 : 10);
+                if (*end == '\0')
+                {
+                    codepoint = (uint32_t)value;
+                    matched = 1;
+                }
+            }
+        }
+        else
+        {
+            for (size_t index = 0; index < sizeof named / sizeof named[0]; index++)
+            {
+                if (strlen(named[index].name) == nameLen && !strncmp(name, named[index].name, nameLen))
+                {
+                    codepoint = named[index].codepoint;
+                    matched = 1;
+                    break;
+                }
+            }
+        }
+
+        if (!matched)
+        {
+            *dst++ = *src++;
+            continue;
+        }
+
+        char encoded[4];
+        int encodedLen = encodeUtf8(codepoint, encoded);
+        memcpy(dst, encoded, encodedLen);
+        dst += encodedLen;
+        src = semicolon + 1;
+    }
+    *dst = '\0';
+}
+
 static void freeContentNodes(ContentNode *nodes, int ownsContent)
 {
     while (nodes)
@@ -232,6 +356,8 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
         token->content = nullptr;
         tag->content = tag->contentStorage;
         parseTag(tag);
+        if (tag->isText)
+            decodeEntities(tag->content);
 
         if (!tab->DOM)
         {

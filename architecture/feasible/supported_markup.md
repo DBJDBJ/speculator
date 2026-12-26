@@ -1,5 +1,5 @@
 ---
-version: 0.9
+version: 1.0
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -75,6 +75,8 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 28 | nav, header, footer, main, section, article, aside | <b class="dbj_done"></b> | generic block container, same baseline as `div` -- no extra semantics needed for that |
 | 29 | svg, canvas | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- bounding box is sized to the element's own `width`/`height` attributes (its real intrinsic size), falling back to the generic 300x150 replaced-element default when either is missing |
 | 30 | iframe, video, audio | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- just shows the generic 300x150 bounding box |
+| 31 | details, summary | <b class="dbj_done"></b> | generic block container, same baseline as `div` -- no extra semantics needed, same reasoning as uid 28; no disclosure triangle is drawn, same as `li` has no marker glyph (uid 20) |
+| 32 | HTML entities (`&amp;`, `&#NNN;`, `&#xHH;`, ...) | <b class="dbj_doing"></b> | decoded in text nodes only (not attribute values) to their UTF-8 codepoint, covering `&amp;` `&lt;` `&gt;` `&quot;` `&apos;` `&nbsp;` and numeric decimal/hex references -- any other named reference, or a malformed one missing its `;`, is left exactly as written rather than decoded against a full HTML5 reference table |
 
 
 ---
