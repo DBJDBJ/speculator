@@ -63,6 +63,7 @@ flowchart
     D --- DN["TagNode\nisText\nisClosing\nname\ncontent\ncontentStorage\ntype\nlayout\nstyle\nstyleContentNodes\nclasses\nattr_href\nattr_id\nattr_class\nattr_style\nattributes\nnext\nprev\nchild\nparent\nlastChild\ntext\nimagePixelWidth\nimagePixelHeight\nimageSurface\nimageTexture\nelement"]
     D -.- DSN["Tree of TagNode's (tab->DOM), each\nwith an HtmlElement tag; style:\nStyles filled in next, per node"]
     ST -.- DSN
+    L --- LN["LayoutNode\nlayout\ntag\ntype\nlines\nlastLine\nnext\nprev\nparent\nchild\nlastChild\nnextAllocation"]
     L -.- LFN["Parallel tree of LayoutNode's\n(tab->LAYOUT), one per TagNode; text\nas Text/PositionedWord/LineNode;\nlayout: Layout (x, y, w, h) filled in next"]
     F -.- LFN
     P -.- PN["SDL surfaces/textures painted\nto the window -- no new tree"]
