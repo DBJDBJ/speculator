@@ -21,6 +21,7 @@ DbjConfig dbj_config = {
     .speculator_memory_megabytes = 0,
     .show_statusbar = 0,
     .script_content_parsing = 0,
+    .render_images = 0,
 };
 
 /* Shared by speculator_arena/speculator_memory/load_local_tests: an
@@ -86,6 +87,8 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
         dbj_config.show_statusbar = (strcmp(unquoted, "true") == 0);
     else if (strcmp(name, "script_content_parsing") == 0)
         dbj_config.script_content_parsing = (strcmp(unquoted, "true") == 0);
+    else if (strcmp(name, "render_images") == 0)
+        dbj_config.render_images = (strcmp(unquoted, "true") == 0);
 
     return 1;
 }

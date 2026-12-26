@@ -69,7 +69,7 @@ static int checkCancellation(void *context, curl_off_t downloadTotal, curl_off_t
     return atomic_load(cancelled);
 }
 
-static char *fetchSite(const char *url, const atomic_bool *cancelled, long *statusOut)
+static char *fetchSite(const char *url, const atomic_bool *cancelled, long *statusOut, size_t *sizeOut)
 {
     CURL *curl = curl_easy_init();
 
@@ -107,6 +107,7 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
         return nullptr;
 
     ok = 1;
+    *sizeOut = response.size;
     return response.data;
 }
 
@@ -208,6 +209,58 @@ static char *readLocalFile(const char *path)
     return content;
 }
 
+static char *readLocalFileSized(const char *path, size_t *sizeOut)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file)
+        return nullptr;
+    defer { fclose(file); }
+
+    long length = -1;
+    if (fseek(file, 0, SEEK_END) == 0)
+        length = ftell(file);
+
+    char *content = nullptr;
+    if (length >= 0 && fseek(file, 0, SEEK_SET) == 0)
+    {
+        content = DBJ_MALLOC((size_t)length);
+        if (content)
+            *sizeOut = fread(content, 1, (size_t)length, file);
+    }
+    return content;
+}
+
+BinaryFetch fetchUrlSyncBinary(const char *url, const atomic_bool *cancelled)
+{
+    BinaryFetch result = {.data = nullptr, .size = 0};
+    if (!url || (cancelled && atomic_load(cancelled)))
+        return result;
+
+    if (!strncasecmp(url, "file://", 7))
+    {
+        result.data = readLocalFileSized(url + 7, &result.size);
+        return result;
+    }
+
+    const char *target = url;
+    if (!strncasecmp(url, "http://", 7))
+        target += 7;
+    else if (!strncasecmp(url, "https://", 8))
+        target += 8;
+
+    long status = 0;
+    char *body = fetchSite(target, cancelled, &status, &result.size);
+    if (!body || status != 200)
+    {
+        DBJ_FREE(body);
+        result.size = 0;
+        return result;
+    }
+
+    result.data = body;
+    return result;
+}
+
 char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
 {
     if (!url || (cancelled && atomic_load(cancelled)))
@@ -228,7 +281,8 @@ char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
         target += 8;
 
     long status = 0;
-    char *body = fetchSite(target, cancelled, &status);
+    size_t size = 0;
+    char *body = fetchSite(target, cancelled, &status, &size);
     if (!body)
         return errorPage(url, "Could not connect");
     int ok = status == 200;

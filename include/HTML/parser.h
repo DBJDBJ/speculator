@@ -37,6 +37,14 @@ typedef struct TagNode{
     struct TagNode* parent;
     struct TagNode* lastChild;
     Text* text;
+    /* An <img>'s actual decoded size in pixels, read by
+       collectImageSize() when speculator.ini's render_images is true
+       -- 0 (DBJ_CALLOC's zero-init, same as every other TagNode field)
+       when that is off, the element has no "src", or the fetch/decode
+       failed; style.c's "img" case falls back to the generic
+       replaced-element placeholder size in that case. */
+    int imagePixelWidth;
+    int imagePixelHeight;
 } TagNode;
 
 /* a bare char* return can't be pasted into an identifier, so it is

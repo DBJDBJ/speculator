@@ -5,6 +5,7 @@
 #include "renderer/renderer.h"
 #include "HTML/tokenizer.h"
 #include "utils/dbj_browser_log.h"
+#include "utils/dbj_config.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
@@ -126,6 +127,56 @@ static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelle
     return 1;
 }
 
+/* speculator.ini's render_images, off by default: fetches an <img>'s
+   "src" and decodes just enough to read its real pixel size, so
+   style.c can size the placeholder box to it instead of the generic
+   replaced-element default -- the decoded pixels themselves are
+   discarded, nothing is drawn from them yet. Any failure along the
+   way (no "src", resolveURL failing, the fetch failing, or the bytes
+   not decoding as an image SDL_image recognizes) leaves
+   imagePixelWidth/imagePixelHeight at their zero-init, which is
+   style.c's signal to fall back. */
+static void collectImageSize(Tab *tab, TagNode *tag, const atomic_bool *cancelled)
+{
+    if (!dbj_config.render_images || !tag->name || strcasecmp(tag->name, "img"))
+        return;
+
+    char *src = getFromHashmap(tag->attributes, "src");
+    if (!src)
+        return;
+
+    ResolvedUrlPtrResult resolved = resolveURL(tab->src, src);
+    if (DBJ_RESULT_IS_FATAL(resolved))
+    {
+        DBJ_FATAL_LOG("Out of memory: collectImageSize: resolveURL failed: %s", resolved.err.message);
+        exit(1);
+    }
+    if (!DBJ_RESULT_IS_OK(resolved))
+    {
+        DBJ_WARN_LOG("collectImageSize: resolveURL failed: %s", resolved.err.message);
+        return;
+    }
+    char *url = resolved.ok.my_value;
+    defer { DBJ_FREE(url); }
+
+    BinaryFetch fetched = fetchUrlSyncBinary(url, cancelled);
+    if (!fetched.data)
+        return;
+    defer { DBJ_FREE(fetched.data); }
+
+    SDL_RWops *stream = SDL_RWFromConstMem(fetched.data, (int)fetched.size);
+    if (!stream)
+        return;
+
+    SDL_Surface *decoded = IMG_Load_RW(stream, 1);
+    if (!decoded)
+        return;
+    defer { SDL_FreeSurface(decoded); }
+
+    tag->imagePixelWidth = decoded->w;
+    tag->imagePixelHeight = decoded->h;
+}
+
 static int updateTitle(Tab *tab, TagNode *parent)
 {
     if (!parent || !parent->name || strcasecmp(parent->name, "title"))
@@ -197,6 +248,7 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
             parent = tag;
             if (!collectStylesheet(tab, tag, cancelled))
                 return 0;
+            collectImageSize(tab, tag, cancelled);
         }
 
         if (tag->isClosing || DBJ_IS_VOID_TAG(tag->name))

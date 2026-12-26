@@ -215,12 +215,24 @@ void parseStyle(TagNode *tag)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
     }
-    else if (tag->name && (strcasecmp(tag->name, "img") == 0 || strcasecmp(tag->name, "svg") == 0 ||
-                           strcasecmp(tag->name, "canvas") == 0 || strcasecmp(tag->name, "iframe") == 0 ||
-                           strcasecmp(tag->name, "video") == 0 || strcasecmp(tag->name, "audio") == 0))
+    else if (tag->name && strcasecmp(tag->name, "img") == 0)
     {
-        // No fetch/decode/embedding of any kind (architecture/feasible/supported_markup.md,
-        // uid 23/29): the CSS default-replaced-element size (300x150) stands in for
+        // No actual image rendering yet (architecture/feasible/supported_markup.md,
+        // uid 23): collectImageSize() in parser.c already read the real decoded
+        // size into imagePixelWidth/imagePixelHeight when render_images is on in
+        // speculator.ini. Fall back to the generic replaced-element placeholder
+        // size when it is off, there is no "src", or the fetch/decode failed.
+        tag->style.width = makeCSSLength(tag->imagePixelWidth > 0 ? tag->imagePixelWidth : 300, CSS_PX);
+        tag->style.height = makeCSSLength(tag->imagePixelHeight > 0 ? tag->imagePixelHeight : 150, CSS_PX);
+        tag->style.border = makeCSSLength(1, CSS_PX);
+        tag->style.background = (SDL_Color){240, 240, 240, 255};
+    }
+    else if (tag->name && (strcasecmp(tag->name, "svg") == 0 || strcasecmp(tag->name, "canvas") == 0 ||
+                           strcasecmp(tag->name, "iframe") == 0 || strcasecmp(tag->name, "video") == 0 ||
+                           strcasecmp(tag->name, "audio") == 0))
+    {
+        // No embedded-content rendering of any kind (architecture/feasible/supported_markup.md,
+        // uid 29): the CSS default-replaced-element size (300x150) stands in for
         // whatever content would normally size the box, so it still shows as a box.
         tag->style.width = makeCSSLength(300, CSS_PX);
         tag->style.height = makeCSSLength(150, CSS_PX);

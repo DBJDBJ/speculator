@@ -58,6 +58,12 @@ typedef struct
        style.c's display:none default for <script>, and never
        executed either way. */
     int script_content_parsing;
+    /* render_images: zero (the default) -- an <img>'s box always uses
+       the generic replaced-element placeholder size. Nonzero: its
+       "src" is fetched and decoded to read the image's real pixel
+       size, so the placeholder box is sized to that instead -- the
+       decoded pixels themselves are still never drawn. */
+    int render_images;
 } DbjConfig;
 
 extern DbjConfig dbj_config;

@@ -29,4 +29,19 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href);
    already treats as a silent no-op. */
 char *fetchUrlSync(const char *url, const atomic_bool *cancelled);
 
+/* data/size of a resource fetched without assuming it is text: unlike
+   fetchUrlSync's char*, size is the real byte count, not something a
+   caller has to recover with strlen -- a binary resource (an image)
+   can contain zero bytes before its real end. data is nullptr (size
+   0) on any failure; there is no "failed to load" page to render
+   here, since the caller is reading bytes, not a page. Caller frees
+   data with DBJ_FREE. */
+typedef struct
+{
+    char *data;
+    size_t size;
+} BinaryFetch;
+
+BinaryFetch fetchUrlSyncBinary(const char *url, const atomic_bool *cancelled);
+
 #endif
