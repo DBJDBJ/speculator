@@ -49,7 +49,7 @@ stage, in detail — this AADR is the map they all sit on.
 ```mermaid
 flowchart 
     W["1. Network fetch\nsrc/network/network.c"] --> T["2. Tokenize\ntokenizeHTML()"]
-    T --> D["3. Build DOM\nbuildDOM() -> tab->DOM"]
+    T -->|"ItemNode has no hierarchy -- buildDOM\nrebuilds it with one 'parent' cursor:\nopen tag -> descend (parent = tag);\nclose/void tag -> closingParent() follows\nthe tag's own ->parent arrow back up"| D["3. Build DOM\nbuildDOM() -> tab->DOM"]
     D --> ST["4. Apply styles\napplyStyles()/parseStyle()"]
     ST --> L["5. Build layout tree\nbuildLayout() -> tab->LAYOUT"]
     L --> F["6. Flow (box model)\nBFCLayout()"]
@@ -143,6 +143,7 @@ flowchart
     T --- TN["ItemNode\nisText\nisClosing\ncontent\nnext"]
     T -.- TNN["Flat list of ItemNodes"]
     D --- DN["DomNode\nisText\nisClosing\nname\ncontent\ncontentStorage\ntype\nlayout\nstyle\nstyleContentNodes\nclasses\nattr_href\nattr_id\nattr_class\nattr_style\nattributes\nnext\nprev\nchild\nparent\nlastChild\ntext\nimagePixelWidth\nimagePixelHeight\nimageSurface\nimageTexture\nelement"]
+    D -.- DNN["Renamed from TagNode -- same\nfields, unchanged; name only,\nto name what it is (a DOM node)\nrather than its origin (one\nparsed tag)"]
     D -.- DSN["Tree of DomNode's (tab->DOM), each\nwith an HtmlElement tag; style:\nStyles filled in next, per node"]
     ST -.- DSN
     L --- LN["LayoutNode\nlayout\ntag\ntype\nlines\nlastLine\nnext\nprev\nparent\nchild\nlastChild\nnextAllocation"]
@@ -151,7 +152,7 @@ flowchart
     P -.- PN["SDL surfaces/textures painted\nto the window -- no new tree"]
 
     classDef note fill:#222,stroke:#888,stroke-dasharray: 4 2,color:#ccc;
-    class WN,TNN,DSN,LFN,PN note
+    class WN,TNN,DSN,LFN,PN,DNN note
     linkStyle default stroke-width:3px;
 ```
 
