@@ -5,6 +5,7 @@
 #include <dbj_result.h>
 
 #include "HTML/layout.h"
+#include "HTML/html_element.h"
 #include "CSS/parser.h"
 #include "utils/hashmap.h"
 
@@ -55,6 +56,14 @@ typedef struct TagNode{
        conversion src/HTML/inline_layout.c already does per word. */
     SDL_Surface* imageSurface;
     SDL_Texture* imageTexture;
+    /* Roadmap step 2 of architecture/feasible/html_element.md: built
+       once per TagNode, in buildDOM (src/HTML/parser.c), from the
+       `name` string above -- both present, side by side, until a
+       later step migrates a dispatch site to switch on element.enum_
+       and drops its own tag->name comparison. A text node (isText) or
+       a tag htmlElementFromName() doesn't recognize leaves this at
+       its DBJ_CALLOC zero-init, HTML_ELEMENT_UNKNOWN. */
+    HtmlElement element;
 } TagNode;
 
 /* a bare char* return can't be pasted into an identifier, so it is

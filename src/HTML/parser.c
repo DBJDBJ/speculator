@@ -426,6 +426,12 @@ static int buildDOM(Tab *tab, ItemNode *tokens, const char *source, const atomic
         parseTag(tag);
         if (tag->isText)
             decodeEntities(tag->content);
+        if (tag->name)
+        {
+            Html_element_return_t elementResult = htmlElementFromName(tag->name);
+            if (DBJ_RESULT_IS_OK(elementResult))
+                tag->element = elementResult.ok.my_value;
+        }
 
         if (!tab->DOM)
         {
