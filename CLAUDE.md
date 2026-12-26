@@ -76,7 +76,7 @@ here instead.
 3. Only user-defined types
 4. Exceptions: never
 5. OOP: never
-6. Data > Domain
+6. Data > Domain (this is for coding in general, has nothing to do with HTML DOM tree )
 7. Primary language: C23
 8. Use `defer` statements wherever possible
 9. Every array parameter, on every function including `main`, must use
