@@ -13,5 +13,26 @@ This nested box is narrower than its parent's content area. Its own width, borde
 <div style="margin: 20px; padding: 15px; border: 2px solid black; background: #d4ffcc; width: 300px;">
 This second, separate box sits below the first. The gap between the two boxes shows how their touching margins (20px bottom, 20px top) are handled.
 </div>
+
+<h2>Replaced-element bounding boxes</h2>
+<p>None of the five boxes below draws its actual content -- img, svg, and canvas are all still placeholders, per architecture/feasible/supported_markup.md -- but each box should still be sized the way that record describes.</p>
+
+<p>This img's "src" is a 180x90 PNG, pages/bboxes/test.png. Its box is only that size with <code>render_images = true</code> set in speculator.ini; otherwise, like every img, it falls back to the generic 300x150 box:</p>
+<img src="bboxes/test.png">
+
+<p>This img's "src" is a 240x120 SVG, pages/bboxes/test.svg -- the same fetch-and-decode path as the PNG above, exercised against a second image format:</p>
+<img src="bboxes/test.svg">
+
+<p>This img has no "src" at all, so it always falls back to the generic 300x150 box:</p>
+<img>
+
+<p>This svg's own width/height attributes are 220 and 90 -- read directly off the tag, no ini flag needed, unlike img's fetched box above:</p>
+<svg width="220" height="90"></svg>
+
+<p>This canvas's own width/height attributes are 400 and 80, read the same way as the svg above:</p>
+<canvas width="400" height="80"></canvas>
+
+<p>This canvas has neither attribute, so it falls back to the generic 300x150 box, same as the img with no "src":</p>
+<canvas></canvas>
 </body>
 </html>
