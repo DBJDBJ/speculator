@@ -14,6 +14,9 @@ status: done
 uid: 2026-12-26-wire-to-pixels-pipeline
 ---
 
+**Is the middle tree necessary? No. Browsers skip it: their parser creates DOM nodes directly from the tokens, keeping a stack of open elements. They have to, because scripts can change the DOM while the page is still being parsed.
+**
+
 <h1> Wire to pixels pipeline </h1>
 
 - [Decision and reason](#decision-and-reason)

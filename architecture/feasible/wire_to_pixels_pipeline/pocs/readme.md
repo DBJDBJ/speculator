@@ -1,4 +1,7 @@
 
+**Is the middle tree necessary? No. Browsers skip it: their parser creates DOM nodes directly from the tokens, keeping a stack of open elements. They have to, because scripts can change the DOM while the page is still being parsed.
+**
+
 ### purpose of this poc is to show simple and effective html parser
 
 On top of which speculator html renderer can be built

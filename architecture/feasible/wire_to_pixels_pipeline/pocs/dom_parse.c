@@ -1,0 +1,479 @@
+/*
+ dom_parse.c -- simple, well formed HTML straight into dom_node. C23.
+ Needs only dom_node.h.
+
+   gcc -std=c23 -Wall -Wextra -O2 dom_parse.c -o dom_parse     (GCC 13: -std=c2x)
+   ./dom_parse < page.html
+
+ USE FROM YOUR PROGRAM
+
+   #define DOM_NO_MAIN                    // switches off the demo main() below
+   #include "dom_parse.c"                 // then compile only your own file
+
+   dom_result r = dom_parse(text, len);   // r.root, or r.error and r.offset
+   ...
+   dom_free(r.root);                      // before you release text
+
+ LIFETIME
+   Slices point into the source text unless 'owned' is set. The source text must
+   live as long as the DOM.
+
+ MEMORY
+   Each node, attribute and owned string is its own heap block, so a DOM that
+   changes can release a single node. An arena could not do that.
+
+ WHAT IS ACCEPTED
+   HTML you control. Every non-void element must be closed: <li>a<li>b and
+   <b><i>x</b></i> are errors, not repaired as in a browser. One root element.
+   UTF-8 only. Comments and <!DOCTYPE> are skipped, they make no nodes.
+   For HTML from the wild use a full HTML5 parser, for example lexbor.
+
+ AFTER THE PARSE, IN THIS ORDER
+   1. images: read 'src', 'width'... from the attributes and load
+   2. styles: 'style' is zeroed here. dom_next() visits a parent before its
+      children, so one pass is enough for inheritance.
+*/
+#include "dom_node.h"
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    dom_node   *root;                      /* nullptr on error */
+    const char *error;                     /* nullptr on success */
+    size_t      offset;                    /* where parsing stopped */
+} dom_result;
+
+/* ---------- scanner ---------- */
+
+/* Internal to the parser. Not zero terminated: never print it with a plain %s. */
+typedef struct { const char *ptr; size_t len; } view;
+
+static view          to_view(dbj_str_slice s) { return (view){ slice_ptr(s), slice_len(s) }; }
+static dbj_str_slice to_slice(view v)         { return slice_make(v.ptr, v.len); }
+
+typedef struct { const char *beg, *cur, *end; const char *error; } parser;
+
+/* the first error wins */
+static bool fail(parser *p, const char *why)
+{
+    if (!p->error) p->error = why;
+    return false;
+}
+
+static bool view_eq(view a, view b)
+{
+    return a.len == b.len && memcmp(a.ptr, b.ptr, a.len) == 0;
+}
+
+static bool is_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
+
+static bool is_name_start(char c)
+{
+    unsigned char u = (unsigned char)c;    /* any non-ASCII UTF-8 byte is accepted */
+    return (u >= 'a' && u <= 'z') || (u >= 'A' && u <= 'Z') || u == '_' || u == ':' || u >= 0x80;
+}
+
+static bool is_name_char(char c)
+{
+    return is_name_start(c) || (c >= '0' && c <= '9') || c == '-' || c == '.';
+}
+
+static bool skip_space(parser *p)
+{
+    const char *from = p->cur;
+    while (p->cur < p->end && is_space(*p->cur)) ++p->cur;
+    return p->cur > from;
+}
+
+/* consume the literal if it is next */
+static bool accept(parser *p, const char *lit)
+{
+    size_t n = strlen(lit);
+    if ((size_t)(p->end - p->cur) < n || memcmp(p->cur, lit, n) != 0) return false;
+    p->cur += n;
+    return true;
+}
+
+/* everything up to the literal; the literal is consumed too */
+static bool take_until(parser *p, const char *lit, view *out)
+{
+    for (const char *from = p->cur; p->cur < p->end; ++p->cur) {
+        const char *at = p->cur;
+        if (accept(p, lit)) { *out = (view){ from, (size_t)(at - from) }; return true; }
+    }
+    return false;
+}
+
+static bool take_name(parser *p, view *out)
+{
+    const char *from = p->cur;
+    if (p->cur == p->end || !is_name_start(*p->cur)) return fail(p, "name expected");
+    while (p->cur < p->end && is_name_char(*p->cur)) ++p->cur;
+    *out = (view){ from, (size_t)(p->cur - from) };
+    return true;
+}
+
+/* ---------- names: ASCII case-insensitive ---------- */
+
+static char lower(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
+
+static bool same_name(view a, view b)
+{
+    if (a.len != b.len) return false;
+    for (size_t i = 0; i < a.len; ++i)
+        if (lower(a.ptr[i]) != lower(b.ptr[i])) return false;
+    return true;
+}
+
+static bool html_is(view name, const char *what) { return same_name(name, (view){ what, strlen(what) }); }
+
+static bool is_void(view name)
+{
+    static const char *const names[] = { "area", "base", "br", "col", "embed", "hr", "img",
+                                         "input", "link", "meta", "source", "track", "wbr" };
+    for (size_t i = 0; i < sizeof names / sizeof *names; ++i)
+        if (html_is(name, names[i])) return true;
+    return false;
+}
+
+/* ---------- entities ---------- */
+
+static size_t put_utf8(char *o, uint32_t c)
+{
+    if (c < 0x80)    { o[0] = (char)c; return 1; }
+    if (c < 0x800)   { o[0] = (char)(0xC0 | c >> 6);
+                       o[1] = (char)(0x80 | (c & 63)); return 2; }
+    if (c < 0x10000) { o[0] = (char)(0xE0 | c >> 12);
+                       o[1] = (char)(0x80 | (c >> 6 & 63));
+                       o[2] = (char)(0x80 | (c & 63)); return 3; }
+    o[0] = (char)(0xF0 | c >> 18);
+    o[1] = (char)(0x80 | (c >> 12 & 63));
+    o[2] = (char)(0x80 | (c >> 6 & 63));
+    o[3] = (char)(0x80 | (c & 63));
+    return 4;
+}
+
+/* e is the part between '&' and ';'. Returns 0 if it is not valid. */
+static uint32_t entity_code(view e)
+{
+    static const struct { view name; char c; } known[] = {
+        { { "lt", 2 }, '<' },   { { "gt", 2 }, '>' },    { { "amp", 3 }, '&' },
+        { { "quot", 4 }, '"' }, { { "apos", 4 }, '\'' },
+    };
+    for (size_t i = 0; i < sizeof known / sizeof *known; ++i)
+        if (view_eq(e, known[i].name)) return (uint32_t)known[i].c;
+
+    if (e.len < 2 || e.ptr[0] != '#') return 0;
+    bool     hex  = e.ptr[1] == 'x';
+    uint32_t code = 0;
+    if (hex && e.len == 2) return 0;
+    for (size_t i = hex ? 2 : 1; i < e.len; ++i) {
+        char     c = e.ptr[i];
+        uint32_t d;
+        if (c >= '0' && c <= '9')             d = (uint32_t)(c - '0');
+        else if (hex && c >= 'a' && c <= 'f') d = (uint32_t)(c - 'a' + 10);
+        else if (hex && c >= 'A' && c <= 'F') d = (uint32_t)(c - 'A' + 10);
+        else return 0;
+        code = code * (hex ? 16 : 10) + d;
+        if (code > 0x10FFFF) return 0;
+    }
+    if (code < 0x20 && code != 9 && code != 10 && code != 13) return 0;
+    if ((code >= 0xD800 && code <= 0xDFFF) || code == 0xFFFE || code == 0xFFFF) return 0;
+    return code;
+}
+
+/* The common names only, HTML has over 2000. Add what your pages use: a name
+   that is missing here stays in the text as written. */
+static uint32_t html_entity(view e)
+{
+    static const struct { const char *name; uint32_t code; } known[] = {
+        { "nbsp", 0xA0 },     { "copy", 0xA9 },     { "reg", 0xAE },      { "deg", 0xB0 },
+        { "middot", 0xB7 },   { "laquo", 0xAB },    { "raquo", 0xBB },    { "times", 0xD7 },
+        { "pound", 0xA3 },    { "sect", 0xA7 },     { "euro", 0x20AC },   { "trade", 0x2122 },
+        { "ndash", 0x2013 },  { "mdash", 0x2014 },  { "lsquo", 0x2018 },  { "rsquo", 0x2019 },
+        { "ldquo", 0x201C },  { "rdquo", 0x201D },  { "bull", 0x2022 },   { "hellip", 0x2026 },
+        { "larr", 0x2190 },   { "uarr", 0x2191 },   { "rarr", 0x2192 },   { "darr", 0x2193 },
+        { "minus", 0x2212 },  { "ne", 0x2260 },     { "le", 0x2264 },     { "ge", 0x2265 },
+    };
+    for (size_t i = 0; i < sizeof known / sizeof *known; ++i)   /* case matters here */
+        if (view_eq(e, (view){ known[i].name, strlen(known[i].name) })) return known[i].code;
+    return entity_code(e);
+}
+
+/* ---------- nodes ---------- */
+
+/* Adds child as the last child of parent. child must not be in a tree already:
+   unhook it from there first. */
+void dom_append(dom_node *parent, dom_node *child)
+{
+    child->parent = parent;
+    child->prev   = parent->last;
+    child->next   = nullptr;
+    if (parent->last) parent->last->next = child; else parent->first = child;
+    parent->last = child;
+}
+
+/* next node in document order inside root, or nullptr; keeps *depth in step.
+   For the direct children only: for (c = n->first; c; c = c->next) */
+const dom_node *dom_next(const dom_node *n, const dom_node *root, int *depth)
+{
+    if (n->first) { ++*depth; return n->first; }
+    for (; n != root; n = n->parent, --*depth)
+        if (n->next) return n->next;
+    return nullptr;
+}
+
+/* Frees a whole tree, without recursion, so deep nesting is safe. root must not be
+   linked into another tree: its parent would keep a dangling pointer. */
+void dom_free(dom_node *root)
+{
+    for (dom_node *n = root; n;) {
+        if (n->first) {                    /* children first: unhook one, go down */
+            dom_node *child = n->first;
+            n->first = child->next;
+            n = child;
+            continue;
+        }
+        dom_node *up = n == root ? nullptr : n->parent;
+        if (n->kind == DOM_TEXT) free(n->text.owned);
+        else {
+            for (dom_attr *a = n->element.attrs, *next; a; a = next) {
+                next = a->next;
+                free(a->owned);
+                free(a);
+            }
+            html_element_free(&n->element.html);
+        }
+        free(n);
+        n = up;
+    }
+}
+
+/* ---------- parser ---------- */
+
+/* '<' starts markup only before a letter, '/', '!' or '?'; in "a < b" it is text */
+static bool at_markup(const parser *p)
+{
+    if (p->end - p->cur < 2 || *p->cur != '<') return false;
+    char c = lower(p->cur[1]);
+    return (c >= 'a' && c <= 'z') || c == '/' || c == '!' || c == '?';
+}
+
+static dom_node *new_node(parser *p, dom_node *parent, dom_kind kind)
+{
+    dom_node *n = calloc(1, sizeof *n);
+    if (!n) { fail(p, "out of memory"); return nullptr; }
+    n->kind = kind;
+    if (parent) dom_append(parent, n);
+    return n;
+}
+
+/* No '&': a slice of the source, nothing is copied. Otherwise decoded into *owned.
+   An unknown entity or a bare '&' stays as written, so "R&D" is fine. */
+static bool dom_decode(parser *p, view raw, dbj_str_slice *out, char **owned)
+{
+    static const size_t longest = 12;      /* enough for "&#x10FFFF;" */
+    *out   = to_slice(raw);
+    *owned = nullptr;
+    if (raw.len == 0 || !memchr(raw.ptr, '&', raw.len)) return true;
+
+    char *buf = malloc(raw.len);           /* decoded text is never longer than raw */
+    if (!buf) return fail(p, "out of memory");
+
+    size_t n = 0;
+    for (const char *s = raw.ptr, *end = raw.ptr + raw.len; s < end;) {
+        if (*s == '&') {
+            size_t      left = (size_t)(end - s);
+            const char *semi = memchr(s, ';', left < longest ? left : longest);
+            uint32_t    code = semi ? html_entity((view){ s + 1, (size_t)(semi - s - 1) }) : 0;
+            if (code) { n += put_utf8(buf + n, code); s = semi + 1; continue; }
+        }
+        buf[n++] = *s++;
+    }
+    *out   = slice_make(buf, n);
+    *owned = buf;
+    return true;
+}
+
+static bool dom_text(parser *p, dom_node *open, view raw, bool decoded)
+{
+    if (raw.len == 0) return true;
+    dom_node *n = new_node(p, open, DOM_TEXT);
+    if (!n) return false;
+    if (decoded) return dom_decode(p, raw, &n->text.content, &n->text.owned);
+    n->text.content = to_slice(raw);
+    return true;
+}
+
+/* Whitespace-only text is kept as a node: the space in <b>a</b> <i>b</i> is visible.
+   So the first child of <ul> is usually text, not <li>. Check 'kind'. */
+static bool dom_take_text(parser *p, dom_node *open)
+{
+    const char *from  = p->cur;
+    bool        blank = true;
+    for (; p->cur < p->end && !at_markup(p); ++p->cur) blank = blank && is_space(*p->cur);
+    if (open)  return dom_text(p, open, (view){ from, (size_t)(p->cur - from) }, true);
+    if (blank) return true;
+    p->cur = from;
+    return fail(p, "text outside the root element");
+}
+
+/* name | name=value | name='value' | name="value"
+   <input disabled> gives an empty value: test that the attribute exists, not its value. */
+static bool dom_attrs(parser *p, dom_node *n)
+{
+    for (dom_attr **tail = &n->element.attrs;;) {
+        skip_space(p);
+        if (p->cur == p->end) return fail(p, "tag not closed");
+        if (*p->cur == '>' || *p->cur == '/') return true;
+
+        const char *from = p->cur;
+        while (p->cur < p->end && !is_space(*p->cur) && !strchr("=/>\"'<", *p->cur)) ++p->cur;
+        view name = { from, (size_t)(p->cur - from) }, raw = { "", 0 };
+        if (!name.len) return fail(p, "attribute name expected");
+        for (dom_attr *a = n->element.attrs; a; a = a->next)
+            if (same_name(to_view(a->name), name)) return fail(p, "duplicate attribute");
+
+        skip_space(p);
+        if (accept(p, "=")) {
+            skip_space(p);
+            const char *quote = accept(p, "\"") ? "\"" : accept(p, "'") ? "'" : nullptr;
+            if (quote) {
+                if (!take_until(p, quote, &raw)) return fail(p, "attribute value not closed");
+            } else {
+                from = p->cur;
+                while (p->cur < p->end && !is_space(*p->cur) && *p->cur != '>') ++p->cur;
+                raw = (view){ from, (size_t)(p->cur - from) };
+                if (!raw.len) return fail(p, "attribute value expected");
+            }
+        }
+
+        dom_attr *a = calloc(1, sizeof *a);
+        if (!a) return fail(p, "out of memory");
+        *tail = a;                         /* linked first, so dom_free() always finds it */
+        tail  = &a->next;
+        a->name = to_slice(name);
+        if (!dom_decode(p, raw, &a->value, &a->owned)) return false;
+    }
+}
+
+/* script, style, title, textarea: only text up to their own closing tag */
+static bool dom_raw(parser *p, dom_node *n, bool decoded)
+{
+    view name = to_view(n->element.name);
+    for (const char *from = p->cur; p->cur < p->end; ++p->cur) {
+        const char *at = p->cur;
+        if (!accept(p, "</")) continue;
+        if ((size_t)(p->end - p->cur) >= name.len && same_name((view){ p->cur, name.len }, name)) {
+            p->cur += name.len;
+            skip_space(p);
+            if (accept(p, ">")) return dom_text(p, n, (view){ from, (size_t)(at - from) }, decoded);
+        }
+        p->cur = at;
+    }
+    return fail(p, "script, style, title or textarea not closed");
+}
+
+dom_result dom_parse(const char *src, size_t len)
+{
+    parser    p    = { src, src, src + len, nullptr };
+    dom_node *root = nullptr, *open = nullptr;   /* open: innermost unclosed element */
+    view      v;
+
+    accept(&p, "\xEF\xBB\xBF");            /* UTF-8 BOM */
+
+    while (!p.error && p.cur < p.end) {
+        if (!at_markup(&p)) { dom_take_text(&p, open); continue; }
+
+        if (accept(&p, "<!--")) {
+            if (!take_until(&p, "-->", &v)) fail(&p, "comment not closed");
+        }
+        else if (accept(&p, "<?")) {
+            if (!take_until(&p, ">", &v)) fail(&p, "'<?' not closed");
+        }
+        else if (accept(&p, "<!")) {
+            if (!take_until(&p, ">", &v)) fail(&p, "'<!' not closed");
+            else if (v.len < 7 || !html_is((view){ v.ptr, 7 }, "doctype")) fail(&p, "only <!DOCTYPE> expected");
+        }
+        else if (accept(&p, "</")) {
+            if (!open) { fail(&p, "closing tag without opening tag"); break; }
+            if (!take_name(&p, &v)) break;
+            if (!same_name(v, to_view(open->element.name))) { fail(&p, "closing tag does not match"); break; }
+            skip_space(&p);
+            if (!accept(&p, ">")) { fail(&p, "'>' expected"); break; }
+            open = open->parent;
+        }
+        else {
+            ++p.cur;                       /* '<' */
+            if (!open && root) { fail(&p, "second root element"); break; }
+            if (!take_name(&p, &v)) break;
+            dom_node *n = new_node(&p, open, DOM_ELEMENT);
+            if (!n) break;
+            if (!root) root = n;
+            n->element.name = to_slice(v);
+            /* attributes are not parsed yet: html_element_make() sees only the tag name */
+            n->element.html = html_element_make(n->element.name);
+            if (!dom_attrs(&p, n)) break;
+            /* <br/>, and <path/> in inline SVG. A browser treats <div/> as open, here it is closed. */
+            if (accept(&p, "/>")) continue;
+            if (!accept(&p, ">")) { fail(&p, "'>' expected"); break; }
+            if (is_void(v)) continue;
+
+            /* HTML ignores one newline right after these two tags */
+            if (html_is(v, "pre") || html_is(v, "textarea")) (void)(accept(&p, "\r\n") || accept(&p, "\n"));
+
+            if (html_is(v, "script") || html_is(v, "style"))        dom_raw(&p, n, false);
+            else if (html_is(v, "title") || html_is(v, "textarea")) dom_raw(&p, n, true);
+            else open = n;
+        }
+    }
+    if (open)  fail(&p, "element not closed");
+    if (!root) fail(&p, "no root element");
+    if (p.error) { dom_free(root); root = nullptr; }
+
+    return (dom_result){ root, p.error, (size_t)(p.cur - p.beg) };
+}
+
+/* ---------- demo: print the tree of stdin, whitespace-only text left out ---------- */
+
+#ifndef DOM_NO_MAIN
+/* A slice has no zero at the end. "%.*s" takes a length and a pointer, this gives both:
+   printf("%.*s", SLICE(n->element.name)) */
+#define SLICE(s) (int)slice_len(s), slice_ptr(s)
+
+static bool is_blank(dbj_str_slice s)
+{
+    for (size_t i = 0; i < slice_len(s); ++i)
+        if (!is_space(slice_ptr(s)[i])) return false;
+    return true;
+}
+
+int main(void)
+{
+    static char text[1 << 20];
+    size_t len = fread(text, 1, sizeof text, stdin);
+    if (len == sizeof text) { fputs("input too big\n", stderr); return 1; }
+
+    dom_result r = dom_parse(text, len);
+    if (r.error) {
+        size_t line = 1;
+        for (size_t i = 0; i < r.offset; ++i) line += text[i] == '\n';
+        fprintf(stderr, "line %zu: %s\n", line, r.error);
+        return 1;
+    }
+
+    int depth = 0;
+    for (const dom_node *n = r.root; n; n = dom_next(n, r.root, &depth)) {
+        if (n->kind == DOM_TEXT && is_blank(n->text.content)) continue;
+        printf("%*s", depth * 2, "");
+        if (n->kind == DOM_TEXT) { printf("\"%.*s\"\n", SLICE(n->text.content)); continue; }
+        printf("%.*s", SLICE(n->element.name));
+        for (const dom_attr *a = n->element.attrs; a; a = a->next)
+            printf(" [%.*s = %.*s]", SLICE(a->name), SLICE(a->value));
+        putchar('\n');
+    }
+    dom_free(r.root);
+}
+#endif

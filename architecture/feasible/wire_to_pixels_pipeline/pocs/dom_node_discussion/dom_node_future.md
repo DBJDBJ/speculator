@@ -2,6 +2,9 @@
 version: 0.2
 ---
 
+# The key requirement: 
+**Is the middle tree necessary? No. Browsers skip it: their parser creates DOM nodes directly from the tokens, keeping a stack of open elements. They have to, because scripts can change the DOM while the page is still being parsed.
+**
 # dom_node: current state and future state
 
 - **Current state:** `TagNode` holds everything any stage ever needed.
