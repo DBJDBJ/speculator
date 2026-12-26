@@ -5,7 +5,7 @@ dom_parse: dom_parse.c dom_node.h Makefile
 	$(CC) $(CFLAGS) $< -o $@
 
 run: dom_parse
-	./dom_parse < simple/sample.html
+	./dom_parse < sample.html
 
 clean:
 	rm -f dom_parse

@@ -1,76 +1,110 @@
+---
+version: 0.2
+---
 
-**Is the middle tree necessary? No. Browsers skip it: their parser creates DOM nodes directly from the tokens, keeping a stack of open elements. They have to, because scripts can change the DOM while the page is still being parsed.
-**
+# HTML to DOM, proof of concept
 
-### purpose of this poc is to show simple and effective html parser
+The purpose of this POC is to show a simple and effective HTML parser, on top of which the Speculator HTML renderer can be built.
 
-On top of which speculator html renderer can be built
-
-**`html_node` is a record of what was written. `dom_node` is a live object in a document.** The first is data, the second is a model with behaviour.
+It is isolated: nothing here uses, or is used by, Speculator's own `src/`.
 
 ```
-HTML text --parse--> html_node tree --build--> DOM tree <--> scripts, CSS, events
-                     (what is written)         (what it means now)
+HTML text --dom_parse()--> dom_node tree <--> styles, layout, events
 ```
 
-| | `html_node` | `dom_node` |
-|---|---|---|
-| Represents | the source text | the current state of the document |
-| Lifetime | fixed after the parse | changes all the time |
-| Origin | only from the parser | parser or code (`createElement`) |
-| Content | only what is in the file | also what the rules imply: a `<tbody>` you never wrote |
-| Kinds | element, text | also document, comment, doctype, fragment... |
-| Identity | none needed, it is a value | essential: two equal `<p>` are different objects |
-| Behaviour | none | insert, remove, query, events |
-| Memory | TLSF heap, `html_free` releases the whole tree | TLSF heap, nodes come and go individually |
+There is one tree. The parser creates DOM nodes directly from the text, as browsers do. They have to, because scripts can change the DOM while the page is still being parsed.
 
-`<input value="a">` shows it best. After the user types `b`:
+## Build and run
 
-- **`html_node`:** `value` is `a`, because that is what the file says.
-- **DOM:** the attribute is still `a`, but the `value` property is `b`. The DOM holds state that the text never had.
+```sh
+make          # debug build, leaves ./dom_parse here
+make run      # parses sample.html and prints the tree
+```
 
-The DOM is also not specific to HTML. It is an interface that SVG documents use too, and HTML is one way to write such a tree down.
+| File | What it is |
+|---|---|
+| `dom_node.h` | the node, its attributes, and placeholders for `Styles` and `HtmlElement` |
+| `dom_parse.c` | the parser, the tree functions, and a demo `main()` |
+| `sample.html` | the test page |
+| `simple/` | the earlier version, which built a separate `html_node` tree |
+| `dom_node_discussion/` | how `dom_node` was arrived at |
 
-**In your terms:** `html_node` belongs to the *technology* of reading a file, and the DOM is the *product* interface that others program against. They should stay decoupled.
+`lib/` and `tlsf/` are not used by this build.
 
-**In C:** our struct has the same tree shape as a DOM (parent, first, last, next). Turning it into one means adding mutation and a document that owns the nodes. The memory scheme can stay: every node is its own block on the TLSF heap, so a single removed node can be freed. If you only read, query or transform HTML, you don't need a DOM.
-
-## In here html_node has hierarchy pointers?
-
-Yes, four of them, set once during the parse:
+## Use it from a program
 
 ```c
-html_node *parent, *first, *last, *next;
+#define DOM_NO_MAIN
+#include "dom_parse.c"
+
+dom_result r = dom_parse(text, len);
+if (r.error) { /* r.offset is where parsing stopped */ }
+...
+dom_free(r.root);          /* before you release text */
 ```
+
+| Function | Does |
+|---|---|
+| `dom_parse` | text to tree; on error it frees what it built and `root` is `nullptr` |
+| `dom_append` | adds a node as the last child of another |
+| `dom_remove` | takes a node, with everything below it, out of its tree; frees nothing |
+| `dom_next` | the next node in document order, without recursion |
+| `dom_free` | frees a whole tree |
+
+## The node
+
+A `dom_node` is an element or a text. `kind` says which, and only that arm of the union is valid.
+
+| `kind` | Has |
+|---|---|
+| `DOM_ELEMENT` | `html` (which tag), `name`, `attrs` |
+| `DOM_TEXT` | `content`, `owned` |
+
+Both kinds have `style`, which the parser leaves zeroed. Working out styles is a later step.
+
+### Hierarchy
 
 ```
           ul
         /    \
    first      last
       /        \
-     li --next--> li --next--> nullptr
-     
+     li <-prev/next-> li
+
    (each li: parent --> ul)
 ```
 
 | Pointer | Needed for |
 |---|---|
-| `first`, `next` | the hierarchy itself; these two are enough to describe the tree |
-| `parent` | going back up: `html_next` walks without recursion or a stack, and the parser returns to the enclosing element at `</li>` |
-| `last` | appending a child in one step while parsing; nothing uses it afterwards |
+| `first`, `next` | the tree itself; these two are enough to describe it |
+| `parent` | going back up, so `dom_next` needs no recursion and no stack |
+| `last` | adding a child in one step |
+| `prev` | the previous sibling, and taking a node out without a search |
 
-There is no `prev`, so you can't step to the previous sibling directly. You would walk from `parent->first`. The DOM has it as `previousSibling`.
-
-Visiting only the direct children looks like this:
+The direct children only:
 
 ```c
-for (const html_node *c = ul->first; c; c = c->next)
-    if (c->kind == HTML_ELEMENT) { /* each li */ }
+for (const dom_node *child = ul->first; child; child = child->next)
+    if (child->kind == DOM_ELEMENT) { /* each li */ }
 ```
 
-The `kind` check matters in HTML, because the whitespace between the `<li>` tags is a text node too.
+The `kind` check matters, because the whitespace between the `<li>` tags is a text node too.
 
-So having hierarchy pointers is not what separates `html_node` from a DOM node. Both have them. In ours they stay fixed after the parse, while in a DOM they change as nodes are inserted and removed.
+### Memory
+
+- Names, values and text are slices: they point into the source text. The source must live as long as the DOM.
+- Text containing entities, such as `&amp;`, is decoded into its own heap block, and `owned` points to it.
+- Every node, attribute and decoded string is a separate block, so a DOM that changes can release a single node.
+
+## What it accepts
+
+Well formed HTML that you control:
+
+- one root element, UTF-8
+- every element closed, except the void ones such as `<br>` and `<img>`
+- attributes quoted, unquoted, or without a value
+
+`<li>a<li>b` and `<b><i>x</b></i>` are errors here, not repaired as in a browser. Comments and `<!DOCTYPE>` are skipped and make no nodes. About 30 named entities are known; others stay as written.
 
 ---
 

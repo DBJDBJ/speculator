@@ -215,6 +215,18 @@ void dom_append(dom_node *parent, dom_node *child)
     parent->last = child;
 }
 
+/* Unhooks n, with everything below it, from its parent. Frees nothing: n is now the
+   root of its own tree, so dom_append() it elsewhere or dom_free() it.
+   Does nothing if n has no parent. */
+void dom_remove(dom_node *n)
+{
+    dom_node *up = n->parent;
+    if (!up) return;
+    if (n->prev) n->prev->next = n->next; else up->first = n->next;
+    if (n->next) n->next->prev = n->prev; else up->last  = n->prev;
+    n->parent = n->prev = n->next = nullptr;
+}
+
 /* next node in document order inside root, or nullptr; keeps *depth in step.
    For the direct children only: for (c = n->first; c; c = c->next) */
 const dom_node *dom_next(const dom_node *n, const dom_node *root, int *depth)
