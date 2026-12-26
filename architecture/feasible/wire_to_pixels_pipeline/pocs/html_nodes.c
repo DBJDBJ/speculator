@@ -1,9 +1,12 @@
 /*
  html_nodes.c -- simple, well formed HTML to a node tree. C23.
- One file, one arena, no malloc, no recursion.
+ Strings are lib/dbj_str_slice.h, results lib/dbj_result.h, cleanup lib/dbj_defer.h.
+ Memory is one tlsf/ heap given by the caller. No recursion.
 
-   gcc -std=c23 -Wall -Wextra -O2 html_nodes.c -o html_nodes   (GCC 13: -std=c2x)
-   ./html_nodes < page.html
+   make && ./html_nodes < page.html
+
+ Names and text are slices of the source text, so the source must outlive the tree.
+ Only text containing '&' is copied: decoded into a heap block its node owns.
 
  Every non-void element must be closed. Omitted or crossed tags are errors, not repaired.
 */
@@ -12,49 +15,48 @@
 #include <stdio.h>
 #include <string.h>
 
-/* ---------- arena ---------- */
-
-typedef struct { unsigned char *base; size_t cap, used; } arena;
-
-/* zeroed memory, or nullptr when the arena is full */
-static void *arena_alloc(arena *a, size_t size, size_t align)
-{
-    uintptr_t at  = (uintptr_t)a->base + a->used;
-    size_t    pad = (size_t)(-at & (align - 1));
-    if (pad > a->cap - a->used || size > a->cap - a->used - pad) return nullptr;
-    void *p = a->base + a->used + pad;
-    a->used += pad + size;
-    return memset(p, 0, size);
-}
-#define arena_new(A, T) ((T *)arena_alloc((A), sizeof(T), alignof(T)))
+#include <dbj_defer.h>
+#include <dbj_result.h>
+#include <dbj_str_slice.h>
+#include <tlsf.h>
 
 /* ---------- nodes ---------- */
 
-typedef struct { const char *ptr; size_t len; } view;
-
 typedef struct html_attr html_attr;
-struct html_attr { view name, value; html_attr *next; };
+struct html_attr {
+    dbj_str_slice name, value;
+    char         *owned;                   /* decoded value, or nullptr: value is source text */
+    html_attr    *next;
+};
 
 typedef enum : unsigned char { HTML_ELEMENT, HTML_TEXT } html_kind;
 
 typedef struct html_node html_node;
 struct html_node {
     html_kind  kind;
-    view      name;                        /* HTML_ELEMENT */
-    view      text;                        /* HTML_TEXT    */
+    dbj_str_slice name;                    /* HTML_ELEMENT */
+    dbj_str_slice text;                    /* HTML_TEXT    */
+    char      *owned;                      /* decoded text, or nullptr: text is source text */
     html_attr *attrs;
     html_node *parent, *first, *last, *next;
 };
 
-typedef struct {
-    html_node   *root;                      /* nullptr on error */
-    const char *error;                     /* nullptr on success */
-    size_t      offset;                    /* where parsing stopped */
-} html_result;
+/* HtmlResult: ok.my_value is the root, to be released with html_free() */
+DBJ_MAKERESULT_DECL(Html, html_node *);
+
+enum : unsigned short {
+    HTML_ERR_SYNTAX = DBJ_ERR_USER,        /* ERR:   message is "line N: what is wrong" */
+    HTML_ERR_MEMORY,                       /* FATAL: the heap is full */
+};
 
 /* ---------- scanner ---------- */
 
-typedef struct { const char *beg, *cur, *end; arena *mem; const char *error; } parser;
+typedef struct {
+    char       *beg, *cur, *end;
+    tlsf_t      heap;
+    const char *error;
+    bool        heap_full;
+} parser;
 
 static bool fail(parser *p, const char *why)
 {
@@ -62,9 +64,12 @@ static bool fail(parser *p, const char *why)
     return false;
 }
 
-static bool view_eq(view a, view b)
+/* zeroed heap block, or nullptr when the heap is full */
+static void *heap_alloc(parser *p, size_t size)
 {
-    return a.len == b.len && memcmp(a.ptr, b.ptr, a.len) == 0;
+    void *block = tlsf_malloc(p->heap, size);
+    if (!block) { p->heap_full = true; fail(p, "heap full"); return nullptr; }
+    return memset(block, 0, size);
 }
 
 static bool is_space(char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; }
@@ -82,7 +87,7 @@ static bool is_name_char(char c)
 
 static bool skip_space(parser *p)
 {
-    const char *from = p->cur;
+    char *from = p->cur;
     while (p->cur < p->end && is_space(*p->cur)) ++p->cur;
     return p->cur > from;
 }
@@ -97,21 +102,21 @@ static bool accept(parser *p, const char *lit)
 }
 
 /* everything up to the literal; the literal is consumed too */
-static bool take_until(parser *p, const char *lit, view *out)
+static bool take_until(parser *p, const char *lit, dbj_str_slice *out)
 {
-    for (const char *from = p->cur; p->cur < p->end; ++p->cur) {
-        const char *at = p->cur;
-        if (accept(p, lit)) { *out = (view){ from, (size_t)(at - from) }; return true; }
+    for (char *from = p->cur; p->cur < p->end; ++p->cur) {
+        char *at = p->cur;
+        if (accept(p, lit)) { *out = (dbj_str_slice){ from, at - from }; return true; }
     }
     return false;
 }
 
-static bool take_name(parser *p, view *out)
+static bool take_name(parser *p, dbj_str_slice *out)
 {
-    const char *from = p->cur;
+    char *from = p->cur;
     if (p->cur == p->end || !is_name_start(*p->cur)) return fail(p, "name expected");
     while (p->cur < p->end && is_name_char(*p->cur)) ++p->cur;
-    *out = (view){ from, (size_t)(p->cur - from) };
+    *out = (dbj_str_slice){ from, p->cur - from };
     return true;
 }
 
@@ -133,21 +138,21 @@ static size_t put_utf8(char *o, uint32_t c)
 }
 
 /* e is the part between '&' and ';'. Returns 0 if it is not valid. */
-static uint32_t entity_code(view e)
+static uint32_t entity_code(dbj_str_slice e)
 {
-    static const struct { view name; char c; } known[] = {
+    static const struct { dbj_str_slice name; char c; } known[] = {
         { { "lt", 2 }, '<' },   { { "gt", 2 }, '>' },    { { "amp", 3 }, '&' },
         { { "quot", 4 }, '"' }, { { "apos", 4 }, '\'' },
     };
     for (size_t i = 0; i < sizeof known / sizeof *known; ++i)
-        if (view_eq(e, known[i].name)) return (uint32_t)known[i].c;
+        if (dbj_str_slice_equals(e, known[i].name)) return (uint32_t)known[i].c;
 
-    if (e.len < 2 || e.ptr[0] != '#') return 0;
-    bool     hex  = e.ptr[1] == 'x';
+    if (e.len < 2 || e.data[0] != '#') return 0;
+    bool     hex  = e.data[1] == 'x';
     uint32_t code = 0;
     if (hex && e.len == 2) return 0;
-    for (size_t i = hex ? 2 : 1; i < e.len; ++i) {
-        char     c = e.ptr[i];
+    for (ptrdiff_t i = hex ? 2 : 1; i < e.len; ++i) {
+        char     c = e.data[i];
         uint32_t d;
         if (c >= '0' && c <= '9')             d = (uint32_t)(c - '0');
         else if (hex && c >= 'a' && c <= 'f') d = (uint32_t)(c - 'a' + 10);
@@ -163,8 +168,8 @@ static uint32_t entity_code(view e)
 
 static html_node *add_node(parser *p, html_node *parent, html_kind kind)
 {
-    html_node *n = arena_new(p->mem, html_node);
-    if (!n) { fail(p, "arena full"); return nullptr; }
+    html_node *n = heap_alloc(p, sizeof *n);
+    if (!n) return nullptr;
     n->kind   = kind;
     n->parent = parent;
     if (parent) {
@@ -173,6 +178,31 @@ static html_node *add_node(parser *p, html_node *parent, html_kind kind)
     }
     return n;
 }
+
+/* releases root and everything below it; nullptr is fine. Children go first,
+   so each parent is met again, childless, once its last child is gone. */
+void html_free(tlsf_t heap, html_node *root)
+{
+    for (html_node *node = root; node;) {
+        if (node->first) {
+            html_node *child = node->first;
+            node->first = nullptr;
+            node = child;
+            continue;
+        }
+        html_node *after = node == root ? nullptr : node->next ? node->next : node->parent;
+        for (html_attr *attr = node->attrs; attr;) {
+            html_attr *next = attr->next;
+            tlsf_free(heap, attr->owned);
+            tlsf_free(heap, attr);
+            attr = next;
+        }
+        tlsf_free(heap, node->owned);
+        tlsf_free(heap, node);
+        node = after;
+    }
+}
+
 /* ---------- traversal ---------- */
 
 /* next node in document order inside root, or nullptr; keeps *depth in step */
@@ -188,17 +218,17 @@ const html_node *html_next(const html_node *n, const html_node *root, int *depth
 
 static char lower(char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; }
 
-static bool same_name(view a, view b)
+static bool same_name(dbj_str_slice a, dbj_str_slice b)
 {
     if (a.len != b.len) return false;
-    for (size_t i = 0; i < a.len; ++i)
-        if (lower(a.ptr[i]) != lower(b.ptr[i])) return false;
+    for (ptrdiff_t i = 0; i < a.len; ++i)
+        if (lower(a.data[i]) != lower(b.data[i])) return false;
     return true;
 }
 
-bool html_is(view name, const char *what) { return same_name(name, (view){ what, strlen(what) }); }
+bool html_is(dbj_str_slice name, const char *what) { return same_name(name, (dbj_str_slice){ (char *)what, (ptrdiff_t)strlen(what) }); }
 
-static bool is_void(view name)
+static bool is_void(dbj_str_slice name)
 {
     static const char *const names[] = { "area", "base", "br", "col", "embed", "hr", "img",
                                          "input", "link", "meta", "source", "track", "wbr" };
@@ -209,7 +239,7 @@ static bool is_void(view name)
 
 /* ---------- entities ---------- */
 
-static uint32_t html_entity(view e)
+static uint32_t html_entity(dbj_str_slice e)
 {
     static const struct { const char *name; uint32_t code; } known[] = {
         { "nbsp", 0xA0 },     { "copy", 0xA9 },     { "reg", 0xAE },      { "deg", 0xB0 },
@@ -221,32 +251,33 @@ static uint32_t html_entity(view e)
         { "minus", 0x2212 },  { "ne", 0x2260 },     { "le", 0x2264 },     { "ge", 0x2265 },
     };
     for (size_t i = 0; i < sizeof known / sizeof *known; ++i)   /* case matters here */
-        if (view_eq(e, (view){ known[i].name, strlen(known[i].name) })) return known[i].code;
+        if (dbj_str_slice_equals(e, (dbj_str_slice){ (char *)known[i].name, (ptrdiff_t)strlen(known[i].name) })) return known[i].code;
     return entity_code(e);
 }
 
-/* no '&': returned as is. Otherwise decoded into the arena; never longer than raw.
-   An unknown entity or a bare '&' stays as written. */
-static bool html_decode(parser *p, view raw, view *out)
+/* no '&': returned as is. Otherwise decoded into a heap block, never longer
+   than raw, that *owned then points to. An unknown entity or a bare '&' stays as written. */
+static bool html_decode(parser *p, dbj_str_slice raw, dbj_str_slice *out, char **owned)
 {
-    static const size_t longest = 12;         /* enough for "&#x10FFFF;" */
+    static const ptrdiff_t longest = 12;         /* enough for "&#x10FFFF;" */
     *out = raw;
-    if (raw.len == 0 || !memchr(raw.ptr, '&', raw.len)) return true;
+    if (raw.len == 0 || !memchr(raw.data, '&', (size_t)raw.len)) return true;
 
-    char *buf = arena_alloc(p->mem, raw.len, 1);
-    if (!buf) return fail(p, "arena full");
+    char *buf = heap_alloc(p, (size_t)raw.len);
+    if (!buf) return false;
+    *owned = buf;
 
-    size_t n = 0;
-    for (const char *s = raw.ptr, *end = raw.ptr + raw.len; s < end;) {
+    ptrdiff_t n = 0;
+    for (char *s = raw.data, *end = raw.data + raw.len; s < end;) {
         if (*s == '&') {
-            size_t      left = (size_t)(end - s);
-            const char *semi = memchr(s, ';', left < longest ? left : longest);
-            uint32_t    code = semi ? html_entity((view){ s + 1, (size_t)(semi - s - 1) }) : 0;
-            if (code) { n += put_utf8(buf + n, code); s = semi + 1; continue; }
+            ptrdiff_t left = end - s;
+            char     *semi = memchr(s, ';', (size_t)(left < longest ? left : longest));
+            uint32_t  code = semi ? html_entity((dbj_str_slice){ s + 1, semi - s - 1 }) : 0;
+            if (code) { n += (ptrdiff_t)put_utf8(buf + n, code); s = semi + 1; continue; }
         }
         buf[n++] = *s++;
     }
-    *out = (view){ buf, n };
+    *out = (dbj_str_slice){ buf, n };
     return true;
 }
 
@@ -260,23 +291,22 @@ static bool at_markup(const parser *p)
     return (c >= 'a' && c <= 'z') || c == '/' || c == '!' || c == '?';
 }
 
-static bool add_text(parser *p, html_node *open, view raw, bool decoded)
+static bool add_text(parser *p, html_node *open, dbj_str_slice raw, bool decoded)
 {
-    view text = raw;
     if (raw.len == 0) return true;
-    if (decoded && !html_decode(p, raw, &text)) return false;
     html_node *n = add_node(p, open, HTML_TEXT);
     if (!n) return false;
-    n->text = text;
+    if (decoded) return html_decode(p, raw, &n->text, &n->owned);
+    n->text = raw;
     return true;
 }
 
 static bool html_text(parser *p, html_node *open)
 {
-    const char *from  = p->cur;
+    char *from  = p->cur;
     bool        blank = true;
     for (; p->cur < p->end && !at_markup(p); ++p->cur) blank = blank && is_space(*p->cur);
-    if (open)  return add_text(p, open, (view){ from, (size_t)(p->cur - from) }, true);
+    if (open)  return add_text(p, open, (dbj_str_slice){ from, p->cur - from }, true);
     if (blank) return true;
     p->cur = from;
     return fail(p, "text outside the root element");
@@ -290,9 +320,9 @@ static bool html_attrs(parser *p, html_node *n)
         if (p->cur == p->end) return fail(p, "tag not closed");
         if (*p->cur == '>' || *p->cur == '/') return true;
 
-        const char *from = p->cur;
+        char *from = p->cur;
         while (p->cur < p->end && !is_space(*p->cur) && !strchr("=/>\"'<", *p->cur)) ++p->cur;
-        view name = { from, (size_t)(p->cur - from) }, raw = { "", 0 }, value;
+        dbj_str_slice name = { from, p->cur - from }, raw = { "", 0 };
         if (!name.len) return fail(p, "attribute name expected");
         for (html_attr *a = n->attrs; a; a = a->next)
             if (same_name(a->name, name)) return fail(p, "duplicate attribute");
@@ -306,43 +336,43 @@ static bool html_attrs(parser *p, html_node *n)
             } else {
                 from = p->cur;
                 while (p->cur < p->end && !is_space(*p->cur) && *p->cur != '>') ++p->cur;
-                raw = (view){ from, (size_t)(p->cur - from) };
+                raw = (dbj_str_slice){ from, p->cur - from };
                 if (!raw.len) return fail(p, "attribute value expected");
             }
         }
-        if (!html_decode(p, raw, &value)) return false;
 
-        html_attr *a = arena_new(p->mem, html_attr);
-        if (!a) return fail(p, "arena full");
-        a->name  = name;
-        a->value = value;
-        *tail = a;
+        html_attr *a = heap_alloc(p, sizeof *a);
+        if (!a) return false;
+        a->name = name;
+        *tail = a;                         /* linked before decoding, so html_free() sees it */
         tail  = &a->next;
+        if (!html_decode(p, raw, &a->value, &a->owned)) return false;
     }
 }
 
 /* script, style, title, textarea: no tags inside, only text up to their own closing tag */
 static bool html_raw(parser *p, html_node *n, bool decoded)
 {
-    for (const char *from = p->cur; p->cur < p->end; ++p->cur) {
-        const char *at = p->cur;
+    for (char *from = p->cur; p->cur < p->end; ++p->cur) {
+        char *at = p->cur;
         if (!accept(p, "</")) continue;
-        if ((size_t)(p->end - p->cur) >= n->name.len
-            && same_name((view){ p->cur, n->name.len }, n->name)) {
+        if (p->end - p->cur >= n->name.len
+            && same_name((dbj_str_slice){ p->cur, n->name.len }, n->name)) {
             p->cur += n->name.len;
             skip_space(p);
-            if (accept(p, ">")) return add_text(p, n, (view){ from, (size_t)(at - from) }, decoded);
+            if (accept(p, ">")) return add_text(p, n, (dbj_str_slice){ from, at - from }, decoded);
         }
         p->cur = at;
     }
     return fail(p, "script, style, title or textarea not closed");
 }
 
-html_result html_parse(view src, arena *mem)
+/* on ERR and FATAL nothing stays allocated */
+HtmlResult html_parse(dbj_str_slice src, tlsf_t heap)
 {
-    parser    p    = { src.ptr, src.ptr, src.ptr + src.len, mem, nullptr };
+    parser    p    = { .beg = src.data, .cur = src.data, .end = src.data + src.len, .heap = heap };
     html_node *root = nullptr, *open = nullptr;   /* open: innermost unclosed element */
-    view      v;
+    dbj_str_slice      v;
 
     accept(&p, "\xEF\xBB\xBF");            /* UTF-8 BOM */
 
@@ -357,7 +387,7 @@ html_result html_parse(view src, arena *mem)
         }
         else if (accept(&p, "<!")) {
             if (!take_until(&p, ">", &v)) fail(&p, "'<!' not closed");
-            else if (v.len < 7 || !html_is((view){ v.ptr, 7 }, "doctype")) fail(&p, "only <!DOCTYPE> expected");
+            else if (v.len < 7 || !html_is((dbj_str_slice){ v.data, 7 }, "doctype")) fail(&p, "only <!DOCTYPE> expected");
         }
         else if (accept(&p, "</")) {
             if (!open) { fail(&p, "closing tag without opening tag"); break; }
@@ -391,7 +421,19 @@ html_result html_parse(view src, arena *mem)
     if (open)  fail(&p, "element not closed");
     if (!root) fail(&p, "no root element");
 
-    return (html_result){ p.error ? nullptr : root, p.error, (size_t)(p.cur - p.beg) };
+    if (!p.error) return DBJ_RESULT_OK(Html, root);
+
+    html_free(heap, root);
+    if (p.heap_full) return DBJ_RESULT_FATAL(Html, HTML_ERR_MEMORY, __func__, "heap full");
+
+    size_t line = 1;
+    for (const char *at = p.beg; at < p.cur; ++at) line += *at == '\n';
+    char buffer[128];
+    const char *message = buffer;
+    snprintf(buffer, sizeof buffer, "line %zu: %s", line, p.error);
+    HtmlResult result;
+    DBJ_RESULT_ERR_RT(Html, result, HTML_ERR_SYNTAX, __func__, message);
+    return result;
 }
 
 /* ---------- demo: print the tree of stdin, whitespace-only text left out ---------- */
@@ -399,43 +441,18 @@ html_result html_parse(view src, arena *mem)
 // from your own program. Define it before the include:
 #ifndef HTML_NO_MAIN
 
-// VIEW is for printing a view with printf. A view is a pointer plus a length with 
-// no \0 at the end, so plain %s would read past it. %.*s takes two arguments, 
-// the length as an int and the pointer, and VIEW supplies both:
-// printf("%.*s", VIEW(n->name));
-// expands to
-// printf("%.*s", (int)(n->name).len, (n->name).ptr);
-
-#define VIEW(v) (int)(v).len, (v).ptr
-
-static bool is_blank(view v)
+static bool is_blank(dbj_str_slice v)
 {
-    for (size_t i = 0; i < v.len; ++i)
-        if (!is_space(v.ptr[i])) return false;
+    for (ptrdiff_t i = 0; i < v.len; ++i)
+        if (!is_space(v.data[i])) return false;
     return true;
 }
 
 
-// pipe into this from CLI
-int main(void)
+static void print_tree(const html_node *root)
 {
-    static char text[1 << 20];
-    static unsigned char memory[16 << 20];
-
-    size_t len = fread(text, 1, sizeof text, stdin);
-    if (len == sizeof text) { fputs("input too big\n", stderr); return 1; }
-
-    arena      mem = { memory, sizeof memory, 0 };
-    html_result r   = html_parse((view){ text, len }, &mem);
-    if (r.error) {
-        size_t line = 1;
-        for (size_t i = 0; i < r.offset; ++i) line += text[i] == '\n';
-        fprintf(stderr, "line %zu: %s\n", line, r.error);
-        return 1;
-    }
-
     int depth = 0;
-    for (const html_node *n = r.root; n; n = html_next(n, r.root, &depth)) {
+    for (const html_node *n = root; n; n = html_next(n, root, &depth)) {
         if (n->kind == HTML_TEXT && is_blank(n->text)) continue;
         printf("%*s", depth * 2, "");
         if (n->kind == HTML_TEXT) { printf("\"%.*s\"\n", VIEW(n->text)); continue; }
@@ -444,6 +461,44 @@ int main(void)
             printf(" [%.*s = %.*s]", VIEW(a->name), VIEW(a->value));
         putchar('\n');
     }
-    fprintf(stderr, "used arena bytes: %zu bytes\n", mem.used);
+}
+
+static void add_used([[maybe_unused]] void *block, size_t size, int used, void *total)
+{
+    if (used) *(size_t *)total += size;
+}
+
+static size_t heap_used(tlsf_t heap)
+{
+    size_t total = 0;
+    tlsf_walk_pool(tlsf_get_pool(heap), add_used, &total);
+    return total;
+}
+
+// pipe into this from CLI
+int main(void)
+{
+    static char text[1 << 20];
+    alignas(max_align_t) static unsigned char memory[16 << 20];
+
+    size_t len = fread(text, 1, sizeof text, stdin);
+    if (len == sizeof text) { fputs("input too big\n", stderr); return 1; }
+
+    tlsf_t heap = tlsf_create_with_pool(memory, sizeof memory);
+    if (!heap) { fputs("no heap\n", stderr); return 1; }
+    defer { tlsf_destroy(heap); }
+
+    HtmlResult parsed = html_parse((dbj_str_slice){ text, (ptrdiff_t)len }, heap);
+    if (!DBJ_RESULT_IS_OK(parsed)) { fprintf(stderr, "%s\n", parsed.err.message); return 1; }
+
+    html_node *root = parsed.ok.my_value;
+    defer {
+        html_free(heap, root);
+        fprintf(stderr, "heap after html_free: %zu bytes\n", heap_used(heap));
+    }
+
+    print_tree(root);
+    fprintf(stderr, "heap used by the tree: %zu bytes\n", heap_used(heap));
+    return 0;
 }
 #endif
