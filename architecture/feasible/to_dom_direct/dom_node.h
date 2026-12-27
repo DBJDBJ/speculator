@@ -14,7 +14,7 @@
 
 typedef struct { const char *ptr; size_t len; } dbj_str_slice;
 
-static inline dbj_str_slice slice_make(const char *ptr, size_t len) { return (dbj_str_slice){ ptr, len }; }
+static inline dbj_str_slice slice_make(size_t len, const char ptr[static len]) { return (dbj_str_slice){ ptr, len }; }
 static inline const char   *slice_ptr(dbj_str_slice s) { return s.ptr; }
 static inline size_t        slice_len(dbj_str_slice s) { return s.len; }
 

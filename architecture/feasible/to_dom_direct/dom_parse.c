@@ -10,7 +10,7 @@
    #define DOM_NO_MAIN                    // switches off the demo main() below
    #include "dom_parse.c"                 // then compile only your own file
 
-   dom_result r = dom_parse(text, len);   // DBJ_RESULT_IS_OK(r): r.ok.my_value
+   dom_result r = dom_parse(len, text);   // DBJ_RESULT_IS_OK(r): r.ok.my_value
                                            // DBJ_RESULT_IS_ERR(r): r.err.message
    ...
    dom_free(r.ok.my_value);               // before you release text
@@ -35,6 +35,7 @@
       children, so one pass is enough for inheritance.
 */
 #include "dom_node.h"
+#include <dbj_defer.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,7 +55,7 @@ enum : unsigned short { DOM_ERR_PARSE = DBJ_ERR_USER };
 typedef struct { const char *ptr; size_t len; } view;
 
 static view          to_view(dbj_str_slice s) { return (view){ slice_ptr(s), slice_len(s) }; }
-static dbj_str_slice to_slice(view v)         { return slice_make(v.ptr, v.len); }
+static dbj_str_slice to_slice(view v)         { return slice_make(v.len, v.ptr); }
 
 typedef struct { const char *beg, *cur, *end; const char *error; } parser;
 
@@ -143,7 +144,7 @@ static bool is_void(view name)
 
 /* ---------- entities ---------- */
 
-static size_t put_utf8(char *o, uint32_t c)
+static size_t put_utf8(char o[static 4], uint32_t c)
 {
     if (c < 0x80)    { o[0] = (char)c; return 1; }
     if (c < 0x800)   { o[0] = (char)(0xC0 | c >> 6);
@@ -307,7 +308,7 @@ static bool dom_decode(parser *p, view raw, dbj_str_slice *out, char **owned)
         }
         buf[n++] = *s++;
     }
-    *out   = slice_make(buf, n);
+    *out   = slice_make(n, buf);
     *owned = buf;
     return true;
 }
@@ -391,7 +392,7 @@ static bool dom_raw(parser *p, dom_node *n, bool decoded)
     return fail(p, "script, style, title or textarea not closed");
 }
 
-dom_result dom_parse(const char *src, size_t len)
+dom_result dom_parse(size_t len, const char src[static len])
 {
     parser    p    = { src, src, src + len, nullptr };
     dom_node *root = nullptr, *open = nullptr;   /* open: innermost unclosed element */
@@ -480,13 +481,15 @@ int main(void)
     size_t len = fread(text, 1, sizeof text, stdin);
     if (len == sizeof text) { fputs("input too big\n", stderr); return 1; }
 
-    dom_result r = dom_parse(text, len);
+    dom_result r = dom_parse(len, text);
     if (DBJ_RESULT_IS_ERR(r)) {
         fprintf(stderr, "%s\n", r.err.message);
         return 1;
     }
 
     dom_node *root = r.ok.my_value;
+    defer { dom_free(root); }           /* released however main() leaves from here on */
+
     int depth = 0;
     for (const dom_node *n = root; n; n = dom_next(n, root, &depth)) {
         if (n->kind == DOM_TEXT && is_blank(n->text.content)) continue;
@@ -497,6 +500,5 @@ int main(void)
             printf(" [%.*s = %.*s]", SLICE(a->name), SLICE(a->value));
         putchar('\n');
     }
-    dom_free(root);
 }
 #endif
