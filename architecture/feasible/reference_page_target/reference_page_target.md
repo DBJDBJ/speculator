@@ -1,5 +1,5 @@
 ---
-version: 0.3
+version: 1.0
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: doing
+status: done
 uid: 2026-12-27-reference-page-target
 ---
 
@@ -59,6 +59,6 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 10 | Images and icons | <b class="dbj_done"></b> | 3, 5, 6 | The `width` and `height` attributes of `img` and `svg` count as styles that any rule overrides. The grey frame is drawn only for something that is not going to be shown. An svg is drawn when first painted, at its real size, with `currentColor` as the text colour. Not done: `fill` and `stroke` set by a stylesheet. |
 | 11 | `details` and `summary` | <b class="dbj_done"></b> | 4, 6 | Closed by default: only the summary shows, with its triangle, sized and placed as in Firefox. With the `open` attribute everything shows and the triangle points down. `list-style: none`, or a `display` other than `list-item`, removes the triangle. This is uid 31 in [supported_markup.md](../supported_markup/supported_markup.md). A click on the summary opens or closes it. Not done: rules for `details[open]` do not follow a click, bullets in the lists inside, and the "Details" label Firefox gives a `details` without a `summary`. |
 | 12 | Remaining painting | <b class="dbj_done"></b> | 6 | Borders have their own width and colour, and take up space. The background of `html`, or else `body`, covers the whole page area. Underlines, opacity, letter spacing, hidden elements and font sizes such as 11.2px are drawn. A hidden element with `position: fixed` or `absolute` takes no space. Not done: placing positioned elements that can be seen, dashed and dotted borders (drawn solid), rounded corners, gaps in an underline around letters that reach below it, and an element's opacity applied to it as a whole: overlapping parts of it show through each other. |
-| 13 | Compare, fix what is left, and record the result | <b class="dbj_tbd"></b> | n/a | DBJ compares by eye against the screenshot. Check the bundled pages for regressions. Update [supported_markup.md](../supported_markup/supported_markup.md), then set this record to done. |
+| 13 | Compare, fix what is left, and record the result | <b class="dbj_done"></b> | n/a | DBJ compared the page by eye on 2026-12-28 and accepted it. Fixed on the way: links that did nothing when clicked. Lines of text are up to 3 pixels wider or narrower than in Firefox. The screenshot was taken in a window 1099 pixels high: in a taller one the footer sits lower, in Firefox too. |
 
 Not needed for this target: JavaScript, the dark theme, hover effects, transitions, and list markers, since every list on the page is either unmarked or inside a closed `details`.

@@ -71,7 +71,7 @@ Diagram source: [the_pipeline.drawio](the_pipeline.drawio)
 |---|---|---|
 | Separate tokenizer, then DOM build | replaced 2026-12-27 | [wire_to_pixels.md, Previous State](../to_dom_direct/wire_to_pixels/wire_to_pixels.md#previous-state) |
 | Parser builds the DOM tree directly | current | [wire_to_pixels.md](../to_dom_direct/wire_to_pixels/wire_to_pixels.md) |
-| Changes needed to render the reference page as Firefox does | planned | [reference_page_target.md](../reference_page_target/reference_page_target.md) |
+| Changes needed to render the reference page as Firefox does | current | [reference_page_target.md](../reference_page_target/reference_page_target.md) |
 
 ---
 
