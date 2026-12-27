@@ -5,5 +5,6 @@
 
 void handleEvent(SDL_Event event, int *running);
 void syncAddressBarText(void);
+void drawContextMenu(void);
 
 #endif

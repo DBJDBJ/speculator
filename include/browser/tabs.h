@@ -3,7 +3,7 @@
 
 #include "HTML/layout.h"
 
-typedef struct TagNode TagNode;
+typedef struct dom_node dom_node;
 typedef struct CSSBlockNode CSSBlockNode;
 
 typedef struct StyleNode StyleNode;
@@ -20,7 +20,6 @@ typedef struct Tab{
     TabLoad *load;
     int scrollY;
     int MAXHEIGHT;
-    SDL_Color faviconColor;
     char* src;
     SDL_Surface *titleSurface;
     SDL_Texture *titleTexture;
@@ -29,7 +28,7 @@ typedef struct Tab{
     struct Tab* next;
     struct Tab* prev;
     LayoutNode* hoveredElement;
-    TagNode* DOM;
+    dom_node* DOM;
     CSSBlockNode* CSOM;
     LayoutNode* LAYOUT;
     LayoutNode* layoutAllocations;
@@ -58,5 +57,11 @@ void goBackTab(Tab *tab);
 void goForwardTab(Tab *tab);
 void reloadTab(Tab *tab);
 int maxTabOffset(void);
+
+/* The on-screen width this tab's box should occupy in the tab bar: just
+   enough for its favicon, close button and however much of its title fits,
+   clamped to TAB_WIDTH. Shared by src/renderer/tab_bar.c (drawing) and
+   src/browser/events.c (hit-testing) so both agree on where each tab sits. */
+int tabWidth(const Tab *tab);
 
 #endif

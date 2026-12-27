@@ -1,5 +1,5 @@
 #include "CSS/style.h"
-#include "HTML/parser.h"
+#include "HTML/dom_node.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -48,10 +48,12 @@ static CSSLength parseCSSLength(const char *value)
 static void applyBoxShorthand(const char *value, CSSLength *top, CSSLength *right,
                               CSSLength *bottom, CSSLength *left)
 {
-    CSSLength values[4];
+    constexpr int boxShorthandSides = 4;
+
+    CSSLength values[boxShorthandSides];
     int count = 0;
     const char *cursor = value;
-    while (*cursor && count < 4)
+    while (*cursor && count < boxShorthandSides)
     {
         while (isspace((unsigned char)*cursor))
             cursor++;
@@ -79,7 +81,7 @@ static void applyBoxShorthand(const char *value, CSSLength *top, CSSLength *righ
         *right = *left = values[1];
         *bottom = values[2];
     }
-    else if (count == 4)
+    else if (count == boxShorthandSides)
     {
         *top = values[0];
         *right = values[1];
@@ -88,7 +90,7 @@ static void applyBoxShorthand(const char *value, CSSLength *top, CSSLength *righ
     }
 }
 
-static void applyDeclaration(TagNode *tag, const char *key, char *value)
+static void applyDeclaration(dom_node *tag, const char *key, char *value)
 {
     CSSLength length = parseCSSLength(value);
     if (!strcasecmp(key, "width"))
@@ -137,7 +139,7 @@ static void applyDeclaration(TagNode *tag, const char *key, char *value)
     else if (!strcasecmp(key, "font-weight"))
     {
         double weight = !strcasecmp(value, "bold") ? 700 :
-                        !strcasecmp(value, "normal") ? 400 : strtod(value, NULL);
+                        !strcasecmp(value, "normal") ? 400 : strtod(value, nullptr);
         tag->style.fontweight = makeCSSLength(weight, CSS_PX);
     }
     else if (!strcasecmp(key, "text-align"))
@@ -207,7 +209,7 @@ static void applyDeclaration(TagNode *tag, const char *key, char *value)
     }
 }
 
-void parseCSSProperties(TagNode *tag, char *content, int ind, int len)
+void parseCSSProperties(dom_node *tag, const char *content, int ind, int len)
 {
     if (!tag || !content || len <= 0)
         return;

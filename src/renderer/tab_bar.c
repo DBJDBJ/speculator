@@ -1,6 +1,9 @@
 #include "browser/tabs.h"
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
+
+#include <dbj_defer.h>
+
 #include <math.h>
 
 ImageElms borderIcons = {
@@ -11,12 +14,12 @@ ImageElms borderIcons = {
     .src5 = "assets/icons/x.png",
     .src6 = "assets/icons/add.png",
     .src8 = "assets/icons/settings.png",
-    .t1 = NULL,
-    .t2 = NULL,
-    .t3 = NULL,
-    .t4 = NULL,
-    .t5 = NULL,
-    .t6 = NULL,
+    .t1 = nullptr,
+    .t2 = nullptr,
+    .t3 = nullptr,
+    .t4 = nullptr,
+    .t5 = nullptr,
+    .t6 = nullptr,
     .r1 = 0,
     .r2 = 0,
     .r3 = 0,
@@ -26,18 +29,20 @@ ImageElms borderIcons = {
 
 static void drawLoadingIndicator(SDL_Rect area)
 {
-    static SDL_Texture *glyph = NULL;
+    static SDL_Texture *glyph = nullptr;
     static int glyphW = 0, glyphH = 0;
 
     if (!glyph)
     {
+        dbj_ttf_lock();
         SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_bold, "*", tab_fg);
+        dbj_ttf_unlock();
         if (!surface)
             return;
+        defer { SDL_FreeSurface(surface); }
         glyph = SDL_CreateTextureFromSurface(renderer, surface);
         glyphW = surface->w;
         glyphH = surface->h;
-        SDL_FreeSurface(surface);
     }
     if (!glyph)
         return;
@@ -55,7 +60,7 @@ static void drawLoadingIndicator(SDL_Rect area)
         area.y + (area.h - glyphH) / 2,
         glyphW,
         glyphH};
-    SDL_RenderCopy(renderer, glyph, NULL, &glyphRect);
+    SDL_RenderCopy(renderer, glyph, nullptr, &glyphRect);
 }
 
 void drawBorder(Tab *tabHead, int tabOffset)
@@ -82,18 +87,31 @@ void drawBorder(Tab *tabHead, int tabOffset)
         BORDER_ICON_H};
     if (borderIcons.r8)
         filledCircleRGBA(renderer, menuRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, borderIcons.t8, NULL, &menuRect);
+    SDL_RenderCopy(renderer, borderIcons.t8, nullptr, &menuRect);
 
     Tab *temp = tabHead;
-    int i = 0;
+    int x = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tabOffset;
 
     SDL_SetRenderDrawColor(renderer, 150, 8, 255, 255);
-    while (temp != NULL)
+    while (temp != nullptr)
     {
+        if (temp->state == TAB_READY && temp->titleSurface)
+        {
+            SDL_Texture *title = SDL_CreateTextureFromSurface(renderer, temp->titleSurface);
+            if (title)
+            {
+                SDL_DestroyTexture(temp->titleTexture);
+                temp->titleTexture = title;
+            }
+            SDL_FreeSurface(temp->titleSurface);
+            temp->titleSurface = nullptr;
+        }
+
+        int tabW = tabWidth(temp);
         SDL_Rect r = {
-            MENU_BUTTON_WIDTH + TAB_WIDTH * i + 2 * BORDER_PADDING * (i + 1) - tabOffset,
+            x,
             BORDER_PADDING * 1.3,
-            TAB_WIDTH,
+            tabW,
             BORDER_HEIGHT - 2.6 * BORDER_PADDING};
 
         if (temp == currentTab)
@@ -114,21 +132,8 @@ void drawBorder(Tab *tabHead, int tabOffset)
             SDL_RenderDrawLine(renderer, r.x + r.w, r.y + 5, r.x + r.w, r.y + r.h - 5);
         }
 
-        if (temp->state == TAB_READY && temp->titleSurface)
-        {
-            SDL_Texture *title = SDL_CreateTextureFromSurface(renderer, temp->titleSurface);
-            if (title)
-            {
-                SDL_DestroyTexture(temp->titleTexture);
-                temp->titleTexture = title;
-            }
-            SDL_FreeSurface(temp->titleSurface);
-            temp->titleSurface = NULL;
-        }
-
         int w, h;
-        SDL_QueryTexture(temp->titleTexture, NULL, NULL, &w, &h);
-        int FAVICON_WIDTH = 20;
+        SDL_QueryTexture(temp->titleTexture, nullptr, nullptr, &w, &h);
 
         SDL_Rect faviconRect = {
             r.x + BORDER_PADDING * 2,
@@ -139,11 +144,6 @@ void drawBorder(Tab *tabHead, int tabOffset)
         if (temp->state == TAB_LOADING)
         {
             drawLoadingIndicator(faviconRect);
-        }
-        else
-        {
-            SDL_SetRenderDrawColor(renderer, temp->faviconColor.r, temp->faviconColor.g, temp->faviconColor.b, 255);
-            SDL_RenderFillRect(renderer, &faviconRect);
         }
 
         int wdth = w > TAB_WIDTH - 40 - FAVICON_WIDTH ? TAB_WIDTH - 40 - FAVICON_WIDTH : w;
@@ -168,9 +168,9 @@ void drawBorder(Tab *tabHead, int tabOffset)
             BORDER_ICON_H};
         if (temp == hoveredCloseTab)
             filledCircleRGBA(renderer, buttonRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-        SDL_RenderCopy(renderer, borderIcons.t5, NULL, &buttonRect);
+        SDL_RenderCopy(renderer, borderIcons.t5, nullptr, &buttonRect);
 
-        i++;
+        x += tabW + 2 * BORDER_PADDING;
         temp = temp->next;
     }
 
@@ -190,7 +190,7 @@ void drawBorder(Tab *tabHead, int tabOffset)
         BORDER_ICON_H};
     if (borderIcons.r2)
         filledCircleRGBA(renderer, r1.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, borderIcons.t2, NULL, &r1);
+    SDL_RenderCopy(renderer, borderIcons.t2, nullptr, &r1);
 
     SDL_Rect r2 = {
         WINDOW_W - BORDER_PADDING * 4 - 2 * BORDER_ICON_H,
@@ -199,5 +199,5 @@ void drawBorder(Tab *tabHead, int tabOffset)
         BORDER_ICON_H};
     if (borderIcons.r4)
         filledCircleRGBA(renderer, r2.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, borderIcons.t4, NULL, &r2);
+    SDL_RenderCopy(renderer, borderIcons.t4, nullptr, &r2);
 }

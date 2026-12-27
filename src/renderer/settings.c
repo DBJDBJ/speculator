@@ -9,12 +9,12 @@ ImageElms settingsIcons = {
     .src5 = "assets/icons/help.png",
     .src6 = "assets/icons/settings2.png",
     .src7 = "assets/icons/exit.png",
-    .t1 = NULL,
-    .t2 = NULL,
-    .t3 = NULL,
-    .t4 = NULL,
-    .t5 = NULL,
-    .t6 = NULL,
+    .t1 = nullptr,
+    .t2 = nullptr,
+    .t3 = nullptr,
+    .t4 = nullptr,
+    .t5 = nullptr,
+    .t6 = nullptr,
     .r1 = 0,
     .r2 = 0,
     .r3 = 0,
@@ -30,12 +30,12 @@ ImageElms settingsText = {
     .src5 = "Help",
     .src6 = "Settings",
     .src7 = "Exit",
-    .t1 = NULL,
-    .t2 = NULL,
-    .t3 = NULL,
-    .t4 = NULL,
-    .t5 = NULL,
-    .t6 = NULL,
+    .t1 = nullptr,
+    .t2 = nullptr,
+    .t3 = nullptr,
+    .t4 = nullptr,
+    .t5 = nullptr,
+    .t6 = nullptr,
     .r1 = 0,
     .r2 = 0,
     .r3 = 0,
@@ -54,7 +54,7 @@ int settingsRowHeight(void)
     if (!settingsText.t1)
         return 0;
     int h;
-    if (SDL_QueryTexture(settingsText.t1, NULL, NULL, NULL, &h) < 0)
+    if (SDL_QueryTexture(settingsText.t1, nullptr, nullptr, nullptr, &h) < 0)
         return 0;
     return h + 4 * BORDER_PADDING;
 }
@@ -75,7 +75,7 @@ void renderSetting(void)
     if (!settingsText.t1)
         initTextElms(&settingsText, poppins_regular, (SDL_Color){230, 230, 230});
     int w, h;
-    if (SDL_QueryTexture(settingsText.t1, NULL, NULL, &w, &h) < 0)
+    if (SDL_QueryTexture(settingsText.t1, nullptr, nullptr, &w, &h) < 0)
         return;
 
     int height = h + 4 * BORDER_PADDING;
@@ -105,7 +105,7 @@ void renderSetting(void)
                          ACCENT_COLOR.r, ACCENT_COLOR.g, ACCENT_COLOR.b, ACCENT_COLOR.a);
 
     int iw, ih;
-    if (SDL_QueryTexture(settingsIcons.t2, NULL, NULL, &iw, &ih) < 0 || ih == 0)
+    if (SDL_QueryTexture(settingsIcons.t2, nullptr, nullptr, &iw, &ih) < 0 || ih == 0)
         return;
 
     iw = ((iw + 0.0) / ih) * (h - 1.5 * BORDER_PADDING);
@@ -139,9 +139,9 @@ void renderSetting(void)
             SDL_Rect rowRect = {r.x + 2, r.y + (int)row * height, r.w - 4, height};
             SDL_RenderFillRect(renderer, &rowRect);
         }
-        SDL_QueryTexture(labels[row], NULL, NULL, &tr.w, NULL);
-        SDL_RenderCopy(renderer, icons[row], NULL, &ir);
-        SDL_RenderCopy(renderer, labels[row], NULL, &tr);
+        SDL_QueryTexture(labels[row], nullptr, nullptr, &tr.w, nullptr);
+        SDL_RenderCopy(renderer, icons[row], nullptr, &ir);
+        SDL_RenderCopy(renderer, labels[row], nullptr, &tr);
         ir.y += height;
         tr.y += height;
     }

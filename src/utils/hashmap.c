@@ -1,11 +1,19 @@
 #include "utils/hashmap.h"
+
+#include <dbj_alloc.h>
+
+#include <assert.h>
+#include <stdio.h>
 #include <strings.h>
 #include <stdlib.h>
 #include <SDL2/SDL_stdinc.h>
 
-HashMap* createHashmap(){
-    HashMap* hashmap = calloc(1, sizeof(HashMap));
-    return hashmap;
+HashMapPtrResult createHashmap(void)
+{
+    HashMap *hashmap = DBJ_CALLOC(1, sizeof(HashMap));
+    if (!hashmap)
+        return DBJ_RESULT_FATAL(HashMapPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashMap");
+    return DBJ_RESULT_OK(HashMapPtr, hashmap);
 }
 
 uint64_t hashString(const char *str)
@@ -21,25 +29,25 @@ uint64_t hashString(const char *str)
     return hash;
 }
 
-int insertIntoHashmap(HashMap* hashmap, char* key, char* value){
+HashEntryPtrResult insertIntoHashmap(HashMap *hashmap, char *key, char *value)
+{
     if (!hashmap || !key || !value)
-        return 0;
+        return DBJ_RESULT_ERR(HashEntryPtr, HASHMAP_ERR_INVALID_ARGS, __func__, "null hashmap, key or value");
     int index = hashString(key) % HASHMAP_SIZE;
-    HashEntry* entry = calloc(1, sizeof(HashEntry));
+    HashEntry *entry = DBJ_CALLOC(1, sizeof(HashEntry));
     if (!entry)
-        return 0;
+        return DBJ_RESULT_FATAL(HashEntryPtr, HASHMAP_ERR_ALLOC_FAILED, __func__, "calloc failed for HashEntry");
     entry->key = key;
     entry->value = value;
 
     entry->next = hashmap->entries[index];
     hashmap->entries[index] = entry;
-    return 1;
-
+    return DBJ_RESULT_OK(HashEntryPtr, entry);
 }
 
 char* getFromHashmap(HashMap* hashmap, char* key){
     if (!hashmap)
-        return NULL;
+        return nullptr;
     int index = hashString(key) % HASHMAP_SIZE;
     HashEntry* entry = hashmap->entries[index];
     while (entry)
@@ -50,7 +58,7 @@ char* getFromHashmap(HashMap* hashmap, char* key){
         entry = entry->next;
     }
 
-    return NULL;
+    return nullptr;
 }
 
 void freeHashmap(HashMap *hashmap)
@@ -58,17 +66,17 @@ void freeHashmap(HashMap *hashmap)
     if (!hashmap)
         return;
 
-    for (size_t i = 0; i < HASHMAP_SIZE; i++)
+    for (size_t index = 0; index < HASHMAP_SIZE; index++)
     {
-        HashEntry *entry = hashmap->entries[i];
+        HashEntry *entry = hashmap->entries[index];
         while (entry)
         {
             HashEntry *next = entry->next;
             SDL_free(entry->key);
             SDL_free(entry->value);
-            free(entry);
+            DBJ_FREE(entry);
             entry = next;
         }
     }
-    free(hashmap);
+    DBJ_FREE(hashmap);
 }

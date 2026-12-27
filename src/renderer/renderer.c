@@ -2,8 +2,24 @@
 #include "renderer/chrome.h"
 #include "browser/events.h"
 
-SDL_Window *window = NULL;
-SDL_Renderer *renderer = NULL;
+#include <dbj_alloc.h>
+
+#include <pthread.h>
+
+SDL_Window *window = nullptr;
+SDL_Renderer *renderer = nullptr;
+
+static pthread_mutex_t g_ttf_mutex = PTHREAD_MUTEX_INITIALIZER;
+
+void dbj_ttf_lock(void)
+{
+    pthread_mutex_lock(&g_ttf_mutex);
+}
+
+void dbj_ttf_unlock(void)
+{
+    pthread_mutex_unlock(&g_ttf_mutex);
+}
 
 _Atomic int WINDOW_W = 1200;
 _Atomic int WINDOW_H = 850;
@@ -12,10 +28,11 @@ int BORDER_HEIGHT = 45;
 int BORDER_PADDING = 5;
 int BORDER_ICON_H = 15;
 int TAB_WIDTH = 250;
+int FAVICON_WIDTH = 20;
 int MENU_BUTTON_WIDTH = 35;
 
-TTF_Font *poppins_regular = NULL;
-TTF_Font *poppins_bold = NULL;
+TTF_Font *poppins_regular = nullptr;
+TTF_Font *poppins_bold = nullptr;
 
 SDL_Color tab_fg = {214, 214, 214};
 
@@ -38,7 +55,9 @@ int initRenderer(void)
 
     SDL_Init(SDL_INIT_VIDEO);
     IMG_Init(IMG_INIT_PNG);
+    dbj_ttf_lock();
     TTF_Init();
+    dbj_ttf_unlock();
 
     // Open on whichever display currently has the mouse cursor, not always
     // the primary display, and not maximized/fullscreen.
@@ -61,39 +80,54 @@ int initRenderer(void)
     if (!window || !renderer)
         return 0;
 
+    SDL_Surface *iconSurface = IMG_Load("assets/icons/app_icon.png");
+    if (iconSurface)
+    {
+        SDL_SetWindowIcon(window, iconSurface);
+        SDL_FreeSurface(iconSurface);
+    }
+
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
+    dbj_ttf_lock();
     poppins_regular = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", BORDER_ICON_H + 1);
     poppins_bold = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", BORDER_ICON_H + 5);
+    dbj_ttf_unlock();
 
     if (!poppins_regular || !poppins_bold)
         return 0;
 
     SDL_Color color = {140, 140, 140};
+    dbj_ttf_lock();
     SDL_Surface *searchSurface = TTF_RenderUTF8_Blended(poppins_regular, searchBar.defaultText, color);
+    dbj_ttf_unlock();
     if (!searchSurface)
         return 0;
     searchBar.t1 = SDL_CreateTextureFromSurface(renderer, searchSurface);
     searchBar.dtw = searchSurface->w;
     searchBar.dth = searchSurface->h;
     SDL_FreeSurface(searchSurface);
-    searchBar.text = calloc(1, 1);
+    searchBar.text = DBJ_CALLOC(1, 1);
     searchBar.tw = 0;
     searchBar.th = BORDER_ICON_H + 5;
-    return searchBar.text != NULL;
+    return searchBar.text != nullptr;
 }
 
 void shutdownRenderer(void)
 {
-    free(searchBar.text);
+    DBJ_FREE(searchBar.text);
+    dbj_ttf_lock();
     if (poppins_regular)
         TTF_CloseFont(poppins_regular);
     if (poppins_bold)
         TTF_CloseFont(poppins_bold);
+    dbj_ttf_unlock();
 
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
+    dbj_ttf_lock();
     TTF_Quit();
+    dbj_ttf_unlock();
     IMG_Quit();
     SDL_Quit();
 }
@@ -118,7 +152,17 @@ static void initElementTextures(ImageElms *elements, TTF_Font *font, SDL_Color f
         if (!*source || *entries[i].texture)
             continue;
 
-        SDL_Surface *surface = font ? TTF_RenderUTF8_Blended(font, source, fg) : IMG_Load(source);
+        SDL_Surface *surface;
+        if (font)
+        {
+            dbj_ttf_lock();
+            surface = TTF_RenderUTF8_Blended(font, source, fg);
+            dbj_ttf_unlock();
+        }
+        else
+        {
+            surface = IMG_Load(source);
+        }
         if (surface)
         {
             *entries[i].texture = SDL_CreateTextureFromSurface(renderer, surface);
@@ -129,7 +173,7 @@ static void initElementTextures(ImageElms *elements, TTF_Font *font, SDL_Color f
 
 void initImageElms(ImageElms *elements)
 {
-    initElementTextures(elements, NULL, (SDL_Color){0});
+    initElementTextures(elements, nullptr, (SDL_Color){0});
 }
 
 void initTextElms(ImageElms *elements, TTF_Font *font, SDL_Color fg)

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Flex layout</title>
+<link rel="stylesheet" href="default.css">
+<style>
+.row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border: 2px solid black;
+    background: #e8f6f3;
+}
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 10px;
+    border: 2px solid black;
+    background: #fdebd0;
+    width: 220px;
+}
+.box {
+    padding: 10px;
+    background: #ffffff;
+    border: 1px solid #333333;
+}
+.tall {
+    height: 80px;
+}
+</style>
+</head>
+<body>
+<div class="row">
+<div class="box">Short</div>
+<div class="box tall">Tall box, centered against the short ones by align-items: center</div>
+<div class="box">Also short</div>
+</div>
+<div class="column">
+<div class="box">First</div>
+<div class="box">Second</div>
+<div class="box">Third, stacked below the first two by flex-direction: column</div>
+</div>
+</body>
+</html>

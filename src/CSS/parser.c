@@ -1,5 +1,10 @@
 #include "CSS/parser.h"
 
+#include <dbj_defer.h>
+#include <dbj_alloc.h>
+
+#include <assert.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -8,7 +13,7 @@ static int pushGroupHead(CSSBlockNode ***heads, int *count, int *cap, CSSBlockNo
     if (*count >= *cap)
     {
         int newCap = *cap ? *cap * 2 : 4;
-        CSSBlockNode **grown = realloc(*heads, newCap * sizeof(CSSBlockNode *));
+        CSSBlockNode **grown = DBJ_REALLOC(*heads, newCap * sizeof(CSSBlockNode *));
         if (!grown)
             return 0;
         *heads = grown;
@@ -18,10 +23,10 @@ static int pushGroupHead(CSSBlockNode ***heads, int *count, int *cap, CSSBlockNo
     return 1;
 }
 
-CSSBlockNode *parseFromStyle(const char *source)
+CSSBlockNodePtrResult parseFromStyle(const char *source)
 {
     if (!source)
-        return NULL;
+        return DBJ_RESULT_ERR(CSSBlockNodePtr, CSS_PARSER_ERR_NULL_SOURCE, __func__, "null source");
 
     int i = 0;
     int skip = 0;
@@ -30,16 +35,19 @@ CSSBlockNode *parseFromStyle(const char *source)
 
     int currentWordLen = 10;
     int currentWordIndex = 0;
-    char *currentWord = malloc(currentWordLen + 1);
+    char *currentWord = DBJ_MALLOC(currentWordLen + 1);
     if (!currentWord)
-        return NULL;
+        return DBJ_RESULT_FATAL(CSSBlockNodePtr, CSS_PARSER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentWord");
+    defer { DBJ_FREE(currentWord); }
     currentWord[currentWordIndex] = '\0';
 
-    CSSBlockNode *list = NULL;
-    CSSBlockNode *listTail = NULL;
+    CSSBlockNode *list = nullptr;
+    int ok = 0;
+    defer { if (!ok) freeCSS(list); }
+    CSSBlockNode *listTail = nullptr;
 
     int newLine = 1;
-    CSSBlockNode *lineTail = NULL;
+    CSSBlockNode *lineTail = nullptr;
 
     int currentStart = 0;
 
@@ -48,7 +56,8 @@ CSSBlockNode *parseFromStyle(const char *source)
     // Comma-separated selectors (e.g. "h1, h2 {}") each need the same
     // declaration block, so every top-level selector finalized since the
     // last '}' is tracked here and stamped with content/length together.
-    CSSBlockNode **groupHeads = NULL;
+    CSSBlockNode **groupHeads = nullptr;
+    defer { DBJ_FREE(groupHeads); }
     int groupHeadCount = 0;
     int groupHeadCap = 0;
     while (i <= len)
@@ -88,16 +97,16 @@ CSSBlockNode *parseFromStyle(const char *source)
                 i++;
                 continue;
             }
-            CSSBlockNode *temp = calloc(1, sizeof(CSSBlockNode));
+            CSSBlockNode *temp = DBJ_CALLOC(1, sizeof(CSSBlockNode));
             currentWord[currentWordIndex] = '\0';
             if (!temp)
                 goto failed;
-            temp->name = strdup(currentWord);
+            int tempOk = 0;
+            defer { if (!tempOk) DBJ_FREE(temp); }
+            temp->name = DBJ_STRDUP(currentWord);
             if (!temp->name)
-            {
-                free(temp);
                 goto failed;
-            }
+            tempOk = 1;
 
             currentWordIndex = 0;
             currentWord[0] = '\0';
@@ -180,7 +189,7 @@ CSSBlockNode *parseFromStyle(const char *source)
             if (currentWordIndex >= currentWordLen)
             {
                 currentWordLen *= 2;
-                char *str = realloc(currentWord, currentWordLen + 1);
+                char *str = DBJ_REALLOC(currentWord, currentWordLen + 1);
                 if (!str)
                     goto failed;
                 currentWord = str;
@@ -193,16 +202,11 @@ CSSBlockNode *parseFromStyle(const char *source)
         continue;
     }
 
-    free(currentWord);
-    free(groupHeads);
-
-    return list;
+    ok = 1;
+    return DBJ_RESULT_OK(CSSBlockNodePtr, list);
 
 failed:
-    free(currentWord);
-    free(groupHeads);
-    freeCSS(list);
-    return NULL;
+    return DBJ_RESULT_FATAL(CSSBlockNodePtr, CSS_PARSER_ERR_ALLOC_FAILED, __func__, "failed to allocate CSS parse storage");
 }
 
 CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
@@ -214,7 +218,7 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
     {
 
         CSSBlockNode *child = node;
-        CSSBlockNode *listParent = NULL;
+        CSSBlockNode *listParent = nullptr;
         CSSBlockNode *list = final;
 
         while (child)
@@ -222,20 +226,20 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
             if (child->name)
             {
 
-                CSSBlockNode *temp = calloc(1, sizeof(*temp));
+                CSSBlockNode *temp = DBJ_CALLOC(1, sizeof(*temp));
                 if (!temp)
                     return final;
-                temp->name = strdup(child->name);
+                int tempOk = 0;
+                defer { if (!tempOk) DBJ_FREE(temp); }
+                temp->name = DBJ_STRDUP(child->name);
                 if (!temp->name)
-                {
-                    free(temp);
                     return final;
-                }
+                tempOk = 1;
                 temp->length = child->length;
                 if (child->content && child->length)
                     temp->content = child->content;
-                temp->next = NULL;
-                temp->child = NULL;
+                temp->next = nullptr;
+                temp->child = nullptr;
 
                 if (!final)
                 {
@@ -243,7 +247,7 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
                     list = final;
 
                     listParent = list;
-                    list = NULL;
+                    list = nullptr;
 
                     child = child->child;
                     continue;
@@ -255,7 +259,7 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
                     list = temp;
 
                     listParent = list;
-                    list = NULL;
+                    list = nullptr;
 
                     child = child->child;
                     continue;
@@ -289,8 +293,8 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
                         list->length = temp->length;
                     }
 
-                    free(temp->name);
-                    free(temp);
+                    DBJ_FREE(temp->name);
+                    DBJ_FREE(temp);
                     listParent = list;
                     list = list->child;
                 }
@@ -298,7 +302,7 @@ CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
                 {
                     i->next = temp;
                     listParent = temp;
-                    list = NULL;
+                    list = nullptr;
                 }
             }
             child = child->child;
@@ -315,8 +319,8 @@ void freeCSS(CSSBlockNode *rules)
     {
         CSSBlockNode *next = rules->next;
         freeCSS(rules->child);
-        free(rules->name);
-        free(rules);
+        DBJ_FREE(rules->name);
+        DBJ_FREE(rules);
         rules = next;
     }
 }

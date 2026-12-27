@@ -1,7 +1,8 @@
 #include "HTML/formatting.h"
+#include "HTML/dom_node.h"
 #include "renderer/renderer.h"
 
-static double tagFontSizePx(const TagNode *tag)
+static double tagFontSizePx(const dom_node *tag)
 {
     if (!tag)
         return 16;
@@ -15,19 +16,22 @@ static double tagFontSizePx(const TagNode *tag)
                              parentFontSize, 16);
 }
 
-double tagLengthPx(const TagNode *tag, CSSLength length, const char *property)
+double tagLengthPx(const dom_node *tag, CSSLength length, const char *property)
 {
     if (!tag)
         return 0;
 
     double parentFontSize = tagFontSizePx(tag->parent);
+    /* tag->parent->layout.w/.h (percentage-resolution basis against a parent's
+       actual box) was never wired up even in the old TagNode-based code -- nothing
+       ever wrote a TagNode's own .layout, only LayoutNode's -- so "height"/implicit
+       width here were always just WINDOW_H/WINDOW_W in practice already; dom_node
+       carries no .layout at all, matching that reality rather than reviving it. */
     double basis = WINDOW_W;
     if (!strcmp(property, "height") || !strcmp(property, "maxHeight"))
-        basis = tag->parent && tag->parent->layout.h > 0 ? tag->parent->layout.h : WINDOW_H;
+        basis = WINDOW_H;
     else if (!strcmp(property, "fontsize"))
         basis = parentFontSize;
-    else if (tag->parent && tag->parent->layout.w > 0)
-        basis = tag->parent->layout.w;
 
     double fontSize = !strcmp(property, "lineheight") ? tagFontSizePx(tag) : parentFontSize;
     return cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, fontSize, 16);
@@ -55,10 +59,13 @@ int cssLengthHasNumericValue(CSSLength length)
     return 0;
 }
 
-static void layoutBlock(LayoutNode *node, int x, int y, int fitContent)
+// borderBoxY is this box's final border-box top: the caller has already
+// resolved margin collapsing with whatever came before, so this box's own
+// margin-top is not added again here.
+static void layoutBlock(LayoutNode *node, int x, int borderBoxY, int fitContent)
 {
     node->layout.x = x + CSSPX(node->tag, marginleft);
-    node->layout.y = y + CSSPX(node->tag, margintop);
+    node->layout.y = borderBoxY;
 
     double width = 0, height = 0;
 
@@ -165,16 +172,26 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
     LayoutNode *node = root;
     int offX = x;
     int offY = y;
+    // The open bottom margin of whichever in-flow sibling came before this
+    // one, not yet applied to offY: adjacent vertical margins collapse to
+    // the larger of the two instead of stacking, so the actual gap is
+    // resolved (max, not sum) only once the next sibling's own margin-top
+    // is known.
+    int pendingMarginBottom = 0;
 
     while (node)
     {
         if (node->type != 2 && node->tag)
         {
-            layoutBlock(node, offX, offY, fitContent);
+            int marginTop = CSSPX(node->tag, margintop);
+            int collapsedTop = marginTop > pendingMarginBottom ? marginTop : pendingMarginBottom;
 
-            offY += CSSPX(node->tag, margintop) + node->layout.h + CSSPX(node->tag, marginbottom);
+            layoutBlock(node, offX, offY + collapsedTop, fitContent);
 
-            if (node->tag->name && !strcasecmp(node->tag->name, "br"))
+            offY = node->layout.y + node->layout.h;
+            pendingMarginBottom = CSSPX(node->tag, marginbottom);
+
+            if (node->tag->element.html.enum_ == HTML_ELEMENT_BR)
             {
                 offY += 10;
             }
@@ -186,14 +203,15 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         }
         else
         {
-            layoutInlineBlock(node, offX, offY, fitContent);
+            layoutInlineBlock(node, offX, offY + pendingMarginBottom, fitContent);
+            pendingMarginBottom = 0;
 
             if (node->layout.w > *w)
             {
                 *w = node->layout.w;
             }
 
-            offY += node->layout.h;
+            offY = node->layout.y + node->layout.h;
         }
 
         node->layout.r.x = node->layout.x;
@@ -208,5 +226,5 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         node = node->next;
     }
 
-    *h = offY - y;
+    *h = (offY + pendingMarginBottom) - y;
 }

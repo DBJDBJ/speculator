@@ -1,17 +1,25 @@
 #include "HTML/formatting.h"
+#include "HTML/dom_node.h"
+#include "renderer/renderer.h"
+
+#include <dbj_defer.h>
+#include <dbj_alloc.h>
+
+#include <string.h>
 
 static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
 {
     int i = 0;
     size_t len = strlen(content);
 
-    Text *text = NULL;
-    Text *tail = NULL;
+    Text *text = nullptr;
+    Text *tail = nullptr;
     int wordlen = 0;
     int maxlen = 4;
-    char *currentWord = malloc(maxlen);
+    char *currentWord = DBJ_MALLOC(maxlen);
     if (!currentWord)
-        return NULL;
+        return nullptr;
+    defer { DBJ_FREE(currentWord); }
     currentWord[0] = '\0';
 
     while (i <= len)
@@ -22,14 +30,16 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
             {
                 currentWord[wordlen] = '\0';
 
+                dbj_ttf_lock();
                 SDL_Surface *s = TTF_RenderUTF8_Blended(font, currentWord, fg);
+                dbj_ttf_unlock();
+                int sOwned = 0;
+                defer { if (!sOwned) SDL_FreeSurface(s); }
 
-                Text *node = malloc(sizeof(*node));
+                Text *node = DBJ_MALLOC(sizeof(*node));
                 if (!node)
-                {
-                    SDL_FreeSurface(s);
                     break;
-                }
+                sOwned = 1;
 
                 node->content = SDL_strdup(currentWord);
                 if (s)
@@ -44,8 +54,8 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
                 }
 
                 node->s = s;
-                node->t = NULL;
-                node->next = NULL;
+                node->t = nullptr;
+                node->next = nullptr;
 
                 if (!text)
                 {
@@ -67,7 +77,7 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
         if (wordlen >= maxlen - 1)
         {
             maxlen *= 2;
-            char *txt = realloc(currentWord, maxlen);
+            char *txt = DBJ_REALLOC(currentWord, maxlen);
             if (!txt)
                 break;
             currentWord = txt;
@@ -76,7 +86,6 @@ static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
         currentWord[wordlen++] = content[i];
         i++;
     }
-    free(currentWord);
     return text;
 }
 
@@ -88,7 +97,7 @@ void freeText(Text *text)
         SDL_FreeSurface(text->s);
         SDL_DestroyTexture(text->t);
         SDL_free(text->content);
-        free(text);
+        DBJ_FREE(text);
         text = next;
     }
 }
@@ -103,17 +112,18 @@ void clearLayoutLines(LayoutNode *node)
         {
             PositionedWord *word = line->text;
             line->text = word->next;
-            free(word);
+            DBJ_FREE(word);
         }
-        free(line);
+        DBJ_FREE(line);
     }
-    node->lastLine = NULL;
+    node->lastLine = nullptr;
 }
 
-static void loadText(TagNode *tag)
+static void loadText(dom_node *tag)
 {
     TTF_Font *font;
 
+    dbj_ttf_lock();
     if (tag->style.fontweight.value >= 500)
     {
         font = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", CSSPX(tag, fontsize));
@@ -126,28 +136,41 @@ static void loadText(TagNode *tag)
     {
         font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", CSSPX(tag, fontsize));
     }
+    dbj_ttf_unlock();
 
-    if (font)
-    {
-        tag->text = parseText(tag->content, font, tag->style.color);
-        TTF_CloseFont(font);
-    }
+    if (!font)
+        return;
+    defer { dbj_ttf_lock(); TTF_CloseFont(font); dbj_ttf_unlock(); }
+
+    /* tag->text.content may be a slice straight into the page source, or
+       dom_decode()'s own owned buffer -- either way, not NUL-terminated (see
+       dom_node.h). parseText() scans with strlen(), so it needs a real C string;
+       this short-lived copy is released right after parseText() returns. */
+    size_t len = slice_len(tag->text.content);
+    char *text = DBJ_MALLOC(len + 1);
+    if (!text)
+        return;
+    defer { DBJ_FREE(text); }
+    memcpy(text, slice_ptr(tag->text.content), len);
+    text[len] = '\0';
+
+    tag->text.rendered = parseText(text, font, tag->style.color);
 }
 
-static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitContent)
+static void layoutText(dom_node *tag, LayoutNode *parent, double *w, int fitContent)
 {
-    if (!tag->text)
+    if (!tag->text.rendered)
         loadText(tag);
 
     LineNode *line = parent->lastLine;
-    Text *word = tag->text;
+    Text *word = tag->text.rendered;
 
     if (word)
     {
 
         if (!line)
         {
-            LineNode *l = calloc(1, sizeof(*l));
+            LineNode *l = DBJ_CALLOC(1, sizeof(*l));
             if (!l)
                 return;
             parent->lines = l;
@@ -178,9 +201,11 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
     {
         Text *next = word->next;
 
-        PositionedWord *wd = calloc(1, sizeof(*wd));
+        PositionedWord *wd = DBJ_CALLOC(1, sizeof(*wd));
         if (!wd)
             return;
+        int wdOwned = 0;
+        defer { if (!wdOwned) DBJ_FREE(wd); }
 
         wd->word = word;
         wd->layout.w = word->width;
@@ -189,13 +214,10 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
         if (!fitContent && (line->width + 8.0 + word->width > parent->layout.w))
         {
             if (line->lastWord)
-                line->lastWord->next = NULL;
-            LineNode *l = calloc(1, sizeof(*l));
+                line->lastWord->next = nullptr;
+            LineNode *l = DBJ_CALLOC(1, sizeof(*l));
             if (!l)
-            {
-                free(wd);
                 return;
-            }
             parent->lastLine = l;
             line->next = l;
             line = l;
@@ -207,6 +229,7 @@ static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitConte
             if (line->lastWord)
                 line->lastWord->next = wd;
         }
+        wdOwned = 1;
 
         if (line->text)
         {
@@ -244,7 +267,7 @@ void IFCLayout(LayoutNode *root, LayoutNode *parent, double x, double y, double 
     while (node)
     {
 
-        if (node->tag && node->tag->isText)
+        if (node->tag && node->tag->kind == DOM_TEXT)
         {
 
             layoutText(node->tag, parent, w, fitContent);

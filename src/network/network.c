@@ -1,5 +1,10 @@
 #include "network/network.h"
 #include <curl/curl.h>
+
+#include <dbj_defer.h>
+#include <dbj_alloc.h>
+
+#include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,7 +43,7 @@ static size_t writeResponse(void *contents, size_t size, size_t nmemb, void *use
         if (capacity < needed)
             capacity = needed;
 
-        char *data = realloc(response->data, capacity);
+        char *data = DBJ_REALLOC(response->data, capacity);
         if (!data)
             return 0;
         response->data = data;
@@ -64,17 +69,20 @@ static int checkCancellation(void *context, curl_off_t downloadTotal, curl_off_t
     return atomic_load(cancelled);
 }
 
-static char *fetchSite(const char *url, const atomic_bool *cancelled, long *statusOut)
+static char *fetchSite(const char *url, const atomic_bool *cancelled, long *statusOut, size_t *sizeOut)
 {
     CURL *curl = curl_easy_init();
 
     if (!curl)
-        return NULL;
+        return nullptr;
+    defer { curl_easy_cleanup(curl); }
 
     Response response = {
-        .data = NULL,
+        .data = nullptr,
         .size = 0
     };
+    int ok = 0;
+    defer { if (!ok) DBJ_FREE(response.data); }
 
     curl_easy_setopt(curl, CURLOPT_URL, url);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeResponse);
@@ -95,27 +103,27 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
     if (result == CURLE_OK)
         curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, statusOut);
 
-    curl_easy_cleanup(curl);
-
     if (result != CURLE_OK)
-    {
-        free(response.data);
-        return NULL;
-    }
+        return nullptr;
 
+    ok = 1;
+    *sizeOut = response.size;
     return response.data;
 }
 
 /* Builds a minimal HTML page reporting a load failure, so it renders through
  * the normal page pipeline. Strips '<'/'>' from the interpolated text since
  * the tokenizer has no entity-decoding support, so escaping to &lt;/&gt;
- * would just show up literally instead of being neutralized. */
-static char *errorPage(const char *url, const char *detail)
+ * would just show up literally instead of being neutralized. Not static:
+ * src/HTML/parser.c reuses it for a dom_parse() failure, the same "render the
+ * failure through the normal pipeline instead of a special UI path" idea. */
+char *errorPage(const char *url, const char *detail)
 {
     size_t len = strlen(url) + 1;
-    char *safeUrl = malloc(len);
+    char *safeUrl = DBJ_MALLOC(len);
     if (!safeUrl)
-        return NULL;
+        return nullptr;
+    defer { DBJ_FREE(safeUrl); }
     size_t j = 0;
     for (size_t i = 0; url[i]; i++)
         if (url[i] != '<' && url[i] != '>')
@@ -124,60 +132,141 @@ static char *errorPage(const char *url, const char *detail)
 
     const char *fmt = "<html><body>Failed to load %s<br>%s</body></html>";
     size_t needed = strlen(fmt) + strlen(safeUrl) + strlen(detail) + 1;
-    char *html = malloc(needed);
+    char *html = DBJ_MALLOC(needed);
     if (html)
         snprintf(html, needed, fmt, safeUrl, detail);
-    free(safeUrl);
     return html;
 }
 
-char *resolveURL(const char *base, const char *href)
+ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
 {
     if (strstr(href, "://"))
-        return strdup(href);
+    {
+        char *copy = DBJ_STRDUP(href);
+        if (!copy)
+            return DBJ_RESULT_FATAL(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved URL");
+        return DBJ_RESULT_OK(ResolvedUrlPtr, copy);
+    }
+
+    /* Speculator's own file:// convention (file://pages/box_model.html) is
+       not a valid RFC 8089 file URL -- fetchUrlSync() above loads it by
+       stripping the "file://" prefix and opening the rest as a plain
+       relative path, so libcurl's strict URL parser rejects it as a base
+       (CURLUE_BAD_FILE_URL) before it ever gets to resolve href against
+       it. Resolve file:// bases the same simple way they're loaded,
+       instead of through the URL API below. */
+    if (!strncasecmp(base, "file://", 7))
+    {
+        const char *basePath = base + 7;
+        const char *lastSlash = strrchr(basePath, '/');
+        size_t dirLen = lastSlash ? (size_t)(lastSlash - basePath + 1) : 0;
+
+        char *resolved = DBJ_MALLOC(7 + dirLen + strlen(href) + 1);
+        if (!resolved)
+            return DBJ_RESULT_FATAL(ResolvedUrlPtr, RESOLVE_ERR_ALLOC_FAILED, __func__, "failed to allocate resolved file:// URL");
+        memcpy(resolved, "file://", 7);
+        memcpy(resolved + 7, basePath, dirLen);
+        strcpy(resolved + 7 + dirLen, href);
+        return DBJ_RESULT_OK(ResolvedUrlPtr, resolved);
+    }
 
     CURLU *u = curl_url();
-    char *out = NULL, *result = NULL;
+    defer { curl_url_cleanup(u); }
+    char *out = nullptr;
+    defer { curl_free(out); }
+    char *result = nullptr;
 
     if (u &&
         curl_url_set(u, CURLUPART_URL, base, CURLU_GUESS_SCHEME) == CURLUE_OK &&
         curl_url_set(u, CURLUPART_URL, href, 0) == CURLUE_OK &&
         curl_url_get(u, CURLUPART_URL, &out, 0) == CURLUE_OK)
-        result = strdup(out);
+        result = DBJ_STRDUP(out);
 
-    curl_free(out);
-    curl_url_cleanup(u);
-    return result;
+    if (!result)
+        return DBJ_RESULT_ERR(ResolvedUrlPtr, RESOLVE_ERR_CURL_FAILED, __func__, "failed to resolve URL");
+    return DBJ_RESULT_OK(ResolvedUrlPtr, result);
 }
 
 static char *readLocalFile(const char *path)
 {
     FILE *file = fopen(path, "r");
     if (!file)
-        return NULL;
+        return nullptr;
+    defer { fclose(file); }
 
     long length = -1;
     if (fseek(file, 0, SEEK_END) == 0)
         length = ftell(file);
 
-    char *content = NULL;
+    char *content = nullptr;
     if (length >= 0 && fseek(file, 0, SEEK_SET) == 0)
     {
-        content = malloc((size_t)length + 1);
+        content = DBJ_MALLOC((size_t)length + 1);
         if (content)
         {
             size_t count = fread(content, 1, (size_t)length, file);
             content[count] = '\0';
         }
     }
-    fclose(file);
     return content;
+}
+
+static char *readLocalFileSized(const char *path, size_t *sizeOut)
+{
+    FILE *file = fopen(path, "rb");
+    if (!file)
+        return nullptr;
+    defer { fclose(file); }
+
+    long length = -1;
+    if (fseek(file, 0, SEEK_END) == 0)
+        length = ftell(file);
+
+    char *content = nullptr;
+    if (length >= 0 && fseek(file, 0, SEEK_SET) == 0)
+    {
+        content = DBJ_MALLOC((size_t)length);
+        if (content)
+            *sizeOut = fread(content, 1, (size_t)length, file);
+    }
+    return content;
+}
+
+BinaryFetch fetchUrlSyncBinary(const char *url, const atomic_bool *cancelled)
+{
+    BinaryFetch result = {.data = nullptr, .size = 0};
+    if (!url || (cancelled && atomic_load(cancelled)))
+        return result;
+
+    if (!strncasecmp(url, "file://", 7))
+    {
+        result.data = readLocalFileSized(url + 7, &result.size);
+        return result;
+    }
+
+    const char *target = url;
+    if (!strncasecmp(url, "http://", 7))
+        target += 7;
+    else if (!strncasecmp(url, "https://", 8))
+        target += 8;
+
+    long status = 0;
+    char *body = fetchSite(target, cancelled, &status, &result.size);
+    if (!body || status != 200)
+    {
+        DBJ_FREE(body);
+        result.size = 0;
+        return result;
+    }
+
+    result.data = body;
+    return result;
 }
 
 char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
 {
     if (!url || (cancelled && atomic_load(cancelled)))
-        return NULL;
+        return nullptr;
 
     if (!strncasecmp(url, "file://", 7))
     {
@@ -194,13 +283,15 @@ char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
         target += 8;
 
     long status = 0;
-    char *body = fetchSite(target, cancelled, &status);
+    size_t size = 0;
+    char *body = fetchSite(target, cancelled, &status, &size);
     if (!body)
         return errorPage(url, "Could not connect");
+    int ok = status == 200;
+    defer { if (!ok) DBJ_FREE(body); }
 
-    if (status != 200)
+    if (!ok)
     {
-        free(body);
         char detail[32];
         snprintf(detail, sizeof(detail), "HTTP %ld", status);
         return errorPage(url, detail);

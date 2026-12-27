@@ -1,193 +1,327 @@
 #include "HTML/parser.h"
+#include "HTML/dom_node.h"
 #include "HTML/utils.h"
+#include "CSS/parser.h"
 #include "browser/tabs.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
-#include "HTML/tokenizer.h"
+#include "utils/dbj_browser_log.h"
+#include "utils/dbj_config.h"
 
-static void freeContentNodes(ContentNode *nodes, int ownsContent)
-{
-    while (nodes)
-    {
-        ContentNode *next = nodes->next;
-        if (ownsContent)
-            free(nodes->content);
-        free(nodes);
-        nodes = next;
-    }
-}
+#include <dbj_defer.h>
+#include <dbj_alloc.h>
 
-static void freeDOM(TagNode *node)
-{
-    while (node)
-    {
-        TagNode *next = node->next;
-        freeDOM(node->child);
-        freeText(node->text);
-        freeContentNodes(node->classes, 1);
-        freeContentNodes(node->styleContentNodes, 0);
-        freeHashmap(node->attributes);
-        free(node->name);
-        free(node->contentStorage);
-        free(node);
-        node = next;
-    }
-}
+#include <stdlib.h>
+#include <string.h>
 
 void freePage(Tab *tab)
 {
     freeLayout(tab->layoutAllocations);
-    tab->layoutAllocations = NULL;
-    tab->LAYOUT = NULL;
-    tab->hoveredElement = NULL;
+    tab->layoutAllocations = nullptr;
+    tab->LAYOUT = nullptr;
+    tab->hoveredElement = nullptr;
 
-    freeDOM(tab->DOM);
-    tab->DOM = NULL;
+    dom_free(tab->DOM);
+    tab->DOM = nullptr;
     freeCSS(tab->CSOM);
-    tab->CSOM = NULL;
+    tab->CSOM = nullptr;
     while (tab->stylenodes)
     {
         StyleNode *style = tab->stylenodes;
         tab->stylenodes = style->next;
-        free(style->normalizedCSS);
-        free(style);
+        DBJ_FREE(style->normalizedCSS);
+        DBJ_FREE(style);
     }
 
     SDL_FreeSurface(tab->titleSurface);
-    tab->titleSurface = NULL;
+    tab->titleSurface = nullptr;
     tab->MAXHEIGHT = 0;
 }
 
-static void appendChild(TagNode *parent, TagNode *child)
+/* Attaches a new DOM_TEXT child of parent holding its own plain-malloc'd copy of
+   text -- the allocator dom_free() frees every text node's 'owned' with, whatever
+   allocator the text originally came from (fetchUrlSync's result, used below, is
+   DBJ_MALLOC'd: a different allocator that must not reach dom_free's plain free()).
+   Does nothing (and succeeds) if text is nullptr, e.g. a failed fetch. */
+static bool attachTextChild(dom_node *parent, const char *text)
 {
-    if (!parent->child)
-    {
-        parent->child = child;
-        return;
-    }
+    if (!text)
+        return true;
 
-    TagNode *last = parent->child;
-    while (last->next)
-        last = last->next;
-    last->next = child;
-    child->prev = last;
+    size_t len = strlen(text);
+    char *owned = malloc(len);
+    if (!owned)
+        return false;
+    memcpy(owned, text, len);
+
+    dom_node *child = calloc(1, sizeof(*child));
+    if (!child)
+    {
+        free(owned);
+        return false;
+    }
+    child->kind = DOM_TEXT;
+    child->text.content = slice_make(len, owned);
+    child->text.owned = owned;
+    dom_append(parent, child);
+    return true;
 }
 
-static int collectStylesheet(Tab *tab, TagNode *tag, const atomic_bool *cancelled)
+/* <link rel=stylesheet>: fetches "href" synchronously and attaches the fetched CSS
+   as a text child, same shape as a <style> tag's own parsed text child, so
+   applyStyles() below and serialize.c's reserialization can treat both alike.
+   <style>: no fetch, just records a StyleNode pointing at the tag that dom_parse()
+   already gave a text child to. Any other tag: not a stylesheet, nothing to do. */
+static bool collectStylesheet(Tab *tab, dom_node *tag, const atomic_bool *cancelled)
 {
-    if (!tag->name)
-        return 1;
-
-    if (!strcasecmp(tag->name, "link"))
+    if (tag->element.html.enum_ == HTML_ELEMENT_LINK)
     {
-        char *rel = getFromHashmap(tag->attributes, "rel");
-        if (!rel || strcasecmp(rel, "stylesheet"))
-            return 1;
+        const dom_attr *rel = dom_attr_find(tag->element.attrs, "rel");
+        if (!rel || !slice_is(rel->value, "stylesheet"))
+            return true;
 
-        TagNode *text = calloc(1, sizeof(*text));
-        if (!text)
-            return 0;
+        const dom_attr *href = dom_attr_find(tag->element.attrs, "href");
+        char *url = nullptr;
+        defer { DBJ_FREE(url); }
+        if (href)
+        {
+            size_t hrefLen = slice_len(href->value);
+            char *hrefText = DBJ_MALLOC(hrefLen + 1);
+            if (hrefText)
+            {
+                memcpy(hrefText, slice_ptr(href->value), hrefLen);
+                hrefText[hrefLen] = '\0';
+                defer { DBJ_FREE(hrefText); }
 
-        char *href = getFromHashmap(tag->attributes, "href");
-        char *url = href ? resolveURL(tab->src, href) : NULL;
-        text->contentStorage = url ? fetchUrlSync(url, cancelled) : NULL;
-        text->content = text->contentStorage;
-        free(url);
-        tag->child = text;
+                ResolvedUrlPtrResult resolved = resolveURL(tab->src, hrefText);
+                if (DBJ_RESULT_IS_FATAL(resolved))
+                {
+                    DBJ_FATAL_LOG("Out of memory: collectStylesheet: resolveURL failed: %s", resolved.err.message);
+                    exit(1);
+                }
+                if (DBJ_RESULT_IS_OK(resolved))
+                    url = resolved.ok.my_value;
+                else
+                    DBJ_WARN_LOG("collectStylesheet: resolveURL failed: %s", resolved.err.message);
+            }
+        }
+
+        char *fetched = url ? fetchUrlSync(url, cancelled) : nullptr;
+        defer { DBJ_FREE(fetched); }
+        if (!attachTextChild(tag, fetched))
+            return false;
     }
-    else if (strcasecmp(tag->name, "style"))
+    else if (tag->element.html.enum_ != HTML_ELEMENT_STYLE)
     {
-        return 1;
+        return true;
     }
 
-    StyleNode *style = calloc(1, sizeof(*style));
+    StyleNode *style = DBJ_CALLOC(1, sizeof(*style));
     if (!style)
-        return 0;
+        return false;
     style->node = tag;
     style->next = tab->stylenodes;
     tab->stylenodes = style;
-    return 1;
+    return true;
 }
 
-static int updateTitle(Tab *tab, TagNode *parent)
+/* speculator.ini's render_images, off by default: fetches an <img>'s "src" and
+   decodes it, both for its real pixel size (so style.c can size the placeholder
+   box to it instead of the generic replaced-element default) and, now, to
+   actually paint it -- renderLayout() (src/renderer/layout.c) lazily turns the
+   decoded surface into a texture and blits it into that same box on first paint.
+   Any failure along the way (no "src", resolveURL failing, the fetch failing, or
+   the bytes not decoding as an image SDL_image recognizes) leaves
+   element.html.img at its zero-init, which is style.c's signal to fall back to
+   the placeholder size, and renderLayout's to paint nothing but the placeholder
+   box. */
+static void collectImageSize(Tab *tab, dom_node *tag, const atomic_bool *cancelled)
 {
-    if (!parent || !parent->name || strcasecmp(parent->name, "title"))
-        return 1;
+    if (!dbj_config.render_images)
+        return;
 
-    if (!parent->child)
-        return 0;
+    const dom_attr *srcAttr = dom_attr_find(tag->element.attrs, "src");
+    if (!srcAttr)
+        return;
 
+    size_t srcLen = slice_len(srcAttr->value);
+    char *src = DBJ_MALLOC(srcLen + 1);
+    if (!src)
+        return;
+    memcpy(src, slice_ptr(srcAttr->value), srcLen);
+    src[srcLen] = '\0';
+    defer { DBJ_FREE(src); }
+
+    ResolvedUrlPtrResult resolved = resolveURL(tab->src, src);
+    if (DBJ_RESULT_IS_FATAL(resolved))
+    {
+        DBJ_FATAL_LOG("Out of memory: collectImageSize: resolveURL failed: %s", resolved.err.message);
+        exit(1);
+    }
+    if (!DBJ_RESULT_IS_OK(resolved))
+    {
+        DBJ_WARN_LOG("collectImageSize: resolveURL failed: %s", resolved.err.message);
+        return;
+    }
+    char *url = resolved.ok.my_value;
+    defer { DBJ_FREE(url); }
+
+    BinaryFetch fetched = fetchUrlSyncBinary(url, cancelled);
+    if (!fetched.data)
+        return;
+    defer { DBJ_FREE(fetched.data); }
+
+    SDL_RWops *stream = SDL_RWFromConstMem(fetched.data, (int)fetched.size);
+    if (!stream)
+        return;
+
+    SDL_Surface *decoded = IMG_Load_RW(stream, 1);
+    if (!decoded)
+        return;
+
+    tag->element.html.img.pixelWidth = decoded->w;
+    tag->element.html.img.pixelHeight = decoded->h;
+    tag->element.html.img.surface = decoded;
+}
+
+/* speculator.ini's render_images, same flag collectImageSize checks: an inline
+   <svg>'s own markup, unlike an <img>'s fetched "src", is already sitting right
+   there in the page source -- element.outer is that element's own raw span, the
+   opening '<' through its matching '>' inclusive of every descendant, set once by
+   dom_parse() -- so SDL_image's bundled nanosvg decoder rasterizes it directly,
+   no source-text cursor and no network fetch involved. svg's box size itself
+   already comes from the element's own width/height attributes regardless of
+   this flag; this only decides whether that box also gets real content painted
+   into it, the same renderLayout()-side lazy texture conversion as
+   collectImageSize's img. */
+static void collectInlineSvgContent(dom_node *tag)
+{
+    if (!dbj_config.render_images)
+        return;
+
+    SDL_RWops *stream = SDL_RWFromConstMem(slice_ptr(tag->element.outer), (int)slice_len(tag->element.outer));
+    if (!stream)
+        return;
+
+    SDL_Surface *decoded = IMG_Load_RW(stream, 1);
+    if (!decoded)
+        return;
+
+    tag->element.html.svg.surface = decoded;
+}
+
+/* dom_raw() gives a <title> at most one child, a single text node holding
+   everything between its open and close tag -- no embedded markup is possible,
+   so unlike a general child walk this needs no DOM_ELEMENT/DOM_TEXT check.
+   A missing or empty title is treated as a failure, same as the inherited
+   behavior this replaces: a page whose title can't be rendered doesn't load. */
+static bool updateTitle(Tab *tab, dom_node *titleTag)
+{
+    if (!titleTag->first)
+        return false;
+
+    size_t len = slice_len(titleTag->first->text.content);
+    char *text = DBJ_MALLOC(len + 1);
+    if (!text)
+        return false;
+    defer { DBJ_FREE(text); }
+    memcpy(text, slice_ptr(titleTag->first->text.content), len);
+    text[len] = '\0';
+
+    dbj_ttf_lock();
     TTF_Font *font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", BORDER_ICON_H + 1);
+    dbj_ttf_unlock();
     if (!font)
-        return 0;
-    SDL_Surface *title = TTF_RenderUTF8_Blended(font, parent->child->content,
-                                               (SDL_Color){255, 255, 255, 255});
-    TTF_CloseFont(font);
+        return false;
+    defer { dbj_ttf_lock(); TTF_CloseFont(font); dbj_ttf_unlock(); }
+
+    dbj_ttf_lock();
+    SDL_Surface *title = TTF_RenderUTF8_Blended(font, text, (SDL_Color){255, 255, 255, 255});
+    dbj_ttf_unlock();
     if (!title)
-        return 0;
+        return false;
+
     SDL_FreeSurface(tab->titleSurface);
     tab->titleSurface = title;
-    return 1;
+    return true;
 }
 
-static TagNode *closingParent(TagNode *parent, const char *name)
+/* The old buildDOM() did this same work -- fetching stylesheets and images,
+   decoding inline svg, rendering the title -- tag by tag as it tokenized, since
+   token and tree were built together. dom_parse() builds the whole tree in one
+   strict pass with no such hook, so this is a second pass straight after,
+   visiting every element in the same document order collectStylesheet's
+   StyleNode-prepending relied on. Exhaustive over HtmlElementEnum, not a
+   default: a new kind this should special-case, or shouldn't, is a build
+   decision -Wswitch-enum catches, not a silent no-op. */
+static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancelled)
 {
-    for (TagNode *node = parent; node && node->parent; node = node->parent)
-    {
-        if (node->name && name && !strcmp(node->name, name))
-            return node->parent;
-    }
-    return parent;
-}
-
-static int buildDOM(Tab *tab, ItemNode *tokens, const atomic_bool *cancelled)
-{
-    TagNode *parent = NULL;
-    for (ItemNode *token = tokens; token; token = token->next)
+    int depth = 0;
+    for (dom_node *node = root; node; node = (dom_node *)dom_next(node, root, &depth))
     {
         if (cancelled && atomic_load(cancelled))
-            return 0;
-
-        TagNode *tag = calloc(1, sizeof(*tag));
-        if (!tag)
-            return 0;
-
-        tag->parent = parent;
-        tag->isText = token->isText;
-        tag->isClosing = token->isClosing;
-        tag->contentStorage = token->content;
-        token->content = NULL;
-        tag->content = tag->contentStorage;
-        parseTag(tag);
-
-        if (!tab->DOM)
-        {
-            tab->DOM = tag;
-            parent = tag;
+            return false;
+        if (node->kind != DOM_ELEMENT)
             continue;
-        }
 
-        if (!tag->isClosing)
+        switch (node->element.html.enum_)
         {
-            appendChild(parent, tag);
-            if (tag->isText)
-                continue;
-            parent = tag;
-            if (!collectStylesheet(tab, tag, cancelled))
-                return 0;
-        }
-
-        if (tag->isClosing || isVoidTag(tag->name))
-        {
-            int titleReady = updateTitle(tab, parent);
-            parent = closingParent(parent, tag->name);
-            if (tag->isClosing)
-                freeDOM(tag);
-            if (!titleReady)
-                return 0;
+        case HTML_ELEMENT_LINK:
+        case HTML_ELEMENT_STYLE:
+            if (!collectStylesheet(tab, node, cancelled))
+                return false;
+            break;
+        case HTML_ELEMENT_IMG:
+            collectImageSize(tab, node, cancelled);
+            break;
+        case HTML_ELEMENT_SVG:
+            collectInlineSvgContent(node);
+            break;
+        case HTML_ELEMENT_TITLE:
+            if (!updateTitle(tab, node))
+                return false;
+            break;
+        case HTML_ELEMENT_UNKNOWN:
+        case HTML_ELEMENT_A:
+        case HTML_ELEMENT_HEAD:
+        case HTML_ELEMENT_SCRIPT:
+        case HTML_ELEMENT_H1:
+        case HTML_ELEMENT_H2:
+        case HTML_ELEMENT_H3:
+        case HTML_ELEMENT_H4:
+        case HTML_ELEMENT_H5:
+        case HTML_ELEMENT_H6:
+        case HTML_ELEMENT_B:
+        case HTML_ELEMENT_STRONG:
+        case HTML_ELEMENT_P:
+        case HTML_ELEMENT_BUTTON:
+        case HTML_ELEMENT_SPAN:
+        case HTML_ELEMENT_I:
+        case HTML_ELEMENT_EM:
+        case HTML_ELEMENT_U:
+        case HTML_ELEMENT_TR:
+        case HTML_ELEMENT_LI:
+        case HTML_ELEMENT_HR:
+        case HTML_ELEMENT_SMALL:
+        case HTML_ELEMENT_INPUT:
+        case HTML_ELEMENT_SELECT:
+        case HTML_ELEMENT_TEXTAREA:
+        case HTML_ELEMENT_LABEL:
+        case HTML_ELEMENT_BLOCKQUOTE:
+        case HTML_ELEMENT_PRE:
+        case HTML_ELEMENT_CODE:
+        case HTML_ELEMENT_CANVAS:
+        case HTML_ELEMENT_IFRAME:
+        case HTML_ELEMENT_VIDEO:
+        case HTML_ELEMENT_AUDIO:
+        case HTML_ELEMENT_HTML:
+        case HTML_ELEMENT_BODY:
+        case HTML_ELEMENT_BR:
+        case HTML_ELEMENT_DOCTYPE:
+            break;
         }
     }
-    return 1;
+    return true;
 }
 
 static void applyStyles(Tab *tab, const atomic_bool *cancelled)
@@ -197,21 +331,36 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
         if (cancelled && atomic_load(cancelled))
             return;
 
-        if (!style->node->child || !style->node->child->content)
+        dom_node *text = style->node->first;
+        if (!text || text->kind != DOM_TEXT)
             continue;
 
-        style->normalizedCSS = strdup(style->node->child->content);
+        size_t len = slice_len(text->text.content);
+        style->normalizedCSS = DBJ_MALLOC(len + 1);
         if (!style->normalizedCSS)
             continue;
+        memcpy(style->normalizedCSS, slice_ptr(text->text.content), len);
+        style->normalizedCSS[len] = '\0';
         for (char *p = style->normalizedCSS; *p; p++)
         {
             if (*p == '\n' || *p == '\r' || *p == '\t')
                 *p = ' ';
         }
 
-        CSSBlockNode *rules = parseFromStyle(style->normalizedCSS);
+        CSSBlockNodePtrResult rulesResult = parseFromStyle(style->normalizedCSS);
+        if (DBJ_RESULT_IS_FATAL(rulesResult))
+        {
+            DBJ_FATAL_LOG("Out of memory: applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
+            exit(1);
+        }
+        if (DBJ_RESULT_IS_ERR(rulesResult))
+        {
+            DBJ_WARN_LOG("applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
+            continue;
+        }
+        CSSBlockNode *rules = rulesResult.ok.my_value;
+        defer { freeCSS(rules); }
         tab->CSOM = insertToCSS(tab->CSOM, rules);
-        freeCSS(rules);
     }
     applyCSOMtoDOM(tab->DOM, tab->CSOM);
     parseCSS(tab->DOM);
@@ -222,13 +371,26 @@ void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
     if (!source || (cancelled && atomic_load(cancelled)))
         return;
 
-    ItemNode *tokens = tokenizeHTML(source);
-    int built = buildDOM(tab, tokens, cancelled);
-    freeTokens(tokens);
-    if (!built)
+    DomResult result = dom_parse(strlen(source), source);
+    if (DBJ_RESULT_IS_ERR(result))
     {
         if (!cancelled || !atomic_load(cancelled))
-            fprintf(stderr, "createDOM: failed to build document\n");
+            DBJ_ERR_LOG("createDOM: dom_parse failed: %s", result.err.message);
+
+        char *page = errorPage(tab->src, result.err.message);
+        if (!page)
+            return;
+        defer { DBJ_FREE(page); }
+        createDOM(page, tab, cancelled);
+        return;
+    }
+
+    tab->DOM = result.ok.my_value;
+
+    if (!collectResources(tab, tab->DOM, cancelled))
+    {
+        if (!cancelled || !atomic_load(cancelled))
+            DBJ_ERR_LOG("createDOM: failed to collect resources");
         freePage(tab);
         return;
     }

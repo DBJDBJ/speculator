@@ -7,7 +7,7 @@
 #include <SDL2/SDL_ttf.h>
 
 typedef struct Tab Tab;
-typedef struct TagNode TagNode;
+typedef struct dom_node dom_node;
 
 typedef struct{
     double x;
@@ -47,7 +47,7 @@ typedef struct LineNode
 
 typedef struct LayoutNode{
     Layout layout;
-    TagNode* tag;
+    dom_node* tag;
     int type;
     struct LineNode* lines;
     struct LineNode* lastLine;

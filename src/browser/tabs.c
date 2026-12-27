@@ -2,12 +2,17 @@
 #include "HTML/parser.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
+#include "utils/dbj_browser_log.h"
+
+#include <dbj_defer.h>
+#include <dbj_alloc.h>
+
 #include <stdatomic.h>
 
-Tab *tabHead = NULL;
-Tab *tabTail = NULL;
-Tab *currentTab = NULL;
-Tab *hoveredCloseTab = NULL;
+Tab *tabHead = nullptr;
+Tab *tabTail = nullptr;
+Tab *currentTab = nullptr;
+Tab *hoveredCloseTab = nullptr;
 int tabOffset = 0;
 
 struct TabLoad
@@ -16,17 +21,23 @@ struct TabLoad
     SDL_Thread *thread;
     atomic_bool cancelled;
     atomic_bool finished;
+    Uint32 startTicks;
     struct TabLoad *next;
 };
 
 static TabLoad *cancelledLoads;
+
+/* How long a page load may run before updateTabLoads warns the user in
+   the status bar (setStatusMessage) instead of leaving them staring at
+   a blank tab with nothing but speculator.log to explain why. */
+constexpr Uint32 slowLoadWarnMs = 5000;
 
 static void cancelTabLoad(Tab *tab)
 {
     TabLoad *load = tab->load;
     if (load)
     {
-        tab->load = NULL;
+        tab->load = nullptr;
         atomic_store(&load->cancelled, 1);
         load->next = cancelledLoads;
         cancelledLoads = load;
@@ -35,7 +46,9 @@ static void cancelTabLoad(Tab *tab)
 
 static void finishTabLoad(TabLoad *load, Tab *tab)
 {
-    SDL_WaitThread(load->thread, NULL);
+    defer { DBJ_FREE(load->page.src); DBJ_FREE(load); }
+
+    SDL_WaitThread(load->thread, nullptr);
     if (tab)
     {
         tab->DOM = load->page.DOM;
@@ -45,15 +58,13 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
         tab->stylenodes = load->page.stylenodes;
         tab->titleSurface = load->page.titleSurface;
         tab->MAXHEIGHT = load->page.MAXHEIGHT;
-        tab->load = NULL;
+        tab->load = nullptr;
         tab->state = TAB_READY;
     }
     else
     {
         freePage(&load->page);
     }
-    free(load->page.src);
-    free(load);
 }
 
 static void collectCancelledLoads(int wait)
@@ -65,7 +76,7 @@ static void collectCancelledLoads(int wait)
         if (wait || atomic_load(&load->finished))
         {
             *next = load->next;
-            finishTabLoad(load, NULL);
+            finishTabLoad(load, nullptr);
         }
         else
         {
@@ -76,42 +87,49 @@ static void collectCancelledLoads(int wait)
 
 void updateTabLoads(void)
 {
+    bool slowLoad = false;
     for (Tab *tab = tabHead; tab; tab = tab->next)
     {
-        if (tab->load && atomic_load(&tab->load->finished))
+        if (!tab->load)
+            continue;
+        if (atomic_load(&tab->load->finished))
             finishTabLoad(tab->load, tab);
+        else if (SDL_GetTicks() - tab->load->startTicks > slowLoadWarnMs)
+            slowLoad = true;
     }
     collectCancelledLoads(0);
+    setStatusMessage(slowLoad ? "This page is taking longer than usual to load..." : nullptr, slowLoad);
 }
 
 static void pushHistory(char ***stack, int *count, int *cap, char *url)
 {
+    int taken = 0;
+    defer { if (!taken) DBJ_FREE(url); }
+
     if (*count == *cap)
     {
         int newCap = *cap ? *cap * 2 : 8;
-        char **grown = realloc(*stack, newCap * sizeof(char *));
+        char **grown = DBJ_REALLOC(*stack, newCap * sizeof(char *));
         if (!grown)
-        {
-            free(url);
             return;
-        }
         *stack = grown;
         *cap = newCap;
     }
+    taken = 1;
     (*stack)[(*count)++] = url;
 }
 
 static char *popHistory(char **stack, int *count)
 {
     if (*count == 0)
-        return NULL;
+        return nullptr;
     return stack[--(*count)];
 }
 
 static void clearHistory(char **stack, int *count)
 {
     for (int i = 0; i < *count; i++)
-        free(stack[i]);
+        DBJ_FREE(stack[i]);
     *count = 0;
 }
 
@@ -119,63 +137,60 @@ static void destroyTab(Tab *tab)
 {
     cancelTabLoad(tab);
     freePage(tab);
-    free(tab->src);
+    DBJ_FREE(tab->src);
     clearHistory(tab->backStack, &tab->backCount);
-    free(tab->backStack);
+    DBJ_FREE(tab->backStack);
     clearHistory(tab->forwardStack, &tab->forwardCount);
-    free(tab->forwardStack);
+    DBJ_FREE(tab->forwardStack);
     SDL_DestroyTexture(tab->titleTexture);
     SDL_DestroyTexture(tab->logoTexture);
-    free(tab);
+    DBJ_FREE(tab);
 }
 
 static SDL_Texture *loadTabTexture(SDL_Surface *surface)
 {
     if (!surface)
-        return NULL;
-    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_FreeSurface(surface);
-    return texture;
+        return nullptr;
+    defer { SDL_FreeSurface(surface); }
+    return SDL_CreateTextureFromSurface(renderer, surface);
 }
 
 void addTab(const char *title, const char *logoSrc)
 {
-    Tab *tab = calloc(1, sizeof(*tab));
+    Tab *tab = DBJ_CALLOC(1, sizeof(*tab));
     if (!tab)
     {
-        fprintf(stderr, "addTab: failed to allocate tab\n");
+        DBJ_ERR_LOG("addTab: failed to allocate tab");
         return;
     }
 
     tab->state = TAB_UNINITIALIZED;
-    tab->titleTexture = loadTabTexture(TTF_RenderUTF8_Blended(poppins_bold, title, tab_fg));
+    dbj_ttf_lock();
+    SDL_Surface *titleSurface = TTF_RenderUTF8_Blended(poppins_bold, title, tab_fg);
+    dbj_ttf_unlock();
+    tab->titleTexture = loadTabTexture(titleSurface);
     if (!tab->titleTexture)
     {
-        fprintf(stderr, "addTab: failed to create title texture: %s\n", SDL_GetError());
+        DBJ_ERR_LOG("addTab: failed to create title texture: %s", SDL_GetError());
         destroyTab(tab);
         return;
     }
-
-    tab->faviconColor.r = rand() % 255;
-    tab->faviconColor.g = rand() % 255;
-    tab->faviconColor.b = rand() % 255;
-    tab->faviconColor.a = 255;
 
     if (logoSrc && *logoSrc)
     {
         tab->logoTexture = loadTabTexture(IMG_Load(logoSrc));
         if (!tab->logoTexture)
         {
-            fprintf(stderr, "addTab: failed to load logo '%s': %s\n", logoSrc, IMG_GetError());
+            DBJ_ERR_LOG("addTab: failed to load logo '%s': %s", logoSrc, IMG_GetError());
             destroyTab(tab);
             return;
         }
     }
 
-    tab->src = calloc(1, 1);
+    tab->src = DBJ_CALLOC(1, 1);
     if (!tab->src)
     {
-        fprintf(stderr, "addTab: failed to allocate URL\n");
+        DBJ_ERR_LOG("addTab: failed to allocate URL");
         destroyTab(tab);
         return;
     }
@@ -188,21 +203,24 @@ void addTab(const char *title, const char *logoSrc)
         tabHead = tab;
     tabTail = tab;
     currentTab = tab;
+
+    DBJ_LOG("addTab: new tab ready, title='%s'", title);
 }
 
 void navigateTab(Tab *tab, char *url)
 {
+    int taken = 0;
+    defer { if (!taken) DBJ_FREE(url); }
+
     if (!tab || !url || (tab->load && strcmp(url, tab->src) == 0))
-    {
-        free(url);
         return;
-    }
 
     pushHistory(&tab->backStack, &tab->backCount, &tab->backCap, tab->src);
     clearHistory(tab->forwardStack, &tab->forwardCount);
 
     cancelTabLoad(tab);
     freePage(tab);
+    taken = 1;
     tab->src = url;
     tab->state = TAB_UNINITIALIZED;
 }
@@ -249,8 +267,8 @@ static int loadTab(void *arg)
 {
     TabLoad *load = arg;
     char *source = fetchUrlSync(load->page.src, &load->cancelled);
+    defer { DBJ_FREE(source); }
     createDOM(source, &load->page, &load->cancelled);
-    free(source);
     atomic_store(&load->finished, 1);
     return 0;
 }
@@ -266,36 +284,36 @@ void startTabLoad(Tab *tab)
         return;
     }
 
-    TabLoad *load = calloc(1, sizeof(*load));
+    TabLoad *load = DBJ_CALLOC(1, sizeof(*load));
     if (!load)
         return;
-    load->page.src = strdup(tab->src);
+    int ok = 0;
+    defer { if (!ok) DBJ_FREE(load); }
+
+    load->page.src = DBJ_STRDUP(tab->src);
     if (!load->page.src)
-    {
-        free(load);
         return;
-    }
+    defer { if (!ok) DBJ_FREE(load->page.src); }
 
     atomic_init(&load->cancelled, 0);
     atomic_init(&load->finished, 0);
+    load->startTicks = SDL_GetTicks();
     load->thread = SDL_CreateThread(loadTab, "page loader", load);
     if (!load->thread)
-    {
-        free(load->page.src);
-        free(load);
         return;
-    }
+
+    ok = 1;
     tab->load = load;
     tab->state = TAB_LOADING;
 }
 
 void closeTab(Tab *tab)
 {
-    if (tab == NULL)
+    if (tab == nullptr)
         return;
 
     if (hoveredCloseTab == tab)
-        hoveredCloseTab = NULL;
+        hoveredCloseTab = nullptr;
 
     if (tab->prev)
     {
@@ -321,7 +339,7 @@ void closeTab(Tab *tab)
 
     if (!tab->next && !tab->prev)
     {
-        currentTab = NULL;
+        currentTab = nullptr;
     }
 
     destroyTab(tab);
@@ -329,15 +347,34 @@ void closeTab(Tab *tab)
 
 int maxTabOffset(void)
 {
-    int count = 0;
+    int tabsWidth = 0;
     for (Tab *tab = tabHead; tab; tab = tab->next)
-        count++;
+        tabsWidth += tabWidth(tab) + 2 * BORDER_PADDING;
 
-    int tabsWidth = count * (TAB_WIDTH + 2 * BORDER_PADDING);
     int visibleWidth = (WINDOW_W - BORDER_PADDING * 8 - 3 * BORDER_ICON_H) - MENU_BUTTON_WIDTH;
 
     int max = tabsWidth - visibleWidth;
     return max > 0 ? max : 0;
+}
+
+int tabWidth(const Tab *tab)
+{
+    int textWidthPx = 0, textHeightPx = 0;
+    if (tab->titleTexture)
+        SDL_QueryTexture(tab->titleTexture, nullptr, nullptr, &textWidthPx, &textHeightPx);
+
+    int maxTextWidthPx = TAB_WIDTH - 40 - FAVICON_WIDTH;
+    if (textWidthPx > maxTextWidthPx)
+        textWidthPx = maxTextWidthPx;
+
+    int scaledTextWidth = textHeightPx > 0
+        ? (int)((textWidthPx + 0.0) / textHeightPx * (BORDER_ICON_H + 4.5))
+        : textWidthPx;
+
+    int overhead = FAVICON_WIDTH + BORDER_ICON_H + BORDER_PADDING * 9;
+    int width = scaledTextWidth + overhead;
+
+    return width > TAB_WIDTH ? TAB_WIDTH : width;
 }
 
 void clearTabs(void)

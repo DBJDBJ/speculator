@@ -44,11 +44,13 @@ static const NamedColor NAMED_COLORS[] = {
 
 static int lookupNamedColor(const char *str, int start, int end, int *r, int *g, int *b, int *a)
 {
+    constexpr int colorNameMaxLength = 32;
+
     int length = end - start;
-    if (length <= 0 || length >= 32)
+    if (length <= 0 || length >= colorNameMaxLength)
         return 0;
 
-    char name[32];
+    char name[colorNameMaxLength];
     memcpy(name, str + start, (size_t)length);
     name[length] = '\0';
 

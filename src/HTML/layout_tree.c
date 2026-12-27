@@ -1,10 +1,15 @@
 #include "HTML/layout.h"
-#include "HTML/parser.h"
+#include "HTML/dom_node.h"
 #include "browser/tabs.h"
+#include "utils/dbj_browser_log.h"
+
+#include <dbj_alloc.h>
+
+#include <string.h>
 
 static LayoutNode *allocateLayoutNode(Tab *tab)
 {
-    LayoutNode *node = calloc(1, sizeof(*node));
+    LayoutNode *node = DBJ_CALLOC(1, sizeof(*node));
     if (node)
     {
         node->nextAllocation = tab->layoutAllocations;
@@ -17,14 +22,14 @@ static LayoutNode *wrapInlineNode(Tab *tab, LayoutNode *node)
 {
     LayoutNode *wrapper = allocateLayoutNode(tab);
     if (!wrapper)
-        return NULL;
+        return nullptr;
     wrapper->child = node;
     wrapper->lastChild = node;
     wrapper->parent = node->parent;
     wrapper->prev = node->prev;
     wrapper->type = 2;
     node->parent = wrapper;
-    node->prev = NULL;
+    node->prev = nullptr;
     return wrapper;
 }
 
@@ -36,10 +41,10 @@ typedef struct
     int returnLayout;
 } LayoutSiblings;
 
-static LayoutNode *createLayoutTree(Tab *tab, TagNode *root, LayoutNode *parent,
+static LayoutNode *createLayoutTree(Tab *tab, dom_node *root, LayoutNode *parent,
                                    int *parentChanged);
 
-static int startsInlineRun(const TagNode *tag)
+static int startsInlineRun(const dom_node *tag)
 {
     return !tag->prev && tag->parent && tag->parent->style.displayOuter == DISPLAY_OUTER_BLOCK;
 }
@@ -56,7 +61,7 @@ static void moveToBlockParent(LayoutSiblings *siblings, LayoutNode *node)
         siblings->parent = siblings->parent->parent;
 
     node->parent = siblings->parent;
-    siblings->last = siblings->parent ? siblings->parent->lastChild : NULL;
+    siblings->last = siblings->parent ? siblings->parent->lastChild : nullptr;
 }
 
 static void attachSibling(LayoutSiblings *siblings, LayoutNode *node)
@@ -71,7 +76,7 @@ static void attachSibling(LayoutSiblings *siblings, LayoutNode *node)
 static int appendTextLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *node,
                             int *parentChanged)
 {
-    TagNode *tag = node->tag;
+    dom_node *tag = node->tag;
     if (startsInlineRun(tag) || (tag->prev && tag->prev->style.displayOuter == DISPLAY_OUTER_BLOCK))
     {
         LayoutNode *wrapper = wrapInlineNode(tab, node);
@@ -82,7 +87,7 @@ static int appendTextLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *node
         attachSibling(siblings, wrapper);
         siblings->parent = wrapper;
         siblings->last = node;
-        node->child = createLayoutTree(tab, tag->child, node, parentChanged);
+        node->child = createLayoutTree(tab, tag->first, node, parentChanged);
     }
     else
     {
@@ -96,11 +101,11 @@ static int appendTextLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *node
 static void appendBlockLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *node,
                               int *parentChanged)
 {
-    TagNode *tag = node->tag;
-    node->child = createLayoutTree(tab, tag->child, node, parentChanged);
+    dom_node *tag = node->tag;
+    node->child = createLayoutTree(tab, tag->first, node, parentChanged);
 
     if (isInlineParent(siblings->parent) ||
-        (tag->prev && (tag->prev->isText || tag->prev->style.displayOuter == DISPLAY_OUTER_INLINE)))
+        (tag->prev && (tag->prev->kind == DOM_TEXT || tag->prev->style.displayOuter == DISPLAY_OUTER_INLINE)))
     {
         if (!tag->prev)
             siblings->returnLayout = 0;
@@ -117,9 +122,9 @@ static void appendBlockLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *no
 static int appendInlineLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *node,
                               int *parentChanged)
 {
-    TagNode *tag = node->tag;
+    dom_node *tag = node->tag;
     int needsWrapper = *parentChanged || startsInlineRun(tag) ||
-                       (tag->prev && !tag->prev->isText && tag->prev->style.displayOuter == DISPLAY_OUTER_BLOCK);
+                       (tag->prev && tag->prev->kind != DOM_TEXT && tag->prev->style.displayOuter == DISPLAY_OUTER_BLOCK);
 
     if (*parentChanged)
     {
@@ -141,15 +146,15 @@ static int appendInlineLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *no
         siblings->last = node;
     }
 
-    node->child = createLayoutTree(tab, tag->child, node, parentChanged);
+    node->child = createLayoutTree(tab, tag->first, node, parentChanged);
     return 1;
 }
 
-static LayoutNode *createLayoutTree(Tab *tab, TagNode *root, LayoutNode *parent,
+static LayoutNode *createLayoutTree(Tab *tab, dom_node *root, LayoutNode *parent,
                                    int *parentChanged)
 {
     LayoutSiblings siblings = {.parent = parent, .returnLayout = 1};
-    for (TagNode *tag = root; tag; tag = tag->next)
+    for (dom_node *tag = root; tag; tag = tag->next)
     {
         if (tag->style.displayOuter == DISPLAY_OUTER_NONE)
             continue;
@@ -161,7 +166,7 @@ static LayoutNode *createLayoutTree(Tab *tab, TagNode *root, LayoutNode *parent,
         node->prev = siblings.last;
         node->tag = tag;
 
-        if (tag->isText)
+        if (tag->kind == DOM_TEXT)
         {
             if (!appendTextLayout(tab, &siblings, node, parentChanged))
                 break;
@@ -177,14 +182,14 @@ static LayoutNode *createLayoutTree(Tab *tab, TagNode *root, LayoutNode *parent,
         }
     }
 
-    return siblings.returnLayout ? siblings.first : NULL;
+    return siblings.returnLayout ? siblings.first : nullptr;
 }
 
 void buildLayout(Tab *tab)
 {
     double width = 0, height = 0;
     int parentChanged = 0;
-    tab->LAYOUT = createLayoutTree(tab, tab->DOM, NULL, &parentChanged);
+    tab->LAYOUT = createLayoutTree(tab, tab->DOM, nullptr, &parentChanged);
     BFCLayout(tab->LAYOUT, 0, 0, &width, &height, 0, 0);
     tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
 }
@@ -195,7 +200,7 @@ void freeLayout(LayoutNode *nodes)
     {
         LayoutNode *next = nodes->nextAllocation;
         clearLayoutLines(nodes);
-        free(nodes);
+        DBJ_FREE(nodes);
         nodes = next;
     }
 }
@@ -204,40 +209,44 @@ void printLayoutTree(LayoutNode *root, int off)
 {
     if (!root)
         return;
-    int i = 0;
-    while (i < off)
-    {
-        printf("  ");
-        i++;
-    }
+
+    constexpr int indentBufferSize = 64;
+    char indent[indentBufferSize];
+    int indentLen = off < indentBufferSize / 2 - 1 ? off : indentBufferSize / 2 - 1;
+    memset(indent, ' ', indentLen * 2);
+    indent[indentLen * 2] = '\0';
+
     if (root->type == 2)
     {
-        printf("<Anonymous Tag %.1f %.1f %.1f %.1f>\n", root->layout.x, root->layout.y, root->layout.w, root->layout.h);
+        DBJ_LOG("%s<Anonymous Tag %.1f %.1f %.1f %.1f>", indent, root->layout.x, root->layout.y, root->layout.w, root->layout.h);
         LineNode *line = root->lines;
         while (line)
         {
+            char words[512];
+            words[0] = '\0';
             PositionedWord *word = line->text;
             while (word)
             {
-                printf(" %s", word->word->content);
-
+                strncat(words, " ", sizeof(words) - strlen(words) - 1);
+                strncat(words, word->word->content, sizeof(words) - strlen(words) - 1);
                 word = word->next;
             }
-
-            printf("\n");
-
+            DBJ_LOG("%s", words);
             line = line->next;
         }
     }
-    else if (root->tag && root->tag->name)
-        printf("%s <%.1f %.1f %.1f %.1f>", root->tag->name, root->layout.x, root->layout.y, root->layout.w, root->layout.h);
-    else if (root->tag && root->tag->isText)
+    else if (root->tag && root->tag->kind == DOM_ELEMENT)
+        DBJ_LOG("%s%.*s <%.1f %.1f %.1f %.1f>", indent,
+                (int)slice_len(root->tag->element.name), slice_ptr(root->tag->element.name),
+                root->layout.x, root->layout.y, root->layout.w, root->layout.h);
+    else if (root->tag && root->tag->kind == DOM_TEXT)
     {
-        printf("<Text: %.*s>", 10, root->tag->content);
+        dbj_str_slice content = root->tag->text.content;
+        int previewLen = (int)(slice_len(content) < 10 ? slice_len(content) : 10);
+        DBJ_LOG("%s<Text: %.*s>", indent, previewLen, slice_ptr(content));
     }
     else
-        printf("<NULL>");
-    printf("\n");
+        DBJ_LOG("%s<nullptr>", indent);
     printLayoutTree(root->child, off + 1);
     printLayoutTree(root->next, off);
 }
