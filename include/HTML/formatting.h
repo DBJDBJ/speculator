@@ -15,7 +15,13 @@ bool boxHasOwnWidth(const LayoutNode *node);
 double boxContentWidth(const LayoutNode *node);
 double boxClampWidth(const LayoutNode *node, double width);
 int cssLengthHasNumericValue(CSSLength length);
-void IFCLayout(LayoutNode *root, LayoutNode *parent, double x, double y, double *w, double *h, int fitContent);
+/* Puts the content of run on lines no wider than available, starting at run's layout.x and
+   .y. Sets its layout.h and returns the width of the widest line. */
+double IFCLayout(LayoutNode *run, double available);
+/* Lays out a box that stands in a line, at 0, 0. */
+void layoutInlineBox(LayoutNode *node);
+/* Moves an already laid out node with everything in it. */
+void moveLayout(LayoutNode *node, double byX, double byY);
 /* Lays out the content of root, whose layout.x, .y and .w are already set. With fitContent
    layout.w is not known yet, and is set here. Returns the content's height. */
 double FlexLayout(LayoutNode *root, int fitContent);

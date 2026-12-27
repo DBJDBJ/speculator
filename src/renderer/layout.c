@@ -5,22 +5,56 @@
 #include "renderer/renderer.h"
 #include "utils/mouse.h"
 
-static void renderInlineLines(const LayoutNode *node, const Tab *tab)
+#include <math.h>
+
+static const dom_node *linkAround(const dom_node *tag)
 {
-    LineNode *line = node->lines;
+    for (; tag; tag = tag->parent)
+        if (tag->kind == DOM_ELEMENT && tag->element.html.enum_ == HTML_ELEMENT_A &&
+            dom_attr_find(tag->element.attrs, "href"))
+            return tag;
+    return nullptr;
+}
 
-    while (line)
+static bool isMouseIn(SDL_Rect r)
+{
+    return MouseInitialized && MouseX > r.x && MouseX < r.x + r.w && MouseY > r.y && MouseY < r.y + r.h;
+}
+
+/* A link can be several words, on several lines; the part of it on this line is one area,
+   spaces included. */
+static void hoverLinks(const LineNode *line, Tab *tab)
+{
+    for (const PositionedWord *item = line->text, *next; item; item = next)
     {
-        PositionedWord *placement = line->text;
-
-        while (placement)
+        const dom_node *link = linkAround(item->node->tag);
+        double left = item->layout.x, right = left, top = item->layout.y, bottom = top;
+        for (next = item; next && linkAround(next->node->tag) == link; next = next->next)
         {
-            Text *word = placement->word;
-            if (!word->s && !word->t)
-            {
-                placement = placement->next;
+            right = next->layout.x + next->layout.w;
+            top = SDL_min(top, next->layout.y);
+            bottom = SDL_max(bottom, next->layout.y + next->layout.h);
+        }
+        SDL_Rect area = {(int)left, (int)top - tab->scrollY + 2 * BORDER_HEIGHT,
+                         (int)(right - left), (int)(bottom - top)};
+        if (link && isMouseIn(area))
+        {
+            tab->hoveredLink = link;
+            tab->hoveredRect = area;
+        }
+    }
+}
+
+static void renderInlineLines(const LayoutNode *node, Tab *tab)
+{
+    for (const LineNode *line = node->lines; line; line = line->next)
+    {
+        hoverLinks(line, tab);
+        for (const PositionedWord *item = line->text; item; item = item->next)
+        {
+            Text *word = item->word;
+            if (!word || (!word->s && !word->t))
                 continue;
-            }
 
             if (!word->t)
             {
@@ -28,28 +62,12 @@ static void renderInlineLines(const LayoutNode *node, const Tab *tab)
                 SDL_FreeSurface(word->s);
                 word->s = nullptr;
             }
-            if (word->t)
-            {
-                SDL_Rect r = {
-                    placement->layout.x, placement->layout.y,
-                    placement->layout.w, placement->layout.h
-                };
 
-                r.y -= tab->scrollY - 2 * BORDER_HEIGHT;
-
-                if (r.x + r.w < 0 || r.x > WINDOW_W || r.y > WINDOW_H || r.y + r.h < 0)
-                {
-                    placement = placement->next;
-                    continue;
-                }
-
+            SDL_Rect r = {(int)lround(item->layout.x), (int)item->layout.y - tab->scrollY + 2 * BORDER_HEIGHT,
+                          word->width, word->height};
+            if (word->t && r.x + r.w >= 0 && r.x <= WINDOW_W && r.y <= WINDOW_H && r.y + r.h >= 0)
                 SDL_RenderCopy(renderer, word->t, nullptr, &r);
-            }
-
-            placement = placement->next;
         }
-
-        line = line->next;
     }
 }
 
@@ -117,7 +135,11 @@ void renderLayout(LayoutNode *root, Tab *tab)
     while (ptr)
     {
 
-        if (ptr->type == 2)
+        if (ptr->type == LAYOUT_TEXT || ptr->type == LAYOUT_BREAK)
+        {
+            /* drawn by the run they are in */
+        }
+        else if (ptr->type == LAYOUT_RUN)
         {
             renderInlineLines(ptr, tab);
         }
@@ -133,9 +155,10 @@ void renderLayout(LayoutNode *root, Tab *tab)
                 continue;
             }
 
-            if (MouseInitialized && MouseX > r.x && MouseX < r.x + r.w && MouseY > r.y && MouseY < r.y + r.h)
+            if (isMouseIn(r))
             {
-                tab->hoveredElement = ptr;
+                tab->hoveredLink = linkAround(ptr->tag);
+                tab->hoveredRect = r;
             }
 
             SDL_SetRenderDrawColor(renderer, ptr->tag->style.background.r, ptr->tag->style.background.g, ptr->tag->style.background.b, ptr->tag->style.background.a);

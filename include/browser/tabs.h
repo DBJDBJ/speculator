@@ -27,7 +27,8 @@ typedef struct Tab{
     StyleNode* stylenodes;
     struct Tab* next;
     struct Tab* prev;
-    LayoutNode* hoveredElement;
+    const dom_node* hoveredLink; /* the <a href> under the mouse, or nullptr */
+    SDL_Rect hoveredRect;        /* the part of it under the mouse, on the screen */
     dom_node* DOM;
     css_rule* CSOM;
     LayoutNode* LAYOUT;

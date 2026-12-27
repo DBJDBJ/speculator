@@ -617,7 +617,7 @@ static void openAddressContextMenu(int x, int y)
    nullptr if tag is not an <a> or has no "href". Caller DBJ_FREE()s the result. */
 static char *hrefAttrCopy(const dom_node *tag)
 {
-    if (!tag || tag->kind != DOM_ELEMENT || tag->element.html.enum_ != HTML_ELEMENT_A)
+    if (!tag)
         return nullptr;
     const dom_attr *href = dom_attr_find(tag->element.attrs, "href");
     if (!href)
@@ -640,7 +640,7 @@ static void openPageContextMenu(int x, int y)
 
     DBJ_FREE(contextMenuLinkHref);
     contextMenuLinkHref = nullptr;
-    char *href = currentTab ? hrefAttrCopy(currentTab->hoveredElement ? currentTab->hoveredElement->tag : nullptr) : nullptr;
+    char *href = currentTab ? hrefAttrCopy(currentTab->hoveredLink) : nullptr;
     defer { DBJ_FREE(href); }
     if (href)
     {
@@ -976,9 +976,9 @@ static void mouseDown(SDL_Event event, int *running)
 
     if (y > 2 * BORDER_HEIGHT)
     {
-        if (currentTab && currentTab->hoveredElement)
+        if (currentTab && currentTab->hoveredLink)
         {
-            char *href = hrefAttrCopy(currentTab->hoveredElement->tag);
+            char *href = hrefAttrCopy(currentTab->hoveredLink);
             defer { DBJ_FREE(href); }
             if (href)
             {

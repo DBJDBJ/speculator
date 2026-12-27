@@ -219,7 +219,7 @@ void parseStyle(dom_node *tag)
         tag->style.paddingbottom = makeCSSLength(1, CSS_PX);
         tag->style.background = (SDL_Color){239, 239, 239, 255};
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
-        tag->style.displayInner = DISPLAY_INNER_FLOW;
+        tag->style.displayInner = DISPLAY_INNER_FLOW_ROOT;
         break;
     case HTML_ELEMENT_SPAN:
     case HTML_ELEMENT_I:
@@ -288,6 +288,7 @@ void parseStyle(dom_node *tag)
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
     case HTML_ELEMENT_IMG:
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         // width and height stay auto: layout takes them from imageNaturalSize(),
         // src/HTML/layout.c, so an image keeps its proportions when only one is set.
         tag->style.border = makeCSSLength(1, CSS_PX);
@@ -295,6 +296,7 @@ void parseStyle(dom_node *tag)
         break;
     case HTML_ELEMENT_SVG:
     case HTML_ELEMENT_CANVAS:
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         // No embedded-content rendering of any kind (architecture/feasible/supported_markup/supported_markup.md,
         // uid 29), but unlike img's fetched content, both elements declare their
         // own size right on the tag: their "width"/"height" HTML attributes give
@@ -309,6 +311,7 @@ void parseStyle(dom_node *tag)
     case HTML_ELEMENT_IFRAME:
     case HTML_ELEMENT_VIDEO:
     case HTML_ELEMENT_AUDIO:
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         // No embedded-content rendering of any kind (architecture/feasible/supported_markup/supported_markup.md,
         // uid 29): the CSS default-replaced-element size (300x150) stands in for
         // whatever content would normally size the box, so it still shows as a box.

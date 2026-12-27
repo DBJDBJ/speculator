@@ -32,19 +32,14 @@ void renderPage(Tab *tab)
     if (tab->state != TAB_READY)
         return;
 
-    tab->hoveredElement = nullptr;
+    tab->hoveredLink = nullptr;
     renderLayout(tab->LAYOUT, tab);
     drawVerticalScrollbar(tab);
 
-    LayoutNode *element = tab->hoveredElement;
-    int hoveringLink = element && element->tag->element.html.enum_ == HTML_ELEMENT_A;
-    setLinkCursor(hoveringLink);
-
-    if (hoveringLink)
+    setLinkCursor(tab->hoveredLink != nullptr);
+    if (tab->hoveredLink)
     {
-        SDL_Rect rect = element->layout.r;
-        rect.y -= tab->scrollY - 2 * BORDER_HEIGHT;
         SDL_SetRenderDrawColor(renderer, 80, 110, 230, 255);
-        SDL_RenderDrawRect(renderer, &rect);
+        SDL_RenderDrawRect(renderer, &tab->hoveredRect);
     }
 }

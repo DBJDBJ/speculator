@@ -5,191 +5,104 @@
 
 #include <dbj_alloc.h>
 
+#include <stdlib.h>
 #include <string.h>
 
-static LayoutNode *allocateLayoutNode(Tab *tab)
+static LayoutNode *appendLayoutNode(Tab *tab, LayoutNode *parent, LayoutType type, dom_node *tag)
 {
     LayoutNode *node = DBJ_CALLOC(1, sizeof(*node));
-    if (node)
+    if (!node)
     {
-        node->nextAllocation = tab->layoutAllocations;
-        tab->layoutAllocations = node;
+        DBJ_FATAL_LOG("Out of memory: appendLayoutNode");
+        exit(1);
+    }
+    node->nextAllocation = tab->layoutAllocations;
+    tab->layoutAllocations = node;
+    node->type = type;
+    node->tag = tag;
+    node->parent = parent;
+    if (parent)
+    {
+        if (parent->lastChild)
+            parent->lastChild->next = node;
+        else
+            parent->child = node;
+        parent->lastChild = node;
     }
     return node;
 }
 
-static LayoutNode *wrapInlineNode(Tab *tab, LayoutNode *node)
+/* Elements drawn from something other than their children. */
+static bool isReplaced(const dom_node *tag)
 {
-    LayoutNode *wrapper = allocateLayoutNode(tab);
-    if (!wrapper)
-        return nullptr;
-    wrapper->child = node;
-    wrapper->lastChild = node;
-    wrapper->parent = node->parent;
-    wrapper->prev = node->prev;
-    wrapper->type = 2;
-    node->parent = wrapper;
-    node->prev = nullptr;
-    return wrapper;
+    HtmlElementEnum kind = tag->element.html.enum_;
+    return kind == HTML_ELEMENT_IMG || kind == HTML_ELEMENT_SVG || kind == HTML_ELEMENT_CANVAS ||
+           kind == HTML_ELEMENT_IFRAME || kind == HTML_ELEMENT_VIDEO || kind == HTML_ELEMENT_AUDIO;
 }
 
-typedef struct
+static bool isWhiteSpace(dbj_str_slice text)
 {
-    LayoutNode *parent;
-    LayoutNode *first;
-    LayoutNode *last;
-    int returnLayout;
-} LayoutSiblings;
-
-static LayoutNode *createLayoutTree(Tab *tab, dom_node *root, LayoutNode *parent,
-                                   int *parentChanged);
-
-static int startsInlineRun(const dom_node *tag)
-{
-    return !tag->prev && tag->parent && tag->parent->style.displayOuter == DISPLAY_OUTER_BLOCK;
+    return !slice_len(slice_next_word(&text));
 }
 
-static int isInlineParent(const LayoutNode *node)
+/* Adds what is inside parent to box. run is the stretch of inline content being filled,
+   nullptr when the next inline thing starts a new one. An inline element gets no node of
+   its own: its content goes straight into the run, and finds its style and its link
+   through the DOM. */
+static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, LayoutNode **run)
 {
-    return node && (node->type == 2 ||
-                    (node->tag && node->tag->style.displayOuter == DISPLAY_OUTER_INLINE));
-}
+    bool inFlex = parent == box->tag && box->tag->style.displayInner == DISPLAY_INNER_FLEX;
 
-static void moveToBlockParent(LayoutSiblings *siblings, LayoutNode *node)
-{
-    while (isInlineParent(siblings->parent))
-        siblings->parent = siblings->parent->parent;
-
-    node->parent = siblings->parent;
-    siblings->last = siblings->parent ? siblings->parent->lastChild : nullptr;
-}
-
-static void attachSibling(LayoutSiblings *siblings, LayoutNode *node)
-{
-    if (!siblings->first)
-        siblings->first = node;
-    if (siblings->parent)
-        siblings->parent->lastChild = node;
-    siblings->last = node;
-}
-
-static int appendTextLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *node,
-                            int *parentChanged)
-{
-    dom_node *tag = node->tag;
-    if (startsInlineRun(tag) || (tag->prev && tag->prev->style.displayOuter == DISPLAY_OUTER_BLOCK))
+    for (dom_node *tag = parent->first; tag; tag = tag->next)
     {
-        LayoutNode *wrapper = wrapInlineNode(tab, node);
-        if (!wrapper)
-            return 0;
-        if (siblings->parent && siblings->parent->lastChild)
-            siblings->parent->lastChild->next = wrapper;
-        attachSibling(siblings, wrapper);
-        siblings->parent = wrapper;
-        siblings->last = node;
-        node->child = createLayoutTree(tab, tag->first, node, parentChanged);
-    }
-    else
-    {
-        if (siblings->parent && siblings->parent->lastChild)
-            siblings->parent->lastChild->next = node;
-        attachSibling(siblings, node);
-    }
-    return 1;
-}
-
-static void appendBlockLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *node,
-                              int *parentChanged)
-{
-    dom_node *tag = node->tag;
-    node->child = createLayoutTree(tab, tag->first, node, parentChanged);
-
-    if (isInlineParent(siblings->parent) ||
-        (tag->prev && (tag->prev->kind == DOM_TEXT || tag->prev->style.displayOuter == DISPLAY_OUTER_INLINE)))
-    {
-        if (!tag->prev)
-            siblings->returnLayout = 0;
-        *parentChanged = 1;
-        moveToBlockParent(siblings, node);
-    }
-
-    if (siblings->last)
-        siblings->last->next = node;
-    node->prev = siblings->last;
-    attachSibling(siblings, node);
-}
-
-static int appendInlineLayout(Tab *tab, LayoutSiblings *siblings, LayoutNode *node,
-                              int *parentChanged)
-{
-    dom_node *tag = node->tag;
-    int needsWrapper = *parentChanged || startsInlineRun(tag) ||
-                       (tag->prev && tag->prev->kind != DOM_TEXT && tag->prev->style.displayOuter == DISPLAY_OUTER_BLOCK);
-
-    if (*parentChanged)
-    {
-        moveToBlockParent(siblings, node);
-        *parentChanged = 0;
-    }
-
-    LayoutNode *sibling = needsWrapper ? wrapInlineNode(tab, node) : node;
-    if (!sibling)
-        return 0;
-
-    if (siblings->last)
-        siblings->last->next = sibling;
-    attachSibling(siblings, sibling);
-
-    if (needsWrapper)
-    {
-        siblings->parent = sibling;
-        siblings->last = node;
-    }
-
-    node->child = createLayoutTree(tab, tag->first, node, parentChanged);
-    return 1;
-}
-
-static LayoutNode *createLayoutTree(Tab *tab, dom_node *root, LayoutNode *parent,
-                                   int *parentChanged)
-{
-    LayoutSiblings siblings = {.parent = parent, .returnLayout = 1};
-    for (dom_node *tag = root; tag; tag = tag->next)
-    {
-        if (tag->style.displayOuter == DISPLAY_OUTER_NONE)
-            continue;
-
-        LayoutNode *node = allocateLayoutNode(tab);
-        if (!node)
-            break;
-        node->parent = siblings.parent;
-        node->prev = siblings.last;
-        node->tag = tag;
-
+        LayoutType type = LAYOUT_BOX;
+        bool ownBox = false, inLine = true;
         if (tag->kind == DOM_TEXT)
         {
-            if (!appendTextLayout(tab, &siblings, node, parentChanged))
-                break;
+            if (!*run && isWhiteSpace(tag->text.content))
+                continue;
+            type = LAYOUT_TEXT;
         }
-        else if (tag->style.displayOuter == DISPLAY_OUTER_BLOCK)
+        else if (tag->style.displayOuter == DISPLAY_OUTER_NONE)
+            continue;
+        else if (tag->element.html.enum_ == HTML_ELEMENT_BR)
+            type = LAYOUT_BREAK;
+        else
         {
-            appendBlockLayout(tab, &siblings, node, parentChanged);
+            /* every element directly in a flex box is laid out as a block */
+            inLine = tag->style.displayOuter == DISPLAY_OUTER_INLINE && !inFlex;
+            ownBox = !inLine || isReplaced(tag) || tag->style.displayInner != DISPLAY_INNER_FLOW;
         }
-        else if (tag->style.displayOuter == DISPLAY_OUTER_INLINE)
+
+        if (!inLine)
+            *run = nullptr;
+        else if (!*run)
+            *run = appendLayoutNode(tab, box, LAYOUT_RUN, nullptr);
+
+        if (type == LAYOUT_BOX && !ownBox)
         {
-            if (!appendInlineLayout(tab, &siblings, node, parentChanged))
-                break;
+            addContent(tab, tag, box, run);
+            continue;
+        }
+        LayoutNode *node = appendLayoutNode(tab, inLine ? *run : box, type, tag);
+        if (ownBox && !isReplaced(tag))
+        {
+            LayoutNode *inner = nullptr;
+            addContent(tab, tag, node, &inner);
         }
     }
-
-    return siblings.returnLayout ? siblings.first : nullptr;
 }
 
 void buildLayout(Tab *tab)
 {
     double width = 0, height = 0;
-    int parentChanged = 0;
-    tab->LAYOUT = createLayoutTree(tab, tab->DOM, nullptr, &parentChanged);
+    tab->LAYOUT = nullptr;
+    if (tab->DOM && tab->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
+    {
+        LayoutNode *run = nullptr;
+        tab->LAYOUT = appendLayoutNode(tab, nullptr, LAYOUT_BOX, tab->DOM);
+        addContent(tab, tab->DOM, tab->LAYOUT, &run);
+    }
     BFCLayout(tab->LAYOUT, 0, 0, &width, &height, 0, 0);
     tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
 }
@@ -216,7 +129,7 @@ void printLayoutTree(LayoutNode *root, int off)
     memset(indent, ' ', indentLen * 2);
     indent[indentLen * 2] = '\0';
 
-    if (root->type == 2)
+    if (root->type == LAYOUT_RUN)
     {
         DBJ_LOG("%s<Anonymous Tag %.1f %.1f %.1f %.1f>", indent, root->layout.x, root->layout.y, root->layout.w, root->layout.h);
         LineNode *line = root->lines;
@@ -228,7 +141,7 @@ void printLayoutTree(LayoutNode *root, int off)
             while (word)
             {
                 strncat(words, " ", sizeof(words) - strlen(words) - 1);
-                strncat(words, word->word->content, sizeof(words) - strlen(words) - 1);
+                strncat(words, word->word ? word->word->content : "[]", sizeof(words) - strlen(words) - 1);
                 word = word->next;
             }
             DBJ_LOG("%s", words);

@@ -43,8 +43,8 @@ static double layoutFlexRow(LayoutNode *root, int intrinsicWidth)
     double availWidth = boxContentWidth(root);
     double scale = totalWidth > availWidth ? availWidth / totalWidth : 1.0;
 
-    int offX = root->layout.x + BOXPX(root, paddingleft);
-    int offY = root->layout.y + BOXPX(root, paddingtop);
+    double offX = root->layout.x + BOXPX(root, paddingleft);
+    double offY = root->layout.y + BOXPX(root, paddingtop);
     double maxChildH = 0;
     for (LayoutNode *item = root->child; item; item = item->next)
     {
@@ -96,9 +96,9 @@ static double layoutFlexColumn(LayoutNode *root, int intrinsicWidth)
             scale = availHeight / totalHeight;
     }
 
-    int offX = root->layout.x + BOXPX(root, paddingleft);
-    int top = root->layout.y + BOXPX(root, paddingtop);
-    int offY = top;
+    double offX = root->layout.x + BOXPX(root, paddingleft);
+    double top = root->layout.y + BOXPX(root, paddingtop);
+    double offY = top;
     for (LayoutNode *item = root->child; item; item = item->next)
     {
         if (!item->tag)

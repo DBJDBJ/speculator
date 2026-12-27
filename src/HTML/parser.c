@@ -20,7 +20,7 @@ void freePage(Tab *tab)
     freeLayout(tab->layoutAllocations);
     tab->layoutAllocations = nullptr;
     tab->LAYOUT = nullptr;
-    tab->hoveredElement = nullptr;
+    tab->hoveredLink = nullptr;
 
     dom_free(tab->DOM);
     tab->DOM = nullptr;

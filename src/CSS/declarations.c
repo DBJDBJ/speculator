@@ -344,12 +344,15 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
     }
     else if (!strcasecmp(key, "display"))
     {
-        /* inline-flex is laid out as flex: right inside a flex box, where CSS says so
-           too; elsewhere it should be only as wide as its content. */
         if (!strcasecmp(value, "flex") || !strcasecmp(value, "inline-flex"))
         {
             tag->style.displayInner = DISPLAY_INNER_FLEX;
-            tag->style.displayOuter = DISPLAY_OUTER_BLOCK;
+            tag->style.displayOuter = !strcasecmp(value, "flex") ? DISPLAY_OUTER_BLOCK : DISPLAY_OUTER_INLINE;
+        }
+        else if (!strcasecmp(value, "inline-block"))
+        {
+            tag->style.displayInner = DISPLAY_INNER_FLOW_ROOT;
+            tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         }
         else if (!strcasecmp(value, "block"))
         {

@@ -2,6 +2,8 @@
 #include "HTML/dom_node.h"
 #include "renderer/renderer.h"
 
+#include <math.h>
+
 static double tagFontSizePx(const dom_node *tag)
 {
     if (!tag)
@@ -172,13 +174,18 @@ bool boxHasOwnWidth(const LayoutNode *node)
     return boxWidth(node, &ignored);
 }
 
+static bool isInLine(const LayoutNode *node)
+{
+    return node->parent && node->parent->type == LAYOUT_RUN;
+}
+
 /* The left margin; auto ones share the space left over, which centres the box. Inside a
-   flex box that space is not this box's to take. */
+   flex box or a line that space is not this box's to take. */
 static double leftMargin(const LayoutNode *node)
 {
     const Styles *style = &node->tag->style;
     const LayoutNode *box = containingBox(node);
-    if (!cssLengthIsAuto(style->marginleft) || (box && box->tag->style.displayInner == DISPLAY_INNER_FLEX))
+    if (!cssLengthIsAuto(style->marginleft) || isInLine(node) || (box && box->tag->style.displayInner == DISPLAY_INNER_FLEX))
         return BOXPX(node, marginleft);
 
     double space = containingWidth(node) - node->layout.w - BOXPX(node, marginright);
@@ -204,7 +211,7 @@ static double layoutContent(LayoutNode *node, int fitContent)
 // borderBoxY is this box's final border-box top: the caller has already
 // resolved margin collapsing with whatever came before, so this box's own
 // margin-top is not added again here.
-static void layoutBlock(LayoutNode *node, int x, int borderBoxY, int fitContent)
+static void layoutBlock(LayoutNode *node, double x, double borderBoxY, int fitContent)
 {
     double width;
     int fit = 0;
@@ -227,10 +234,16 @@ static void layoutBlock(LayoutNode *node, int x, int borderBoxY, int fitContent)
     double contentHeight = layoutContent(node, fit);
     if (fit)
     {
-        /* The width is known only now. Content that was measured wider than max-width
-           allows has to wrap, and content of a centred box has to move. */
-        double left = x + leftMargin(node);
+        /* The width is known only now. Content that was measured wider than there is room
+           for has to wrap, and content of a centred box has to move. */
         bool limited = widthIsKnown(node, node->tag->style.maxWidth);
+        double room = containingWidth(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
+        if (isInLine(node) && room > 0 && node->layout.w > room)
+        {
+            node->layout.w = room;
+            limited = true;
+        }
+        double left = x + leftMargin(node);
         if (left != node->layout.x || limited)
         {
             node->layout.x = left;
@@ -256,54 +269,69 @@ static void layoutBlock(LayoutNode *node, int x, int borderBoxY, int fitContent)
     node->layout.h = height;
 }
 
-// text-align only ever reaches an IFC box through the real block ancestor
-// that owns it (node->parent), since the box itself is an anonymous
-// wrapper with no TagNode/style of its own.
-static void applyTextAlign(LayoutNode *node)
+static void setPixels(Layout *layout)
 {
-    if (!node->parent || !node->parent->tag)
-        return;
+    layout->r.x = (int)lround(layout->x);
+    layout->r.y = (int)lround(layout->y);
+    layout->r.w = (int)lround(layout->x + layout->w) - layout->r.x;
+    layout->r.h = (int)lround(layout->y + layout->h) - layout->r.y;
+}
 
-    double alignment = node->parent->tag->style.textalign.value;
+void layoutInlineBox(LayoutNode *node)
+{
+    layoutBlock(node, 0, 0, 1);
+    setPixels(&node->layout);
+}
+
+void moveLayout(LayoutNode *node, double byX, double byY)
+{
+    node->layout.x += byX;
+    node->layout.y += byY;
+    setPixels(&node->layout);
+    for (LineNode *line = node->lines; line; line = line->next)
+    {
+        line->baseline += byY;
+        for (PositionedWord *item = line->text; item; item = item->next)
+        {
+            item->layout.x += byX;
+            item->layout.y += byY;
+        }
+    }
+    for (LayoutNode *child = node->child; child; child = child->next)
+        moveLayout(child, byX, byY);
+}
+
+/* text-align is set on the element around the run. */
+static void applyTextAlign(LayoutNode *run)
+{
+    double alignment = run->parent->tag->style.textalign.value;
     if (alignment <= 0)
         return;
 
     double factor = alignment >= 2 ? 1.0 : 0.5;
-    for (LineNode *line = node->lines; line; line = line->next)
+    for (LineNode *line = run->lines; line; line = line->next)
     {
-        double offset = (node->layout.w - line->width) * factor;
+        double offset = (run->layout.w - line->width) * factor;
         if (offset <= 0)
             continue;
-        for (PositionedWord *word = line->text; word; word = word->next)
-            word->layout.x += offset;
+        for (PositionedWord *item = line->text; item; item = item->next)
+        {
+            item->layout.x += offset;
+            if (item->node->type == LAYOUT_BOX)
+                moveLayout(item->node, offset, 0);
+        }
     }
 }
 
-static void layoutInlineBlock(LayoutNode *node, int x, int y, int fitContent)
+static void layoutRun(LayoutNode *run, double x, double y, int fitContent)
 {
-    node->layout.h = 0;
-    clearLayoutLines(node);
-    node->layout.x = x;
-    node->layout.y = y;
-
-    if (!fitContent)
-    {
-        node->layout.w = containingWidth(node);
-
-        double wdth = 0, hgth = 0;
-
-        IFCLayout(node->child, node, node->layout.x, node->layout.y, &wdth, &hgth, fitContent);
-        applyTextAlign(node);
-    }
-    else
-    {
-        double wdth = 0, hgth = 0;
-
-        IFCLayout(node->child, node, node->layout.x, node->layout.y, &wdth, &hgth, fitContent);
-
-        node->layout.w = wdth;
-        applyTextAlign(node);
-    }
+    run->layout.x = x;
+    run->layout.y = y;
+    run->layout.w = containingWidth(run);
+    double widest = IFCLayout(run, fitContent ? INFINITY : run->layout.w);
+    if (fitContent)
+        run->layout.w = widest;
+    applyTextAlign(run);
 }
 
 void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent, int onlyOne)
@@ -312,31 +340,25 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         return;
 
     LayoutNode *node = root;
-    int offX = x;
-    int offY = y;
+    double offY = y;
     // The open bottom margin of whichever in-flow sibling came before this
     // one, not yet applied to offY: adjacent vertical margins collapse to
     // the larger of the two instead of stacking, so the actual gap is
     // resolved (max, not sum) only once the next sibling's own margin-top
     // is known.
-    int pendingMarginBottom = 0;
+    double pendingMarginBottom = 0;
 
     while (node)
     {
-        if (node->type != 2 && node->tag)
+        if (node->type == LAYOUT_BOX)
         {
-            int marginTop = BOXPX(node, margintop);
-            int collapsedTop = marginTop > pendingMarginBottom ? marginTop : pendingMarginBottom;
+            double marginTop = BOXPX(node, margintop);
+            double collapsedTop = marginTop > pendingMarginBottom ? marginTop : pendingMarginBottom;
 
-            layoutBlock(node, offX, offY + collapsedTop, fitContent);
+            layoutBlock(node, x, offY + collapsedTop, fitContent);
 
             offY = node->layout.y + node->layout.h;
             pendingMarginBottom = BOXPX(node, marginbottom);
-
-            if (node->tag->element.html.enum_ == HTML_ELEMENT_BR)
-            {
-                offY += 10;
-            }
 
             double outerWidth = node->layout.w + BOXPX(node, marginleft) + BOXPX(node, marginright);
             if (outerWidth > *w)
@@ -346,7 +368,7 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         }
         else
         {
-            layoutInlineBlock(node, offX, offY + pendingMarginBottom, fitContent);
+            layoutRun(node, x, offY + pendingMarginBottom, fitContent);
             pendingMarginBottom = 0;
 
             if (node->layout.w > *w)
@@ -357,10 +379,7 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
             offY = node->layout.y + node->layout.h;
         }
 
-        node->layout.r.x = node->layout.x;
-        node->layout.r.y = node->layout.y;
-        node->layout.r.w = node->layout.w;
-        node->layout.r.h = node->layout.h;
+        setPixels(&node->layout);
 
         if (onlyOne)
         {
