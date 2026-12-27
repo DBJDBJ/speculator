@@ -22,16 +22,7 @@ double tagLengthPx(const dom_node *tag, CSSLength length, const char *property)
         return 0;
 
     double parentFontSize = tagFontSizePx(tag->parent);
-    /* tag->parent->layout.w/.h (percentage-resolution basis against a parent's
-       actual box) was never wired up even in the old TagNode-based code -- nothing
-       ever wrote a TagNode's own .layout, only LayoutNode's -- so "height"/implicit
-       width here were always just WINDOW_H/WINDOW_W in practice already; dom_node
-       carries no .layout at all, matching that reality rather than reviving it. */
-    double basis = WINDOW_W;
-    if (!strcmp(property, "height") || !strcmp(property, "maxHeight"))
-        basis = WINDOW_H;
-    else if (!strcmp(property, "fontsize"))
-        basis = parentFontSize;
+    double basis = !strcmp(property, "fontsize") ? parentFontSize : WINDOW_W;
 
     /* em is this element's own font size, except where that is what is being set. */
     double fontSize = !strcmp(property, "fontsize") ? parentFontSize : tagFontSizePx(tag);
@@ -62,56 +53,207 @@ int cssLengthHasNumericValue(CSSLength length)
     return 0;
 }
 
+/* The nearest box around node that stands for an element, not an anonymous wrapper. */
+static const LayoutNode *containingBox(const LayoutNode *node)
+{
+    const LayoutNode *box = node->parent;
+    while (box && !box->tag)
+        box = box->parent;
+    return box;
+}
+
+/* 0 while box is being measured to fit its content: its own width is not known yet. */
+double boxContentWidth(const LayoutNode *box)
+{
+    double width = box->layout.w - BOXPX(box, paddingleft) - BOXPX(box, paddingright);
+    return width > 0 ? width : 0;
+}
+
+static double containingWidth(const LayoutNode *node)
+{
+    const LayoutNode *box = containingBox(node);
+    return box ? boxContentWidth(box) : WINDOW_W;
+}
+
+static bool hasPercent(CSSLength length)
+{
+    return length.unit == CSS_PERCENT || (length.unit == CSS_CALC && length.calc.percent != 0);
+}
+
+double boxLengthPx(const LayoutNode *node, CSSLength length)
+{
+    return cssLengthToPixels(length, hasPercent(length) ? containingWidth(node) : 0,
+                             WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
+}
+
+/* A width or height as written, to the size of the whole box. */
+static double wholeBox(const LayoutNode *node, double size, double padding)
+{
+    if (!node->tag->style.borderBox)
+        return size + padding;
+    return size > padding ? size : padding;
+}
+
+static double horizontalPadding(const LayoutNode *node)
+{
+    return BOXPX(node, paddingleft) + BOXPX(node, paddingright);
+}
+
+static double verticalPadding(const LayoutNode *node)
+{
+    return BOXPX(node, paddingtop) + BOXPX(node, paddingbottom);
+}
+
+/* A percentage of a width that is still being measured counts as not set. */
+static bool widthIsKnown(const LayoutNode *node, CSSLength length)
+{
+    return cssLengthHasNumericValue(length) && (!hasPercent(length) || containingWidth(node) > 0);
+}
+
+double boxClampWidth(const LayoutNode *node, double width)
+{
+    if (!widthIsKnown(node, node->tag->style.maxWidth))
+        return width;
+    double limit = wholeBox(node, BOXPX(node, maxWidth), horizontalPadding(node));
+    return width < limit ? width : limit;
+}
+
+bool boxHeight(const LayoutNode *node, double *height)
+{
+    CSSLength length = node->tag->style.height;
+    if (!cssLengthHasNumericValue(length))
+        return false;
+
+    /* A percentage needs a box around it whose own height does not depend on its content. */
+    double basis = WINDOW_H;
+    const LayoutNode *box = containingBox(node);
+    if (hasPercent(length) && box)
+    {
+        if (!boxHeight(box, &basis))
+            return false;
+        basis -= verticalPadding(box);
+    }
+    double size = cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
+    *height = wholeBox(node, size, verticalPadding(node));
+    return true;
+}
+
+/* An image's decoded size, or the usual placeholder size when there is none. */
+static bool imageNaturalSize(const dom_node *tag, double *width, double *height)
+{
+    if (tag->kind != DOM_ELEMENT || tag->element.html.enum_ != HTML_ELEMENT_IMG)
+        return false;
+    bool decoded = tag->element.html.img.pixelWidth > 0 && tag->element.html.img.pixelHeight > 0;
+    *width = decoded ? tag->element.html.img.pixelWidth : 300;
+    *height = decoded ? tag->element.html.img.pixelHeight : 150;
+    return true;
+}
+
+/* The width this box has whatever its content and surroundings, before max-width. */
+static bool boxWidth(const LayoutNode *node, double *width)
+{
+    double padding = horizontalPadding(node);
+    double naturalWidth, naturalHeight, height;
+
+    if (!node->tag->style.fitContent && widthIsKnown(node, node->tag->style.width))
+        *width = wholeBox(node, BOXPX(node, width), padding);
+    else if (!imageNaturalSize(node->tag, &naturalWidth, &naturalHeight))
+        return false;
+    else if (boxHeight(node, &height))
+        *width = (height - verticalPadding(node)) * naturalWidth / naturalHeight + padding;
+    else
+        *width = naturalWidth + padding;
+    return true;
+}
+
+bool boxHasOwnWidth(const LayoutNode *node)
+{
+    double ignored;
+    return boxWidth(node, &ignored);
+}
+
+/* The left margin; auto ones share the space left over, which centres the box. Inside a
+   flex box that space is not this box's to take. */
+static double leftMargin(const LayoutNode *node)
+{
+    const Styles *style = &node->tag->style;
+    const LayoutNode *box = containingBox(node);
+    if (!cssLengthIsAuto(style->marginleft) || (box && box->tag->style.displayInner == DISPLAY_INNER_FLEX))
+        return BOXPX(node, marginleft);
+
+    double space = containingWidth(node) - node->layout.w - BOXPX(node, marginright);
+    if (space <= 0)
+        return 0;
+    return cssLengthIsAuto(style->marginright) ? space / 2 : space;
+}
+
+/* Returns the content's height. With fitContent this also sets node's width. */
+static double layoutContent(LayoutNode *node, int fitContent)
+{
+    if (node->tag->style.displayInner == DISPLAY_INNER_FLEX)
+        return FlexLayout(node, fitContent);
+
+    double width = 0, height = 0;
+    BFCLayout(node->child, node->layout.x + BOXPX(node, paddingleft),
+              node->layout.y + BOXPX(node, paddingtop), &width, &height, fitContent, 0);
+    if (fitContent)
+        node->layout.w = boxClampWidth(node, width + horizontalPadding(node));
+    return height;
+}
+
 // borderBoxY is this box's final border-box top: the caller has already
 // resolved margin collapsing with whatever came before, so this box's own
 // margin-top is not added again here.
 static void layoutBlock(LayoutNode *node, int x, int borderBoxY, int fitContent)
 {
-    node->layout.x = x + CSSPX(node->tag, marginleft);
-    node->layout.y = borderBoxY;
-
-    double width = 0, height = 0;
-
-    int ownFit = node->tag->style.fitContent;
-
-    if (node->tag->style.displayInner == DISPLAY_INNER_FLEX)
+    double width;
+    int fit = 0;
+    if (boxWidth(node, &width))
+        node->layout.w = boxClampWidth(node, width);
+    else if (fitContent || node->tag->style.fitContent)
     {
-        FlexLayout(node, node->layout.x, node->layout.y, &width, &height, fitContent || ownFit);
+        node->layout.w = 0;
+        fit = 1;
     }
     else
     {
-        if (CSS_NUMERIC(node->tag, width) && !ownFit)
-        {
-            node->layout.w = CSSPX(node->tag, paddingleft) + CSSPX(node->tag, width) + CSSPX(node->tag, paddingright);
-            BFCLayout(node->child, node->layout.x + CSSPX(node->tag, paddingleft), node->layout.y + CSSPX(node->tag, paddingtop), &width, &height, 0, 0);
-        }
-        else if (fitContent || ownFit)
-        {
-            BFCLayout(node->child, node->layout.x + CSSPX(node->tag, paddingleft), node->layout.y + CSSPX(node->tag, paddingtop), &width, &height, 1, 0);
-            node->layout.w = CSSPX(node->tag, paddingleft) + width + CSSPX(node->tag, paddingright);
-        }
-        else
-        {
-            if (node->parent)
-            {
-                double avail = node->parent->layout.w - CSSPX(node->parent->tag, paddingleft) - CSSPX(node->parent->tag, paddingright) - CSSPX(node->tag, marginleft) - CSSPX(node->tag, marginright);
-                node->layout.w = avail;
-            }
-            else
-                node->layout.w = WINDOW_W;
+        width = containingWidth(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
+        node->layout.w = boxClampWidth(node, width > 0 ? width : 0);
+    }
 
-            BFCLayout(node->child, node->layout.x + CSSPX(node->tag, paddingleft), node->layout.y + CSSPX(node->tag, paddingtop), &width, &height, 0, 0);
-        }
+    node->layout.x = x + (fit ? BOXPX(node, marginleft) : leftMargin(node));
+    node->layout.y = borderBoxY;
 
-        if (CSS_NUMERIC(node->tag, height) && !ownFit)
+    double contentHeight = layoutContent(node, fit);
+    if (fit)
+    {
+        /* The width is known only now. Content that was measured wider than max-width
+           allows has to wrap, and content of a centred box has to move. */
+        double left = x + leftMargin(node);
+        bool limited = widthIsKnown(node, node->tag->style.maxWidth);
+        if (left != node->layout.x || limited)
         {
-            node->layout.h = CSSPX(node->tag, paddingtop) + CSSPX(node->tag, height) + CSSPX(node->tag, paddingbottom);
-        }
-        else
-        {
-            node->layout.h = CSSPX(node->tag, paddingtop) + height + CSSPX(node->tag, paddingbottom);
+            node->layout.x = left;
+            contentHeight = layoutContent(node, 0);
         }
     }
+
+    double height, naturalWidth, naturalHeight;
+    if (!boxHeight(node, &height))
+    {
+        height = verticalPadding(node);
+        if (imageNaturalSize(node->tag, &naturalWidth, &naturalHeight))
+            height += boxContentWidth(node) * naturalHeight / naturalWidth;
+        else
+            height += contentHeight;
+    }
+    if (!hasPercent(node->tag->style.minHeight))
+    {
+        double least = wholeBox(node, BOXPX(node, minHeight), verticalPadding(node));
+        if (height < least)
+            height = least;
+    }
+    node->layout.h = height;
 }
 
 // text-align only ever reaches an IFC box through the real block ancestor
@@ -146,10 +288,7 @@ static void layoutInlineBlock(LayoutNode *node, int x, int y, int fitContent)
 
     if (!fitContent)
     {
-        if (node->parent)
-            node->layout.w = node->parent->layout.w - CSSPX(node->parent->tag, paddingleft) - CSSPX(node->parent->tag, paddingright);
-        else
-            node->layout.w = WINDOW_W;
+        node->layout.w = containingWidth(node);
 
         double wdth = 0, hgth = 0;
 
@@ -186,22 +325,23 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
     {
         if (node->type != 2 && node->tag)
         {
-            int marginTop = CSSPX(node->tag, margintop);
+            int marginTop = BOXPX(node, margintop);
             int collapsedTop = marginTop > pendingMarginBottom ? marginTop : pendingMarginBottom;
 
             layoutBlock(node, offX, offY + collapsedTop, fitContent);
 
             offY = node->layout.y + node->layout.h;
-            pendingMarginBottom = CSSPX(node->tag, marginbottom);
+            pendingMarginBottom = BOXPX(node, marginbottom);
 
             if (node->tag->element.html.enum_ == HTML_ELEMENT_BR)
             {
                 offY += 10;
             }
 
-            if (node->layout.w > *w)
+            double outerWidth = node->layout.w + BOXPX(node, marginleft) + BOXPX(node, marginright);
+            if (outerWidth > *w)
             {
-                *w = node->layout.w;
+                *w = outerWidth;
             }
         }
         else

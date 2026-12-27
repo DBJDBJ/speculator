@@ -96,6 +96,8 @@ static void applyInherit(dom_node *tag, const char *key)
         style->background = parent->background;
     else if (!strcasecmp(key, "min-height"))
         style->minHeight = parent->minHeight;
+    else if (!strcasecmp(key, "box-sizing"))
+        style->borderBox = parent->borderBox;
     else if (!strcasecmp(key, "align-items"))
         style->alignItems = parent->alignItems;
     else if (!strcasecmp(key, "flex-wrap"))
@@ -222,6 +224,8 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
         tag->style.maxHeight = length;
     else if (!strcasecmp(key, "min-height"))
         tag->style.minHeight = length;
+    else if (!strcasecmp(key, "box-sizing"))
+        tag->style.borderBox = !strcasecmp(value, "border-box");
     else if (!strcasecmp(key, "margin"))
         applyBoxShorthand(value, &tag->style.margintop, &tag->style.marginright,
                           &tag->style.marginbottom, &tag->style.marginleft);

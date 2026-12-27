@@ -210,6 +210,7 @@ void parseStyle(dom_node *tag)
         tag->style.margintop = tag->style.marginbottom = makeCSSLength(8, CSS_PX);
         break;
     case HTML_ELEMENT_BUTTON:
+        tag->style.borderBox = true;
         tag->style.border = makeCSSLength(1, CSS_PX);
         tag->style.paddingleft = makeCSSLength(6, CSS_PX);
         tag->style.paddingtop = makeCSSLength(1, CSS_PX);
@@ -286,13 +287,8 @@ void parseStyle(dom_node *tag)
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
     case HTML_ELEMENT_IMG:
-        // No actual image rendering yet (architecture/feasible/supported_markup/supported_markup.md,
-        // uid 23): collectImageSize() in parser.c already read the real decoded
-        // size into imagePixelWidth/imagePixelHeight when render_images is on in
-        // speculator.ini. Fall back to the generic replaced-element placeholder
-        // size when it is off, there is no "src", or the fetch/decode failed.
-        tag->style.width = makeCSSLength(tag->element.html.img.pixelWidth > 0 ? tag->element.html.img.pixelWidth : 300, CSS_PX);
-        tag->style.height = makeCSSLength(tag->element.html.img.pixelHeight > 0 ? tag->element.html.img.pixelHeight : 150, CSS_PX);
+        // width and height stay auto: layout takes them from imageNaturalSize(),
+        // src/HTML/layout.c, so an image keeps its proportions when only one is set.
         tag->style.border = makeCSSLength(1, CSS_PX);
         tag->style.background = (SDL_Color){240, 240, 240, 255};
         break;

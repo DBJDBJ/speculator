@@ -119,7 +119,7 @@ typedef enum
     POSITION_STICKY
 } Position;
 
-/* minHeight, justifyContent, position, hidden, opacity, letterSpacing and underline are
+/* maxHeight, justifyContent, position, hidden, opacity, letterSpacing and underline are
    read from the stylesheet but not used by layout or painting yet: see the later steps in
    architecture/feasible/reference_page_target/reference_page_target.md. */
 typedef struct Styles
@@ -139,6 +139,7 @@ typedef struct Styles
     CSSLength maxWidth;
     CSSLength maxHeight;
     CSSLength minHeight;
+    bool borderBox; /* box-sizing: width and height include the padding */
     int fitContent;
     CSSLength fontsize;
     CSSLength fontweight;
