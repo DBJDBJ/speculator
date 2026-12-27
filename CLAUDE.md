@@ -13,7 +13,7 @@ DBJ wants to use Claude Code to refactor the inherited C code into:
    3. native `defer`
    4. relying on the stack over the heap as much as possible
 
-Right now, leave the inherited code exactly where it is — `src/`, `include/`, `Makefile`, `pages/`, and `assets/` all stay in place at the repository root, unchanged — so it can still be built and tried before any refactor work starts. Santra's own documentation, contribution guide, license, and screenshots are archived under [santra_inheritance/](santra_inheritance/); nothing under `src/`, `include/`, `Makefile`, `pages/`, or `assets/` moved.
+Right now, leave the inherited code exactly where it is — `src/`, `include/`, `Makefile`, `pages/`, and `assets/` all stay in place at the repository root, unchanged — so it can still be built and tried before any refactor work starts.
 
 ## Quick start
 
@@ -34,13 +34,6 @@ Every tab, including the first, opens blank. Press **Ctrl+E**, enter `file://pag
 ## Rendering support
 
 Speculator covers a subset of HTML and CSS for static pages. It handles inline and linked stylesheets, tag, class, and ID selectors, text wrapping, block layout, and experimental flex layout. JavaScript execution, CSS Grid, and web page image rendering are outside the current implementation. The bundled pages are the most reliable starting point for exploring what renders today.
-
-## Documentation
-
-- [User guide](santra_inheritance/docs/usage.md) covers setup, keyboard shortcuts, sample pages, and troubleshooting.
-- [Developer guide](santra_inheritance/docs/development.md) explains the source tree, rendering pipeline, memory ownership, and how to verify a change.
-- [Contributing](santra_inheritance/CONTRIBUTING.md) describes how to report bugs and prepare a pull request.
-
 
 ## Coding Development Principles
 

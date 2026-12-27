@@ -471,7 +471,7 @@ static void openHelp(void)
 {
     if (!currentTab)
         return;
-    char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator/blob/main/santra_inheritance/docs/usage.md");
+    char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator/blob/main/README.md");
     if (url)
         navigateTab(currentTab, url);
 }
