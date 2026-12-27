@@ -91,8 +91,11 @@ void freeLayout(LayoutNode *nodes);
 void clearLayoutLines(LayoutNode *node);
 void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent, int onlyOne);
 void printLayoutTree(LayoutNode* root, int off);
-/* Whether tag is a details that shows more than its summary. */
+/* Whether tag, a details, shows more than its summary. */
 bool isOpen(const dom_node *tag);
+/* The details that a click on tag opens or closes; nullptr unless tag is its summary. */
+dom_node *detailsOf(const dom_node *tag);
+void toggleDetails(Tab *tab, dom_node *details);
 void freeText(Text *text);
 void renderLayout(LayoutNode *root, Tab *tab);
 /* The background of html, or else of body, behind everything. */

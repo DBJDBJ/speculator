@@ -418,6 +418,8 @@ void renderLayout(LayoutNode *root, Tab *tab)
             {
                 tab->hoveredLink = linkAround(ptr->tag);
                 tab->hoveredRect = r;
+                if (detailsOf(ptr->tag))
+                    tab->hoveredDetails = detailsOf(ptr->tag);
             }
 
             if (!ptr->tag->style.hidden)

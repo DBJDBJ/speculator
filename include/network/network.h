@@ -19,6 +19,8 @@ typedef enum : unsigned short
 
 void networkInit(void);
 void networkShutdown(void);
+/* To be called at the end of every thread that fetched something. */
+void networkThreadEnd(void);
 ResolvedUrlPtrResult resolveURL(const char *base, const char *href);
 /* Not converted to a result type: every failure path here (file not
    found, connection failure, non-200 status) already returns a

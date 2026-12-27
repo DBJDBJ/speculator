@@ -21,9 +21,12 @@ void freePage(Tab *tab)
     tab->layoutAllocations = nullptr;
     tab->LAYOUT = nullptr;
     tab->hoveredLink = nullptr;
+    tab->hoveredDetails = nullptr;
 
     dom_free(tab->DOM);
     tab->DOM = nullptr;
+    DBJ_FREE(tab->source); /* after the DOM, which points into it */
+    tab->source = nullptr;
     css_rules_free(tab->CSOM);
     tab->CSOM = nullptr;
     while (tab->stylenodes)
@@ -390,8 +393,10 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
     parseCSS(tab->DOM);
 }
 
-void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
+void createDOM(char *source, Tab *tab, const atomic_bool *cancelled)
 {
+    DBJ_FREE(tab->source);
+    tab->source = source;
     if (!source || (cancelled && atomic_load(cancelled)))
         return;
 
@@ -402,10 +407,8 @@ void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled)
             DBJ_ERR_LOG("createDOM: dom_parse failed: %s", result.err.message);
 
         char *page = errorPage(tab->src, result.err.message);
-        if (!page)
-            return;
-        defer { DBJ_FREE(page); }
-        createDOM(page, tab, cancelled);
+        if (page)
+            createDOM(page, tab, cancelled);
         return;
     }
 

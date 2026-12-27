@@ -69,13 +69,24 @@ static int checkCancellation(void *context, curl_off_t downloadTotal, curl_off_t
     return atomic_load(cancelled);
 }
 
+/* Kept from one fetch to the next, for its open connections: a page with many pictures would
+   otherwise connect again for each. One per thread, since libcurl allows no sharing. */
+static thread_local CURL *threadCurl = nullptr;
+
+void networkThreadEnd(void)
+{
+    curl_easy_cleanup(threadCurl);
+    threadCurl = nullptr;
+}
+
 static char *fetchSite(const char *url, const atomic_bool *cancelled, long *statusOut, size_t *sizeOut)
 {
-    CURL *curl = curl_easy_init();
-
+    if (!threadCurl)
+        threadCurl = curl_easy_init();
+    CURL *curl = threadCurl;
     if (!curl)
         return nullptr;
-    defer { curl_easy_cleanup(curl); }
+    curl_easy_reset(curl); /* the options only: connections stay open */
 
     Response response = {
         .data = nullptr,
@@ -244,14 +255,8 @@ BinaryFetch fetchUrlSyncBinary(const char *url, const atomic_bool *cancelled)
         return result;
     }
 
-    const char *target = url;
-    if (!strncasecmp(url, "http://", 7))
-        target += 7;
-    else if (!strncasecmp(url, "https://", 8))
-        target += 8;
-
     long status = 0;
-    char *body = fetchSite(target, cancelled, &status, &result.size);
+    char *body = fetchSite(url, cancelled, &status, &result.size);
     if (!body || status != 200)
     {
         DBJ_FREE(body);
@@ -276,15 +281,9 @@ char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
         return content;
     }
 
-    const char *target = url;
-    if (!strncasecmp(url, "http://", 7))
-        target += 7;
-    else if (!strncasecmp(url, "https://", 8))
-        target += 8;
-
     long status = 0;
     size_t size = 0;
-    char *body = fetchSite(target, cancelled, &status, &size);
+    char *body = fetchSite(url, cancelled, &status, &size);
     if (!body)
         return errorPage(url, "Could not connect");
     int ok = status == 200;

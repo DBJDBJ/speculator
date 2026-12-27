@@ -47,7 +47,7 @@ static bool isWhiteSpace(dbj_str_slice text)
 
 bool isOpen(const dom_node *tag)
 {
-    return dom_attr_find(tag->element.attrs, "open");
+    return (dom_attr_find(tag->element.attrs, "open") != nullptr) != tag->element.html.details.toggled;
 }
 
 static bool isDetails(const dom_node *tag)
@@ -62,6 +62,11 @@ static const dom_node *summaryOf(const dom_node *details)
     while (tag && (tag->kind != DOM_ELEMENT || tag->element.html.enum_ != HTML_ELEMENT_SUMMARY))
         tag = tag->next;
     return tag;
+}
+
+dom_node *detailsOf(const dom_node *tag)
+{
+    return isDetails(tag->parent) && summaryOf(tag->parent) == tag ? tag->parent : nullptr;
 }
 
 /* These leave the space to the others. Placing them where they say comes later, so until
@@ -81,8 +86,7 @@ static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, Layout
     bool closed = isDetails(parent) && !isOpen(parent);
     const dom_node *summary = closed ? summaryOf(parent) : nullptr;
 
-    if (parent == box->tag && parent->style.marker && isDetails(parent->parent) &&
-        summaryOf(parent->parent) == parent)
+    if (parent == box->tag && parent->style.marker && detailsOf(parent))
     {
         *run = appendLayoutNode(tab, box, LAYOUT_RUN, nullptr);
         appendLayoutNode(tab, *run, LAYOUT_MARKER, box->tag);
@@ -150,6 +154,16 @@ void buildLayout(Tab *tab)
         addContent(tab, tab->DOM, tab->LAYOUT, &run);
     }
     layoutPage(tab);
+}
+
+/* What shows is decided when the layout tree is built, so that is built again. Styles stay:
+   rules for details[open] keep going by the attribute in the page. */
+void toggleDetails(Tab *tab, dom_node *details)
+{
+    details->element.html.details.toggled = !details->element.html.details.toggled;
+    freeLayout(tab->layoutAllocations);
+    tab->layoutAllocations = nullptr;
+    buildLayout(tab);
 }
 
 void freeLayout(LayoutNode *nodes)

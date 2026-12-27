@@ -96,7 +96,8 @@ static_assert(sizeof(HtmlElementEnum) == sizeof(unsigned short),
    identity: img (the real decoded content and pixel size, filled in by
    dom_node.h's own post-parse image pass -- see dom_parse.c's "AFTER THE
    PARSE, IN THIS ORDER" note), svg (its picture, drawn when it is first
-   painted) and canvas (its own width/height attributes).
+   painted), canvas (its own width/height attributes) and details (whether a
+   click changed it).
    Every other kind carries no payload -- UNKNOWN and the rest are pure
    identity. */
 typedef struct HtmlElement
@@ -122,6 +123,10 @@ typedef struct HtmlElement
             int width;
             int height;
         } canvas;
+        struct
+        {
+            bool toggled; /* clicked open or closed: the opposite of its open attribute */
+        } details;
     };
 } HtmlElement;
 

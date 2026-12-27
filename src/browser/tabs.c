@@ -51,6 +51,7 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
     SDL_WaitThread(load->thread, nullptr);
     if (tab)
     {
+        tab->source = load->page.source;
         tab->DOM = load->page.DOM;
         tab->CSOM = load->page.CSOM;
         tab->LAYOUT = load->page.LAYOUT;
@@ -266,8 +267,8 @@ void reloadTab(Tab *tab)
 static int loadTab(void *arg)
 {
     TabLoad *load = arg;
+    defer { networkThreadEnd(); }
     char *source = fetchUrlSync(load->page.src, &load->cancelled);
-    defer { DBJ_FREE(source); }
     createDOM(source, &load->page, &load->cancelled);
     atomic_store(&load->finished, 1);
     return 0;

@@ -19,7 +19,9 @@ typedef enum : unsigned short
 } SerializeErrorCode;
 
 void freePage(Tab *tab);
-void createDOM(const char *source, Tab *tab, const atomic_bool *cancelled);
+/* Takes over source, allocated with DBJ_MALLOC: the tab keeps it as long as its DOM, whose
+   text and attributes point into it. */
+void createDOM(char *source, Tab *tab, const atomic_bool *cancelled);
 SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab);
 
 #endif

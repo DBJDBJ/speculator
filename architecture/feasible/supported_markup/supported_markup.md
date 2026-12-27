@@ -70,7 +70,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 28 | nav, header, footer, main, section, article, aside | <b class="dbj_done"></b> | generic block container, same baseline as `div` -- no extra semantics needed for that |
 | 29 | svg | <b class="dbj_doing"></b> | box is sized to the element's own `width`/`height` attributes, then its `viewBox` proportions, then the generic 300x150 replaced-element default; off by default, on when `render_images = true` in the ini file its own markup (not a fetch -- it's already inline) is rasterized by SDL_image's bundled SVG decoder and painted into that box |
 | 30 | canvas, iframe, video, audio | <b class="dbj_doing"></b> | no embedded-content rendering of any kind -- `canvas`'s own `width`/`height` attributes still size its box (uid 29's reasoning), `iframe`/`video`/`audio` just show the generic 300x150 bounding box; unlike `img`/`svg`, `render_images = true` changes nothing here -- `canvas` has no markup or fetchable content to decode, only a scripting API nothing here executes, and the other three are out of scope for now regardless |
-| 31 | details, summary | <b class="dbj_doing"></b> | closed unless it has the `open` attribute: only the first `summary` shows, with its triangle; clicking does not open or close it yet, and a `details` without a `summary` shows nothing |
+| 31 | details, summary | <b class="dbj_doing"></b> | closed unless it has the `open` attribute: only the first `summary` shows, with its triangle; a click on it opens or closes the rest; a `details` without a `summary` shows nothing |
 
 HTML entity decoding (`&amp;`, `&#NNN;`, ...) is tracked separately in [entity_decoding.md](../entity_decoding/entity_decoding.md), since it isn't a tag.
 

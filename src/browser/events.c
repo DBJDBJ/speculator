@@ -1001,6 +1001,8 @@ static void mouseDown(SDL_Event event, int *running)
                 }
             }
         }
+        else if (currentTab && currentTab->hoveredDetails)
+            toggleDetails(currentTab, currentTab->hoveredDetails);
     }
 }
 

@@ -33,11 +33,12 @@ void renderPage(Tab *tab)
         return;
 
     tab->hoveredLink = nullptr;
+    tab->hoveredDetails = nullptr;
     renderPageBackground(tab);
     renderLayout(tab->LAYOUT, tab);
     drawVerticalScrollbar(tab);
 
-    setLinkCursor(tab->hoveredLink != nullptr);
+    setLinkCursor(tab->hoveredLink || tab->hoveredDetails);
     if (tab->hoveredLink)
     {
         SDL_SetRenderDrawColor(renderer, 80, 110, 230, 255);

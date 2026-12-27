@@ -29,6 +29,8 @@ typedef struct Tab{
     struct Tab* prev;
     const dom_node* hoveredLink; /* the <a href> under the mouse, or nullptr */
     SDL_Rect hoveredRect;        /* the part of it under the mouse, on the screen */
+    dom_node* hoveredDetails;    /* the <details> whose summary is under the mouse, or nullptr */
+    char* source; /* the text of the page, which DOM points into */
     dom_node* DOM;
     css_rule* CSOM;
     LayoutNode* LAYOUT;
