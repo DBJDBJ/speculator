@@ -29,6 +29,12 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href);
    already treats as a silent no-op. */
 char *fetchUrlSync(const char *url, const atomic_bool *cancelled);
 
+/* A minimal "<html><body>Failed to load URL<br>DETAIL</body></html>" page,
+   so a failure (network, or an HTML parse error) renders through the normal
+   page pipeline instead of needing its own UI. Caller frees the result;
+   nullptr only on allocation failure. */
+char *errorPage(const char *url, const char *detail);
+
 /* data/size of a resource fetched without assuming it is text: unlike
    fetchUrlSync's char*, size is the real byte count, not something a
    caller has to recover with strlen -- a binary resource (an image)

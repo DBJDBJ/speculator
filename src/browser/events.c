@@ -3,6 +3,7 @@
 #include "renderer/chrome.h"
 #include "browser/tabs.h"
 #include "HTML/parser.h"
+#include "HTML/dom_node.h"
 #include "network/network.h"
 #include "utils/mouse.h"
 #include "utils/dbj_browser_log.h"
@@ -611,6 +612,25 @@ static void openAddressContextMenu(int x, int y)
     searchBar.r1 = 1;
 }
 
+/* tag's "href" attribute, as a fresh NUL-terminated copy for resolveURL() --
+   dom_attr's value is a slice into the page source, never NUL-terminated.
+   nullptr if tag is not an <a> or has no "href". Caller DBJ_FREE()s the result. */
+static char *hrefAttrCopy(const dom_node *tag)
+{
+    if (!tag || tag->kind != DOM_ELEMENT || tag->element.html.enum_ != HTML_ELEMENT_A)
+        return nullptr;
+    const dom_attr *href = dom_attr_find(tag->element.attrs, "href");
+    if (!href)
+        return nullptr;
+    size_t len = slice_len(href->value);
+    char *copy = DBJ_MALLOC(len + 1);
+    if (!copy)
+        return nullptr;
+    memcpy(copy, slice_ptr(href->value), len);
+    copy[len] = '\0';
+    return copy;
+}
+
 static void openPageContextMenu(int x, int y)
 {
     contextMenuKind = CONTEXT_MENU_PAGE;
@@ -620,11 +640,11 @@ static void openPageContextMenu(int x, int y)
 
     DBJ_FREE(contextMenuLinkHref);
     contextMenuLinkHref = nullptr;
-    if (currentTab && currentTab->hoveredElement &&
-        currentTab->hoveredElement->tag->element.enum_ == HTML_ELEMENT_A &&
-        currentTab->hoveredElement->tag->attr_href)
+    char *href = currentTab ? hrefAttrCopy(currentTab->hoveredElement ? currentTab->hoveredElement->tag : nullptr) : nullptr;
+    defer { DBJ_FREE(href); }
+    if (href)
     {
-        ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, currentTab->hoveredElement->tag->attr_href);
+        ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, href);
         if (DBJ_RESULT_IS_FATAL(resolved))
         {
             DBJ_FATAL_LOG("Out of memory: openPageContextMenu: resolveURL failed: %s", resolved.err.message);
@@ -956,26 +976,23 @@ static void mouseDown(SDL_Event event, int *running)
 
     if (y > 2 * BORDER_HEIGHT)
     {
-        if (currentTab && currentTab->hoveredElement && currentTab->hoveredElement->tag->element.enum_ == HTML_ELEMENT_A)
+        if (currentTab && currentTab->hoveredElement)
         {
-
-            if (currentTab && currentTab->hoveredElement->tag->attr_href)
+            char *href = hrefAttrCopy(currentTab->hoveredElement->tag);
+            defer { DBJ_FREE(href); }
+            if (href)
             {
-                char *href = currentTab->hoveredElement->tag->attr_href;
                 char *url = nullptr;
-                if (href)
+                ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, href);
+                if (DBJ_RESULT_IS_FATAL(resolved))
                 {
-                    ResolvedUrlPtrResult resolved = resolveURL(currentTab->src, href);
-                    if (DBJ_RESULT_IS_FATAL(resolved))
-                    {
-                        DBJ_FATAL_LOG("Out of memory: mouseDown: resolveURL failed: %s", resolved.err.message);
-                        exit(1);
-                    }
-                    if (DBJ_RESULT_IS_OK(resolved))
-                        url = resolved.ok.my_value;
-                    else
-                        DBJ_WARN_LOG("mouseDown: resolveURL failed: %s", resolved.err.message);
+                    DBJ_FATAL_LOG("Out of memory: mouseDown: resolveURL failed: %s", resolved.err.message);
+                    exit(1);
                 }
+                if (DBJ_RESULT_IS_OK(resolved))
+                    url = resolved.ok.my_value;
+                else
+                    DBJ_WARN_LOG("mouseDown: resolveURL failed: %s", resolved.err.message);
 
                 if (url)
                 {

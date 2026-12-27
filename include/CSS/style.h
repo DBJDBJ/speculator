@@ -3,6 +3,6 @@
 
 #include "CSS/parser.h"
 
-void parseCSSProperties(TagNode *tag, char *content, int start, int length);
+void parseCSSProperties(dom_node *tag, const char *content, int start, int length);
 
 #endif

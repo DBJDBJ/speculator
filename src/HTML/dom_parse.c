@@ -1,14 +1,7 @@
 /*
  dom_parse.c -- simple, well formed HTML straight into dom_node. C23.
- Needs only dom_node.h.
-
-   gcc -std=c23 -Wall -Wextra -O2 dom_parse.c -o dom_parse     (GCC 13: -std=c2x)
-   ./dom_parse < page.html
-
- USE FROM YOUR PROGRAM
-
-   #define DOM_NO_MAIN                    // switches off the demo main() below
-   #include "dom_parse.c"                 // then compile only your own file
+ Built as an ordinary translation unit of this project; include HTML's dom_node.h
+ header to call it, same as any other src/HTML .c file.
 
    dom_result r = dom_parse(len, text);   // DBJ_RESULT_IS_OK(r): r.ok.my_value
                                            // DBJ_RESULT_IS_ERR(r): r.err.message
@@ -34,15 +27,14 @@
    2. styles: 'style' is zeroed here. dom_next() visits a parent before its
       children, so one pass is enough for inheritance.
 */
-#include "dom_node.h"
+#include "HTML/dom_node.h"
+#include "HTML/layout.h"        /* freeText() */
 #include <dbj_defer.h>
+#include <dbj_alloc.h>           /* DBJ_FREE: styleContentNodes is allocated with DBJ_MALLOC, by src/CSS/selectors.c */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-DBJ_MAKERESULT_DECL(Dom, dom_node *);
-typedef DomResult dom_result;          /* OK: r.ok.my_value. ERR: r.err.{code,location,message} */
 
 /* The parser reports one reason string per failure (see fail() below); that string,
    plus the line it happened on, is folded into err.message, so DOM_ERR_PARSE is the
@@ -253,12 +245,18 @@ void dom_free(dom_node *root)
             continue;
         }
         dom_node *up = n == root ? nullptr : n->parent;
-        if (n->kind == DOM_TEXT) free(n->text.owned);
-        else {
+        if (n->kind == DOM_TEXT) {
+            free(n->text.owned);
+            freeText(n->text.rendered);
+        } else {
             for (dom_attr *a = n->element.attrs, *next; a; a = next) {
                 next = a->next;
                 free(a->owned);
                 free(a);
+            }
+            for (ContentNode *c = n->element.styleContentNodes, *next; c; c = next) {
+                next = c->next;
+                DBJ_FREE(c);          /* ->content is borrowed from the stylesheet, not ours */
             }
             html_element_free(&n->element.html);
         }
@@ -419,10 +417,14 @@ dom_result dom_parse(size_t len, const char src[static len])
             if (!same_name(v, to_view(open->element.name))) { fail(&p, "closing tag does not match"); break; }
             skip_space(&p);
             if (!accept(&p, ">")) { fail(&p, "'>' expected"); break; }
+            /* open->element.outer.ptr still holds the opening '<' stashed below;
+               now that the matching close has been consumed, its length is known too. */
+            open->element.outer = slice_make((size_t)(p.cur - slice_ptr(open->element.outer)), slice_ptr(open->element.outer));
             open = open->parent;
         }
         else {
-            ++p.cur;                       /* '<' */
+            const char *tagStart = p.cur;  /* '<' */
+            ++p.cur;
             if (!open && root) { fail(&p, "second root element"); break; }
             if (!take_name(&p, &v)) break;
             dom_node *n = new_node(&p, open, DOM_ELEMENT);
@@ -433,16 +435,25 @@ dom_result dom_parse(size_t len, const char src[static len])
             n->element.html = html_element_make(n->element.name);
             if (!dom_attrs(&p, n)) break;
             /* <br/>, and <path/> in inline SVG. A browser treats <div/> as open, here it is closed. */
-            if (accept(&p, "/>")) continue;
+            if (accept(&p, "/>")) { n->element.outer = slice_make((size_t)(p.cur - tagStart), tagStart); continue; }
             if (!accept(&p, ">")) { fail(&p, "'>' expected"); break; }
-            if (is_void(v)) continue;
+            if (is_void(v)) { n->element.outer = slice_make((size_t)(p.cur - tagStart), tagStart); continue; }
 
             /* HTML ignores one newline right after these two tags */
             if (html_is(v, "pre") || html_is(v, "textarea")) (void)(accept(&p, "\r\n") || accept(&p, "\n"));
 
-            if (html_is(v, "script") || html_is(v, "style"))        dom_raw(&p, n, false);
-            else if (html_is(v, "title") || html_is(v, "textarea")) dom_raw(&p, n, true);
-            else open = n;
+            if (html_is(v, "script") || html_is(v, "style")) {
+                dom_raw(&p, n, false);
+                n->element.outer = slice_make((size_t)(p.cur - tagStart), tagStart);
+            } else if (html_is(v, "title") || html_is(v, "textarea")) {
+                dom_raw(&p, n, true);
+                n->element.outer = slice_make((size_t)(p.cur - tagStart), tagStart);
+            } else {
+                /* Length unknown until the matching close tag; stash the start now,
+                   the '</' branch above fixes the length up once it is known. */
+                n->element.outer = slice_make(0, tagStart);
+                open = n;
+            }
         }
     }
     if (open)  fail(&p, "element not closed");
@@ -460,45 +471,3 @@ dom_result dom_parse(size_t len, const char src[static len])
     DBJ_RESULT_ERR_RT(Dom, result, DOM_ERR_PARSE, __func__, msg_text);
     return result;
 }
-
-/* ---------- demo: print the tree of stdin, whitespace-only text left out ---------- */
-
-#ifndef DOM_NO_MAIN
-/* A slice has no zero at the end. "%.*s" takes a length and a pointer, this gives both:
-   printf("%.*s", SLICE(n->element.name)) */
-#define SLICE(s) (int)slice_len(s), slice_ptr(s)
-
-static bool is_blank(dbj_str_slice s)
-{
-    for (size_t i = 0; i < slice_len(s); ++i)
-        if (!is_space(slice_ptr(s)[i])) return false;
-    return true;
-}
-
-int main(void)
-{
-    static char text[1 << 20];
-    size_t len = fread(text, 1, sizeof text, stdin);
-    if (len == sizeof text) { fputs("input too big\n", stderr); return 1; }
-
-    dom_result r = dom_parse(len, text);
-    if (DBJ_RESULT_IS_ERR(r)) {
-        fprintf(stderr, "%s\n", r.err.message);
-        return 1;
-    }
-
-    dom_node *root = r.ok.my_value;
-    defer { dom_free(root); }           /* released however main() leaves from here on */
-
-    int depth = 0;
-    for (const dom_node *n = root; n; n = dom_next(n, root, &depth)) {
-        if (n->kind == DOM_TEXT && is_blank(n->text.content)) continue;
-        printf("%*s", depth * 2, "");
-        if (n->kind == DOM_TEXT) { printf("\"%.*s\"\n", SLICE(n->text.content)); continue; }
-        printf("%.*s", SLICE(n->element.name));
-        for (const dom_attr *a = n->element.attrs; a; a = a->next)
-            printf(" [%.*s = %.*s]", SLICE(a->name), SLICE(a->value));
-        putchar('\n');
-    }
-}
-#endif

@@ -1,4 +1,5 @@
 #include "HTML/utils.h"
+#include "HTML/dom_node.h"
 #include "browser/tabs.h"
 #include "HTML/parser.h"
 
@@ -7,6 +8,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 typedef struct
 {
@@ -55,28 +57,28 @@ static int appendHTMLString(HtmlBuffer *buffer, const char *text)
     return text ? appendHTML(buffer, text, strlen(text)) : 1;
 }
 
-static int appendTagStart(HtmlBuffer *buffer, const TagNode *tag)
+/* dom_node names, attribute names/values and text content are slices into the
+   page source: never NUL-terminated, so appendHTMLString (which strlen()s)
+   isn't safe on them. appendHTML already takes an explicit length. */
+static int appendSlice(HtmlBuffer *buffer, dbj_str_slice slice)
+{
+    return appendHTML(buffer, slice_ptr(slice), slice_len(slice));
+}
+
+static int appendTagStart(HtmlBuffer *buffer, const dom_node *tag)
 {
     if (!appendHTMLString(buffer, "<") ||
-        !appendHTMLString(buffer, tag->name))
+        !appendSlice(buffer, tag->element.name))
         return 0;
 
-    if (tag->attributes)
+    for (const dom_attr *attr = tag->element.attrs; attr; attr = attr->next)
     {
-        for (int i = 0; i < HASHMAP_SIZE; i++)
-        {
-            HashEntry *entry = tag->attributes->entries[i];
-            while (entry)
-            {
-                if (!appendHTMLString(buffer, " ") ||
-                    !appendHTMLString(buffer, entry->key) ||
-                    !appendHTMLString(buffer, "=\"") ||
-                    !appendHTMLString(buffer, entry->value) ||
-                    !appendHTMLString(buffer, "\""))
-                    return 0;
-                entry = entry->next;
-            }
-        }
+        if (!appendHTMLString(buffer, " ") ||
+            !appendSlice(buffer, attr->name) ||
+            !appendHTMLString(buffer, "=\"") ||
+            !appendSlice(buffer, attr->value) ||
+            !appendHTMLString(buffer, "\""))
+            return 0;
     }
 
     return appendHTMLString(buffer, ">");
@@ -104,15 +106,16 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
     int ok = appendHTMLString(buffer, "<style>\n");
     for (size_t i = count; ok && i > 0; i--)
     {
-        const TagNode *tag = ordered[i - 1]->node;
+        const dom_node *tag = ordered[i - 1]->node;
         if (!tag)
             continue;
 
-        int isLinkedStylesheet = tag->element.enum_ == HTML_ELEMENT_LINK;
-        for (const TagNode *child = tag->child; child; child = child->next)
+        /* <style>'s own text child, or the fetched CSS parser.c's collectStylesheet
+           attaches as a <link>'s one child -- both are DOM_TEXT, same as any other
+           parsed text node, so no HTML_ELEMENT_LINK special case is needed here. */
+        for (const dom_node *child = tag->first; child; child = child->next)
         {
-            if ((child->isText || isLinkedStylesheet) && child->content &&
-                !appendHTMLString(buffer, child->content))
+            if (child->kind == DOM_TEXT && !appendSlice(buffer, child->text.content))
             {
                 ok = 0;
                 break;
@@ -128,86 +131,86 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
     return ok;
 }
 
-static int isStylesheetLink(const TagNode *tag)
+static int isStylesheetLink(const dom_node *tag)
 {
-    if (!tag || tag->element.enum_ != HTML_ELEMENT_LINK ||
-        !tag->attributes)
+    if (!tag || tag->kind != DOM_ELEMENT || tag->element.html.enum_ != HTML_ELEMENT_LINK)
         return 0;
 
-    char *rel = getFromHashmap(tag->attributes, "rel");
-    return rel && !strcasecmp(rel, "stylesheet") &&
-           tag->child && tag->child->content;
+    const dom_attr *rel = dom_attr_find(tag->element.attrs, "rel");
+    return rel && slice_is(rel->value, "stylesheet") &&
+           tag->first && tag->first->kind == DOM_TEXT;
 }
 
-static int hasChildElement(const TagNode *tag, HtmlElementEnum kind)
+static int hasChildElement(const dom_node *tag, HtmlElementEnum kind)
 {
-    for (const TagNode *child = tag ? tag->child : nullptr; child; child = child->next)
+    for (const dom_node *child = tag ? tag->first : nullptr; child; child = child->next)
     {
-        if (!child->isText && child->element.enum_ == kind)
+        if (child->kind == DOM_ELEMENT && child->element.html.enum_ == kind)
             return 1;
     }
     return 0;
 }
 
-static int containsTagElement(const TagNode *nodes, HtmlElementEnum kind)
+static int containsTagElement(const dom_node *nodes, HtmlElementEnum kind)
 {
-    for (const TagNode *node = nodes; node; node = node->next)
+    for (const dom_node *node = nodes; node; node = node->next)
     {
-        if (!node->isText && node->element.enum_ == kind)
+        if (node->kind == DOM_ELEMENT && node->element.html.enum_ == kind)
             return 1;
-        if (containsTagElement(node->child, kind))
+        if (containsTagElement(node->first, kind))
             return 1;
     }
     return 0;
 }
 
-static int appendParsedNode(HtmlBuffer *buffer, const TagNode *node,
+static int appendParsedNode(HtmlBuffer *buffer, const dom_node *node,
                             const StyleNode *styles);
 
-static int appendParsedElement(HtmlBuffer *buffer, const TagNode *node,
+static int appendParsedElement(HtmlBuffer *buffer, const dom_node *node,
                                const StyleNode *styles)
 {
-    if (node->isText)
-    {
-        return appendHTMLString(buffer, node->content) &&
-               appendParsedNode(buffer, node->child, styles);
-    }
+    if (node->kind == DOM_TEXT)
+        return appendSlice(buffer, node->text.content);
 
-    if (!node->name)
-        return 1;
-
-    if (node->name[0] == '!')
-        return appendParsedNode(buffer, node->child, styles);
-
-    if (node->element.enum_ == HTML_ELEMENT_STYLE || isStylesheetLink(node))
+    if (node->element.html.enum_ == HTML_ELEMENT_STYLE || isStylesheetLink(node))
         return 1;
 
     if (!appendTagStart(buffer, node))
         return 0;
 
-    if (node->element.enum_ == HTML_ELEMENT_HTML && !hasChildElement(node, HTML_ELEMENT_HEAD) &&
+    if (node->element.html.enum_ == HTML_ELEMENT_HTML && !hasChildElement(node, HTML_ELEMENT_HEAD) &&
         (!appendHTMLString(buffer, "<head>\n") ||
          !appendParsedStyles(buffer, styles) ||
          !appendHTMLString(buffer, "</head>\n")))
         return 0;
 
-    if (node->element.enum_ == HTML_ELEMENT_HEAD &&
+    if (node->element.html.enum_ == HTML_ELEMENT_HEAD &&
         !appendParsedStyles(buffer, styles))
         return 0;
 
-    if (DBJ_IS_VOID_TAG(node->name))
+    /* DBJ_IS_VOID_TAG wants a NUL-terminated name; element.name is a slice into
+       the source. A name this macro's own list could ever match is well within
+       this buffer (html_element.h's own name table tops out at 10 bytes), so
+       truncating anything longer still correctly matches nothing. */
+    char nameBuf[32] = {0};
+    size_t nameLen = slice_len(node->element.name) < sizeof(nameBuf) - 1
+                          ? slice_len(node->element.name)
+                          : sizeof(nameBuf) - 1;
+    memcpy(nameBuf, slice_ptr(node->element.name), nameLen);
+    const char *name = nameBuf;    /* decayed to a pointer: DBJ_IS_VOID_TAG's (name_) ? ... then tests a value, not an array address */
+    if (DBJ_IS_VOID_TAG(name))
         return 1;
 
-    if (!appendParsedNode(buffer, node->child, styles) ||
+    if (!appendParsedNode(buffer, node->first, styles) ||
         !appendHTMLString(buffer, "</") ||
-        !appendHTMLString(buffer, node->name) ||
+        !appendSlice(buffer, node->element.name) ||
         !appendHTMLString(buffer, ">"))
         return 0;
 
     return 1;
 }
 
-static int appendParsedNode(HtmlBuffer *buffer, const TagNode *node,
+static int appendParsedNode(HtmlBuffer *buffer, const dom_node *node,
                             const StyleNode *styles)
 {
     for (; node; node = node->next)
@@ -232,12 +235,12 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
     int hasBody = 0;
 
     hasHtml = containsTagElement(tab->DOM, HTML_ELEMENT_HTML);
-    for (const TagNode *node = tab->DOM; node; node = node->next)
+    for (const dom_node *node = tab->DOM; node; node = node->next)
     {
-        if (!node->isText)
+        if (node->kind == DOM_ELEMENT)
         {
-            hasHead |= node->element.enum_ == HTML_ELEMENT_HEAD;
-            hasBody |= node->element.enum_ == HTML_ELEMENT_BODY;
+            hasHead |= node->element.html.enum_ == HTML_ELEMENT_HEAD;
+            hasBody |= node->element.html.enum_ == HTML_ELEMENT_BODY;
         }
     }
 
@@ -252,20 +255,20 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
 
         if (ok && hasHead)
         {
-            for (const TagNode *node = tab->DOM; ok && node; node = node->next)
+            for (const dom_node *node = tab->DOM; ok && node; node = node->next)
             {
-                if (!node->isText && node->element.enum_ == HTML_ELEMENT_HEAD)
+                if (node->kind == DOM_ELEMENT && node->element.html.enum_ == HTML_ELEMENT_HEAD)
                     ok = appendParsedElement(&buffer, node, tab->stylenodes);
             }
         }
 
+        /* dom_parse() never makes a node for "<!doctype ...>" -- unlike old
+           buildDOM(), there is no HTML_ELEMENT_DOCTYPE node to skip here. */
         if (ok && hasBody)
         {
-            for (const TagNode *node = tab->DOM; ok && node; node = node->next)
+            for (const dom_node *node = tab->DOM; ok && node; node = node->next)
             {
-                if (!node->isText &&
-                    (node->element.enum_ == HTML_ELEMENT_DOCTYPE ||
-                     node->element.enum_ == HTML_ELEMENT_HEAD))
+                if (node->kind == DOM_ELEMENT && node->element.html.enum_ == HTML_ELEMENT_HEAD)
                     continue;
                 ok = appendParsedElement(&buffer, node, tab->stylenodes);
             }
@@ -274,11 +277,9 @@ SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
         {
             ok = appendHTMLString(&buffer, "<body>\n");
 
-            for (const TagNode *node = tab->DOM; ok && node; node = node->next)
+            for (const dom_node *node = tab->DOM; ok && node; node = node->next)
             {
-                if (!node->isText &&
-                    (node->element.enum_ == HTML_ELEMENT_DOCTYPE ||
-                     node->element.enum_ == HTML_ELEMENT_HEAD))
+                if (node->kind == DOM_ELEMENT && node->element.html.enum_ == HTML_ELEMENT_HEAD)
                     continue;
                 ok = appendParsedElement(&buffer, node, tab->stylenodes);
             }

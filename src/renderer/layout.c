@@ -1,4 +1,5 @@
 #include "HTML/formatting.h"
+#include "HTML/dom_node.h"
 #include "HTML/parser.h"
 #include "browser/tabs.h"
 #include "renderer/renderer.h"
@@ -143,19 +144,34 @@ void renderLayout(LayoutNode *root, Tab *tab)
 
             // speculator.ini's render_images (collectImageSize/collectInlineSvgContent,
             // src/HTML/parser.c): an <img>'s fetched "src" or an inline <svg>'s own
-            // markup, already decoded into imageSurface. Lazily turned into a texture
-            // here, on first paint, the same way src/HTML/inline_layout.c already
-            // turns each word's text surface into a texture on first paint -- texture
-            // creation needs the renderer, which only this, the main thread, owns.
-            if (ptr->tag->imageSurface)
+            // markup, already decoded into img/svg's own surface. Lazily turned into
+            // a texture here, on first paint, the same way src/HTML/inline_layout.c
+            // already turns each word's text surface into a texture on first paint --
+            // texture creation needs the renderer, which only this, the main thread,
+            // owns. img and svg are separate union arms (each tag is only ever one
+            // kind), so which pair of fields to use is picked once, here.
+            SDL_Surface **surface = nullptr;
+            SDL_Texture **texture = nullptr;
+            if (ptr->tag->element.html.enum_ == HTML_ELEMENT_IMG)
             {
-                ptr->tag->imageTexture = SDL_CreateTextureFromSurface(renderer, ptr->tag->imageSurface);
-                SDL_FreeSurface(ptr->tag->imageSurface);
-                ptr->tag->imageSurface = nullptr;
+                surface = &ptr->tag->element.html.img.surface;
+                texture = &ptr->tag->element.html.img.texture;
             }
-            if (ptr->tag->imageTexture)
+            else if (ptr->tag->element.html.enum_ == HTML_ELEMENT_SVG)
             {
-                SDL_RenderCopy(renderer, ptr->tag->imageTexture, nullptr, &r);
+                surface = &ptr->tag->element.html.svg.surface;
+                texture = &ptr->tag->element.html.svg.texture;
+            }
+
+            if (surface && *surface)
+            {
+                *texture = SDL_CreateTextureFromSurface(renderer, *surface);
+                SDL_FreeSurface(*surface);
+                *surface = nullptr;
+            }
+            if (texture && *texture)
+            {
+                SDL_RenderCopy(renderer, *texture, nullptr, &r);
             }
 
             SDL_SetRenderDrawColor(renderer, 100, 100, 100, 100);

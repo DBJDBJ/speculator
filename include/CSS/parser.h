@@ -120,10 +120,17 @@ typedef struct Styles
     char* position;
 } Styles;
 
-typedef struct TagNode TagNode;
+typedef struct dom_node dom_node;
+
+typedef struct ContentNode
+{
+    char* content;
+    int len;
+    struct ContentNode* next;
+} ContentNode;
 
 typedef struct StyleNode{
-    TagNode* node;
+    dom_node* node;
     char* normalizedCSS;
     struct StyleNode* next;
 } StyleNode;
@@ -143,13 +150,13 @@ typedef enum : unsigned short
     CSS_PARSER_ERR_ALLOC_FAILED,
 } CSSParserErrorCode;
 
-void parseCSS(TagNode *DOM);
-void parseStyle(TagNode *tag);
+void parseCSS(dom_node *DOM);
+void parseStyle(dom_node *tag);
 int parseInt(char *str, int start, int end);
 void parseColor(char *str, int start, int end, int *r, int *g, int *b, int *a);
 void parseRGB(char *str, int start, int end, int *r, int *g, int *b);
 CSSBlockNodePtrResult parseFromStyle(const char *source);
-void applyCSOMtoDOM(TagNode *DOM, CSSBlockNode *CSOM);
+void applyCSOMtoDOM(dom_node *DOM, CSSBlockNode *CSOM);
 /* Not converted to a result type: on allocation failure this already
    returns its best-effort partial merge rather than nullptr, so there is
    no distinct error value to carry without changing that contract. */

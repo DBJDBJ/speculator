@@ -1,9 +1,10 @@
 #ifndef HTML_FORMATTING_H
 #define HTML_FORMATTING_H
 
-#include "HTML/parser.h"
+#include "CSS/parser.h"
+#include "HTML/layout.h"
 
-double tagLengthPx(const TagNode *tag, CSSLength length, const char *property);
+double tagLengthPx(const dom_node *tag, CSSLength length, const char *property);
 int cssLengthHasNumericValue(CSSLength length);
 void IFCLayout(LayoutNode *root, LayoutNode *parent, double x, double y, double *w, double *h, int fitContent);
 void FlexLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent);

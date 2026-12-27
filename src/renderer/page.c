@@ -1,6 +1,7 @@
 #include "renderer/renderer.h"
 #include "browser/tabs.h"
 #include "HTML/parser.h"
+#include "HTML/dom_node.h"
 
 static SDL_Cursor *handCursor = nullptr;
 static SDL_Cursor *arrowCursor = nullptr;
@@ -36,7 +37,7 @@ void renderPage(Tab *tab)
     drawVerticalScrollbar(tab);
 
     LayoutNode *element = tab->hoveredElement;
-    int hoveringLink = element && element->tag->element.enum_ == HTML_ELEMENT_A;
+    int hoveringLink = element && element->tag->element.html.enum_ == HTML_ELEMENT_A;
     setLinkCursor(hoveringLink);
 
     if (hoveringLink)

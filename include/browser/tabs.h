@@ -3,7 +3,7 @@
 
 #include "HTML/layout.h"
 
-typedef struct TagNode TagNode;
+typedef struct dom_node dom_node;
 typedef struct CSSBlockNode CSSBlockNode;
 
 typedef struct StyleNode StyleNode;
@@ -28,7 +28,7 @@ typedef struct Tab{
     struct Tab* next;
     struct Tab* prev;
     LayoutNode* hoveredElement;
-    TagNode* DOM;
+    dom_node* DOM;
     CSSBlockNode* CSOM;
     LayoutNode* LAYOUT;
     LayoutNode* layoutAllocations;

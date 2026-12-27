@@ -1,4 +1,5 @@
 #include "HTML/formatting.h"
+#include "HTML/dom_node.h"
 
 static void layoutFlexRow(LayoutNode *root, int offX, int offY,
                           double *w, double *h, int fixedHeight, int intrinsicWidth)

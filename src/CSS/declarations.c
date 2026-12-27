@@ -1,5 +1,5 @@
 #include "CSS/style.h"
-#include "HTML/parser.h"
+#include "HTML/dom_node.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -90,7 +90,7 @@ static void applyBoxShorthand(const char *value, CSSLength *top, CSSLength *righ
     }
 }
 
-static void applyDeclaration(TagNode *tag, const char *key, char *value)
+static void applyDeclaration(dom_node *tag, const char *key, char *value)
 {
     CSSLength length = parseCSSLength(value);
     if (!strcasecmp(key, "width"))
@@ -209,7 +209,7 @@ static void applyDeclaration(TagNode *tag, const char *key, char *value)
     }
 }
 
-void parseCSSProperties(TagNode *tag, char *content, int ind, int len)
+void parseCSSProperties(dom_node *tag, const char *content, int ind, int len)
 {
     if (!tag || !content || len <= 0)
         return;

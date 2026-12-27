@@ -1,0 +1,128 @@
+#pragma once
+#include <stddef.h>
+#include <string.h>
+#include <strings.h>            /* strncasecmp */
+
+#include "CSS/parser.h"        /* Styles, ContentNode */
+#include "HTML/html_element.h" /* HtmlElement, htmlElementFromName() */
+
+/* HTML/layout.h has Text's real definition; a pointer member here needs no more
+   than this forward declaration. src/HTML/dom_parse.c includes HTML/layout.h
+   itself, for freeText(). */
+typedef struct Text Text;
+
+/* ---------- dbj_str_slice: still a placeholder ----------
+   corelib/dbj_str_slice.h has the real one -- a different shape
+   (char *data; ptrdiff_t len;) to every .ptr/.len use below, so
+   swapping it in touches this whole file, not just its declaration.
+   That is its own step; see
+   architecture/feasible/to_dom_direct/the_plan.md. */
+
+typedef struct { const char *ptr; size_t len; } dbj_str_slice;
+
+static inline dbj_str_slice slice_make(size_t len, const char ptr[static len]) { return (dbj_str_slice){ ptr, len }; }
+static inline const char   *slice_ptr(dbj_str_slice s) { return s.ptr; }
+static inline size_t        slice_len(dbj_str_slice s) { return s.len; }
+
+/* Case-insensitive: a slice against a literal, e.g. slice_is(node->element.name, "img"). */
+static inline bool slice_is(dbj_str_slice s, const char *what) {
+    size_t len = strlen(what);
+    return slice_len(s) == len && strncasecmp(slice_ptr(s), what, len) == 0;
+}
+
+/* Called when the tag name is known but its attributes are not: only pick the tag here,
+   load images after the parse. The name is as written, <DIV> or <div>: ignore case.
+   htmlElementFromName() wants a NUL-terminated string; name is a slice into the
+   source text, so it is copied into a small stack buffer first. Anything longer
+   than that buffer is already longer than every name in htmlElementFromName()'s
+   own table (10 bytes, "blockquote"), so truncating it still matches nothing and
+   correctly comes back HTML_ELEMENT_UNKNOWN. */
+static inline HtmlElement html_element_make(dbj_str_slice name) {
+    char buf[32] = {0};
+    size_t copy_len = name.len < sizeof(buf) - 1 ? name.len : sizeof(buf) - 1;
+    memcpy(buf, name.ptr, copy_len);
+    Html_element_return_t result = htmlElementFromName(buf);
+    return DBJ_RESULT_IS_OK(result) ? result.ok.my_value : (HtmlElement){ .enum_ = HTML_ELEMENT_UNKNOWN };
+}
+/* img and svg are the only kinds dom_parse.c's post-parse image pass ever fills
+   in (see its own "AFTER THE PARSE, IN THIS ORDER" note); canvas's payload is two
+   plain ints, nothing to free. */
+static inline void html_element_free(HtmlElement *e) {
+    if (e->enum_ == HTML_ELEMENT_IMG) {
+        SDL_FreeSurface(e->img.surface);
+        SDL_DestroyTexture(e->img.texture);
+    } else if (e->enum_ == HTML_ELEMENT_SVG) {
+        SDL_FreeSurface(e->svg.surface);
+        SDL_DestroyTexture(e->svg.texture);
+    }
+}
+
+/* ---------- DOM ----------
+   Slices point into the HTML source text unless 'owned' is set.
+   To change a text or value: free(owned), then point both owned and the slice to the
+   new heap string. dom_free() releases it. */
+
+typedef enum : unsigned char { DOM_ELEMENT, DOM_TEXT } dom_kind;
+
+typedef struct dom_attr dom_attr;
+struct dom_attr {
+    dbj_str_slice name, value;
+    char         *owned;              /* decoded value, or nullptr */
+    dom_attr     *next;
+};
+
+/* Case-insensitive lookup by literal name, e.g. dom_attr_find(node->element.attrs, "href").
+   nullptr if no such attribute. attr->value may not be NUL-terminated (see dom_attr above);
+   a caller needing a C string copies it first -- most callers only need value/len. */
+static inline const dom_attr *dom_attr_find(const dom_attr *attrs, const char *name) {
+    for (const dom_attr *attr = attrs; attr; attr = attr->next)
+        if (slice_is(attr->name, name)) return attr;
+    return nullptr;
+}
+
+typedef struct dom_node dom_node;
+struct dom_node {
+    dom_kind  kind;
+    dom_node *parent, *first, *last, *prev, *next;
+    Styles    style;                  /* text nodes inherit one too */
+    /* Check 'kind' before touching the union: element.name of a text node is garbage.
+       A union is as big as its biggest member, so every text node pays for HtmlElement.
+       Keep that one small: a pointer to the image data, not the data itself. */
+    union {
+        struct {                      /* DOM_ELEMENT */
+            HtmlElement   html;       /* which tag, plus image data for img and svg */
+            dbj_str_slice name;
+            dom_attr     *attrs;
+            /* This element's own raw source text, the opening '<' through its matching
+               '>' inclusive of every descendant -- set once, by dom_parse(). Recovering
+               e.g. an inline <svg>'s original markup for the image decoder is then just
+               slice_ptr(outer)/slice_len(outer): no source-text cursor needed. */
+            dbj_str_slice outer;
+            /* CSS stage: matched stylesheet rule-text, in rule order, consumed by
+               parseStyle(). Each ContentNode's own ->content is borrowed from the
+               stylesheet's own storage -- dom_free() frees only the list cells. */
+            ContentNode  *styleContentNodes;
+        } element;
+        struct {                      /* DOM_TEXT */
+            dbj_str_slice content;
+            char         *owned;      /* decoded text, or nullptr */
+            /* The inline-layout stage's own glyph run, built from content/owned once
+               styles are known; nullptr until that stage runs. */
+            Text         *rendered;
+        } text;
+    };
+};
+
+/* ---------- tree operations and parsing (src/HTML/dom_parse.c) ---------- */
+
+void dom_append(dom_node *parent, dom_node *child);
+void dom_remove(dom_node *n);
+const dom_node *dom_next(const dom_node *n, const dom_node *root, int *depth);
+void dom_free(dom_node *root);
+
+DBJ_MAKERESULT_DECL(Dom, dom_node *);
+typedef DomResult dom_result;          /* OK: r.ok.my_value. ERR: r.err.{code,location,message} */
+
+/* See dom_parse.c's own top-of-file comment for what is accepted and the
+   "after the parse, in this order" note on images and styles. */
+dom_result dom_parse(size_t len, const char src[static len]);

@@ -114,8 +114,10 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
 /* Builds a minimal HTML page reporting a load failure, so it renders through
  * the normal page pipeline. Strips '<'/'>' from the interpolated text since
  * the tokenizer has no entity-decoding support, so escaping to &lt;/&gt;
- * would just show up literally instead of being neutralized. */
-static char *errorPage(const char *url, const char *detail)
+ * would just show up literally instead of being neutralized. Not static:
+ * src/HTML/parser.c reuses it for a dom_parse() failure, the same "render the
+ * failure through the normal pipeline instead of a special UI path" idea. */
+char *errorPage(const char *url, const char *detail)
 {
     size_t len = strlen(url) + 1;
     char *safeUrl = DBJ_MALLOC(len);

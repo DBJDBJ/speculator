@@ -1,29 +1,31 @@
 #include "CSS/style.h"
-#include "HTML/parser.h"
+#include "HTML/dom_node.h"
 #include "renderer/renderer.h"
 
 #include <stdlib.h>
 
-static int isStyle(const char *source, int offset)
-{
-    return strncmp(source + offset, "style=\"", 7) == 0;
-}
-
 /* A plain HTML sizing attribute (svg/canvas's own "width"/"height",
    not CSS): the leading run of digits, or fallback when the
-   attribute is absent or has no leading digits. */
-static int intrinsicSizeAttr(const TagNode *tag, char *name, int fallback)
+   attribute is absent or has no leading digits. A width/height is
+   always short, so truncating a longer value still leaves no leading
+   digits to parse -- same graceful-degradation shape as
+   html_element_make()'s own tag-name buffer. */
+static int intrinsicSizeAttr(const dom_node *tag, const char *name, int fallback)
 {
-    char *value = getFromHashmap(tag->attributes, name);
-    if (!value)
+    const dom_attr *attr = dom_attr_find(tag->element.attrs, name);
+    if (!attr)
         return fallback;
 
+    char buf[16] = {0};
+    size_t copyLen = slice_len(attr->value) < sizeof(buf) - 1 ? slice_len(attr->value) : sizeof(buf) - 1;
+    memcpy(buf, slice_ptr(attr->value), copyLen);
+
     char *end = nullptr;
-    long parsed = strtol(value, &end, 10);
-    return (end != value && parsed > 0) ? (int)parsed : fallback;
+    long parsed = strtol(buf, &end, 10);
+    return (end != buf && parsed > 0) ? (int)parsed : fallback;
 }
 
-static double computedFontSize(const TagNode *tag)
+static double computedFontSize(const dom_node *tag)
 {
     if (!tag)
         return 16;
@@ -37,7 +39,7 @@ static double computedFontSize(const TagNode *tag)
                              parentFontSize, 16);
 }
 
-static CSSLength computedLineHeight(const TagNode *tag)
+static CSSLength computedLineHeight(const dom_node *tag)
 {
     CSSLength lineHeight = tag->style.lineheight;
     if (cssLengthIsAuto(lineHeight))
@@ -48,7 +50,7 @@ static CSSLength computedLineHeight(const TagNode *tag)
                                            WINDOW_H, fontSize, 16), CSS_PX);
 }
 
-void parseStyle(TagNode *tag)
+void parseStyle(dom_node *tag)
 {
     tag->style = (Styles){};
     if (tag->parent)
@@ -84,16 +86,26 @@ void parseStyle(TagNode *tag)
     tag->style.paddingtop = makeCSSLength(0, CSS_PX);
     tag->style.paddingbottom = makeCSSLength(0, CSS_PX);
 
+    /* Everything below reads tag->element.*: a DOM_TEXT node's union arm is .text, not
+       .element, so touching it here would be the "element.name of a text node is
+       garbage" hazard dom_node.h's own comment warns about. A text node always had
+       HTML_ELEMENT_UNKNOWN in the old TagNode-based code too (an element-only field,
+       zero-initialized for a text node), and UNKNOWN is this switch's own no-op case --
+       so skipping the block outright for DOM_TEXT is the same outcome, just reached
+       safely instead of by accident. */
+    if (tag->kind != DOM_ELEMENT)
+        return;
+
     // Roadmap step 3 of architecture/feasible/html_element/html_element.md: switches
-    // on tag->element.enum_ (built once per TagNode in buildDOM,
-    // src/HTML/parser.c) instead of repeating a tag->name strcasecmp
+    // on tag->element.html.enum_ (built once per dom_node, by dom_parse())
+    // instead of repeating a tag->name strcasecmp
     // chain. No default case: -Wswitch-enum makes a kind nothing here
     // handles yet a build break. A kind with no special styling --
-    // UNKNOWN (a text node, or any tag htmlElementFromName doesn't
-    // recognize), and link/html/body/title/br/!doctype, none of which
-    // this chain special-cased before either -- just breaks, leaving
-    // the default style set above untouched.
-    switch (tag->element.enum_)
+    // UNKNOWN (any tag htmlElementFromName doesn't recognize), and
+    // link/html/body/title/br/!doctype, none of which this chain
+    // special-cased before either -- just breaks, leaving the default
+    // style set above untouched.
+    switch (tag->element.html.enum_)
     {
     case HTML_ELEMENT_UNKNOWN:
         break;
@@ -232,8 +244,8 @@ void parseStyle(TagNode *tag)
         // size into imagePixelWidth/imagePixelHeight when render_images is on in
         // speculator.ini. Fall back to the generic replaced-element placeholder
         // size when it is off, there is no "src", or the fetch/decode failed.
-        tag->style.width = makeCSSLength(tag->imagePixelWidth > 0 ? tag->imagePixelWidth : 300, CSS_PX);
-        tag->style.height = makeCSSLength(tag->imagePixelHeight > 0 ? tag->imagePixelHeight : 150, CSS_PX);
+        tag->style.width = makeCSSLength(tag->element.html.img.pixelWidth > 0 ? tag->element.html.img.pixelWidth : 300, CSS_PX);
+        tag->style.height = makeCSSLength(tag->element.html.img.pixelHeight > 0 ? tag->element.html.img.pixelHeight : 150, CSS_PX);
         tag->style.border = makeCSSLength(1, CSS_PX);
         tag->style.background = (SDL_Color){240, 240, 240, 255};
         break;
@@ -270,47 +282,28 @@ void parseStyle(TagNode *tag)
         break;
     }
 
-    ContentNode *cnode = tag->styleContentNodes;
+    ContentNode *cnode = tag->element.styleContentNodes;
     while (cnode)
     {
         parseCSSProperties(tag, cnode->content, 0, cnode->len);
         cnode = cnode->next;
     }
 
-    int isInside = 0;
-    int ind = 0;
-    size_t ln = strlen(tag->content);
-    while (!isInside && ind + 6 < ln)
-    {
-        if (isStyle(tag->content, ind))
-        {
-            isInside = 1;
-            ind += 7;
-            break;
-        }
-        ind++;
-    }
-
-    if (!isInside)
-        return;
-
-    int len = ind;
-    while (tag->content[len] != '"' && tag->content[len] != '\0')
-    {
-        len++;
-    }
-
-    parseCSSProperties(tag, tag->content, ind, len - ind);
+    /* Inline style="..." -- dom_attr already holds its decoded value directly, so unlike
+       the old TagNode-based code there is no raw tag text left to re-scan for it. value
+       need not be NUL-terminated: parseCSSProperties only ever reads content[ind..ind+len). */
+    const dom_attr *styleAttr = dom_attr_find(tag->element.attrs, "style");
+    if (styleAttr)
+        parseCSSProperties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value));
 }
 
-void parseCSS(TagNode *DOM)
+void parseCSS(dom_node *DOM)
 {
     if (!DOM)
         return;
-    if (DOM->content)
-        parseStyle(DOM);
-    if (DOM->child)
-        parseCSS(DOM->child);
+    parseStyle(DOM);
+    if (DOM->first)
+        parseCSS(DOM->first);
     if (DOM->next)
         parseCSS(DOM->next);
 }

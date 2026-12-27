@@ -89,11 +89,11 @@ static_assert(sizeof(HtmlElementEnum) == sizeof(unsigned short),
               "architecture/feasible/html_element/html_element.md assumes unsigned short");
 
 /* kind plus a payload arm only for kinds that carry data beyond their
-   identity: img and svg (the real decoded content and pixel size
-   collectImageSize/collectInlineSvgContent in src/HTML/parser.c
-   already compute, once TagNode.element replaces TagNode.imageSurface
-   etc.) and canvas (its own width/height attributes). Every other
-   kind carries no payload -- UNKNOWN and the rest are pure identity. */
+   identity: img and svg (the real decoded content and pixel size, filled in
+   by dom_node.h's own post-parse image pass -- see dom_parse.c's "AFTER THE
+   PARSE, IN THIS ORDER" note) and canvas (its own width/height attributes).
+   Every other kind carries no payload -- UNKNOWN and the rest are pure
+   identity. */
 typedef struct HtmlElement
 {
     HtmlElementEnum enum_;

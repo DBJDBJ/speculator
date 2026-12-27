@@ -1,7 +1,8 @@
 #include "HTML/formatting.h"
+#include "HTML/dom_node.h"
 #include "renderer/renderer.h"
 
-static double tagFontSizePx(const TagNode *tag)
+static double tagFontSizePx(const dom_node *tag)
 {
     if (!tag)
         return 16;
@@ -15,19 +16,22 @@ static double tagFontSizePx(const TagNode *tag)
                              parentFontSize, 16);
 }
 
-double tagLengthPx(const TagNode *tag, CSSLength length, const char *property)
+double tagLengthPx(const dom_node *tag, CSSLength length, const char *property)
 {
     if (!tag)
         return 0;
 
     double parentFontSize = tagFontSizePx(tag->parent);
+    /* tag->parent->layout.w/.h (percentage-resolution basis against a parent's
+       actual box) was never wired up even in the old TagNode-based code -- nothing
+       ever wrote a TagNode's own .layout, only LayoutNode's -- so "height"/implicit
+       width here were always just WINDOW_H/WINDOW_W in practice already; dom_node
+       carries no .layout at all, matching that reality rather than reviving it. */
     double basis = WINDOW_W;
     if (!strcmp(property, "height") || !strcmp(property, "maxHeight"))
-        basis = tag->parent && tag->parent->layout.h > 0 ? tag->parent->layout.h : WINDOW_H;
+        basis = WINDOW_H;
     else if (!strcmp(property, "fontsize"))
         basis = parentFontSize;
-    else if (tag->parent && tag->parent->layout.w > 0)
-        basis = tag->parent->layout.w;
 
     double fontSize = !strcmp(property, "lineheight") ? tagFontSizePx(tag) : parentFontSize;
     return cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, fontSize, 16);
@@ -187,7 +191,7 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
             offY = node->layout.y + node->layout.h;
             pendingMarginBottom = CSSPX(node->tag, marginbottom);
 
-            if (node->tag->element.enum_ == HTML_ELEMENT_BR)
+            if (node->tag->element.html.enum_ == HTML_ELEMENT_BR)
             {
                 offY += 10;
             }

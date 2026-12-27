@@ -5,7 +5,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include "CSS/parser.h"
-#include "HTML/parser.h"
 
 typedef struct Tab Tab;
 typedef struct TagNode TagNode;

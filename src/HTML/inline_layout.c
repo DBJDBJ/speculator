@@ -1,8 +1,11 @@
 #include "HTML/formatting.h"
+#include "HTML/dom_node.h"
 #include "renderer/renderer.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
+
+#include <string.h>
 
 static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
 {
@@ -116,7 +119,7 @@ void clearLayoutLines(LayoutNode *node)
     node->lastLine = nullptr;
 }
 
-static void loadText(TagNode *tag)
+static void loadText(dom_node *tag)
 {
     TTF_Font *font;
 
@@ -138,16 +141,29 @@ static void loadText(TagNode *tag)
     if (!font)
         return;
     defer { dbj_ttf_lock(); TTF_CloseFont(font); dbj_ttf_unlock(); }
-    tag->text = parseText(tag->content, font, tag->style.color);
+
+    /* tag->text.content may be a slice straight into the page source, or
+       dom_decode()'s own owned buffer -- either way, not NUL-terminated (see
+       dom_node.h). parseText() scans with strlen(), so it needs a real C string;
+       this short-lived copy is released right after parseText() returns. */
+    size_t len = slice_len(tag->text.content);
+    char *text = DBJ_MALLOC(len + 1);
+    if (!text)
+        return;
+    defer { DBJ_FREE(text); }
+    memcpy(text, slice_ptr(tag->text.content), len);
+    text[len] = '\0';
+
+    tag->text.rendered = parseText(text, font, tag->style.color);
 }
 
-static void layoutText(TagNode *tag, LayoutNode *parent, double *w, int fitContent)
+static void layoutText(dom_node *tag, LayoutNode *parent, double *w, int fitContent)
 {
-    if (!tag->text)
+    if (!tag->text.rendered)
         loadText(tag);
 
     LineNode *line = parent->lastLine;
-    Text *word = tag->text;
+    Text *word = tag->text.rendered;
 
     if (word)
     {
@@ -251,7 +267,7 @@ void IFCLayout(LayoutNode *root, LayoutNode *parent, double x, double y, double 
     while (node)
     {
 
-        if (node->tag && node->tag->isText)
+        if (node->tag && node->tag->kind == DOM_TEXT)
         {
 
             layoutText(node->tag, parent, w, fitContent);
