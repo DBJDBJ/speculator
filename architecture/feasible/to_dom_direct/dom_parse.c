@@ -10,9 +10,10 @@
    #define DOM_NO_MAIN                    // switches off the demo main() below
    #include "dom_parse.c"                 // then compile only your own file
 
-   dom_result r = dom_parse(text, len);   // r.root, or r.error and r.offset
+   dom_result r = dom_parse(text, len);   // DBJ_RESULT_IS_OK(r): r.ok.my_value
+                                           // DBJ_RESULT_IS_ERR(r): r.err.message
    ...
-   dom_free(r.root);                      // before you release text
+   dom_free(r.ok.my_value);               // before you release text
 
  LIFETIME
    Slices point into the source text unless 'owned' is set. The source text must
@@ -39,11 +40,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct {
-    dom_node   *root;                      /* nullptr on error */
-    const char *error;                     /* nullptr on success */
-    size_t      offset;                    /* where parsing stopped */
-} dom_result;
+DBJ_MAKERESULT_DECL(Dom, dom_node *);
+typedef DomResult dom_result;          /* OK: r.ok.my_value. ERR: r.err.{code,location,message} */
+
+/* The parser reports one reason string per failure (see fail() below); that string,
+   plus the line it happened on, is folded into err.message, so DOM_ERR_PARSE is the
+   only code this result type ever carries. */
+enum : unsigned short { DOM_ERR_PARSE = DBJ_ERR_USER };
 
 /* ---------- scanner ---------- */
 
@@ -443,9 +446,18 @@ dom_result dom_parse(const char *src, size_t len)
     }
     if (open)  fail(&p, "element not closed");
     if (!root) fail(&p, "no root element");
-    if (p.error) { dom_free(root); root = nullptr; }
+    if (!p.error) return DBJ_RESULT_OK(Dom, root);
 
-    return (dom_result){ root, p.error, (size_t)(p.cur - p.beg) };
+    dom_free(root);
+    size_t line = 1;
+    for (const char *at = p.beg; at < p.cur; ++at) line += *at == '\n';
+    char msg[96];
+    snprintf(msg, sizeof msg, "line %zu: %s", line, p.error);
+    const char *msg_text = msg;    /* decayed to a pointer: msg_ ? msg_ : "" in the macro below then tests a value, not an array address */
+
+    dom_result result;
+    DBJ_RESULT_ERR_RT(Dom, result, DOM_ERR_PARSE, __func__, msg_text);
+    return result;
 }
 
 /* ---------- demo: print the tree of stdin, whitespace-only text left out ---------- */
@@ -469,15 +481,14 @@ int main(void)
     if (len == sizeof text) { fputs("input too big\n", stderr); return 1; }
 
     dom_result r = dom_parse(text, len);
-    if (r.error) {
-        size_t line = 1;
-        for (size_t i = 0; i < r.offset; ++i) line += text[i] == '\n';
-        fprintf(stderr, "line %zu: %s\n", line, r.error);
+    if (DBJ_RESULT_IS_ERR(r)) {
+        fprintf(stderr, "%s\n", r.err.message);
         return 1;
     }
 
+    dom_node *root = r.ok.my_value;
     int depth = 0;
-    for (const dom_node *n = r.root; n; n = dom_next(n, r.root, &depth)) {
+    for (const dom_node *n = root; n; n = dom_next(n, root, &depth)) {
         if (n->kind == DOM_TEXT && is_blank(n->text.content)) continue;
         printf("%*s", depth * 2, "");
         if (n->kind == DOM_TEXT) { printf("\"%.*s\"\n", SLICE(n->text.content)); continue; }
@@ -486,6 +497,6 @@ int main(void)
             printf(" [%.*s = %.*s]", SLICE(a->name), SLICE(a->value));
         putchar('\n');
     }
-    dom_free(r.root);
+    dom_free(root);
 }
 #endif
