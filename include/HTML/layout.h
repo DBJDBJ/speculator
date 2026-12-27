@@ -56,9 +56,10 @@ typedef enum
 {
     LAYOUT_BOX,  /* an element with a box of its own */
     LAYOUT_RUN,  /* a stretch of inline content; its children are what is on its lines,
-                    in order: texts, breaks, and boxes such as images */
+                    in order: texts, breaks, markers, and boxes such as images */
     LAYOUT_TEXT,
-    LAYOUT_BREAK
+    LAYOUT_BREAK,
+    LAYOUT_MARKER /* the triangle of a summary, which is its tag */
 } LayoutType;
 
 struct LayoutNode{
@@ -89,6 +90,8 @@ void freeLayout(LayoutNode *nodes);
 void clearLayoutLines(LayoutNode *node);
 void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent, int onlyOne);
 void printLayoutTree(LayoutNode* root, int off);
+/* Whether tag is a details that shows more than its summary. */
+bool isOpen(const dom_node *tag);
 void freeText(Text *text);
 void renderLayout(LayoutNode *root, Tab *tab);
 

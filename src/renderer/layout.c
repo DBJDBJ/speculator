@@ -52,6 +52,33 @@ static void hoverLinks(const LineNode *line, Tab *tab)
     }
 }
 
+/* The triangle of a summary: pointing right, or down once its details is open. Every pixel
+   is as solid as the part of it that is covered, which keeps the slanted sides smooth. */
+static void renderMarker(const PositionedWord *item, const Tab *tab)
+{
+    constexpr int steps = 4; /* each pixel is looked at in 4 x 4 places */
+    bool open = isOpen(item->node->tag->parent);
+    SDL_Color color = item->node->tag->style.color;
+    double size = item->layout.h, left = item->layout.x;
+    double top = item->layout.y - tab->scrollY + 2 * BORDER_HEIGHT;
+
+    for (int y = (int)floor(top); y < top + size; y++)
+        for (int x = (int)floor(left); x < left + size; x++)
+        {
+            int covered = 0;
+            for (int i = 0; i < steps * steps; i++)
+            {
+                double across = (x + (i % steps + 0.5) / steps - left) / size;
+                double down = (y + (i / steps + 0.5) / steps - top) / size;
+                double along = open ? down : across, side = open ? across : down;
+                covered += along >= 0 && along <= 1 - fabs(2 * side - 1);
+            }
+            SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b,
+                                   (Uint8)(color.a * covered / (steps * steps)));
+            SDL_RenderDrawPoint(renderer, x, y);
+        }
+}
+
 static void renderInlineLines(const LayoutNode *node, Tab *tab)
 {
     for (const LineNode *line = node->lines; line; line = line->next)
@@ -59,6 +86,8 @@ static void renderInlineLines(const LayoutNode *node, Tab *tab)
         hoverLinks(line, tab);
         for (const PositionedWord *item = line->text; item; item = item->next)
         {
+            if (item->node->type == LAYOUT_MARKER)
+                renderMarker(item, tab);
             Text *word = item->word;
             if (!word || (!word->s && !word->t))
                 continue;
@@ -235,7 +264,7 @@ void renderLayout(LayoutNode *root, Tab *tab)
     while (ptr)
     {
 
-        if (ptr->type == LAYOUT_TEXT || ptr->type == LAYOUT_BREAK)
+        if (ptr->type == LAYOUT_TEXT || ptr->type == LAYOUT_BREAK || ptr->type == LAYOUT_MARKER)
         {
             /* drawn by the run they are in */
         }

@@ -299,6 +299,8 @@ static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancel
         case HTML_ELEMENT_BLOCKQUOTE:
         case HTML_ELEMENT_PRE:
         case HTML_ELEMENT_CODE:
+        case HTML_ELEMENT_DETAILS:
+        case HTML_ELEMENT_SUMMARY:
         case HTML_ELEMENT_SVG: /* drawn when it is painted, src/renderer/layout.c */
         case HTML_ELEMENT_CANVAS:
         case HTML_ELEMENT_IFRAME:

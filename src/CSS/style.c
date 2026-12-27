@@ -315,6 +315,10 @@ void parseStyle(dom_node *tag)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         setPlaceholder(tag);
         break;
+    case HTML_ELEMENT_SUMMARY:
+        tag->style.marker = true;
+        break;
+    case HTML_ELEMENT_DETAILS:
     case HTML_ELEMENT_LINK:
     case HTML_ELEMENT_HTML:
     case HTML_ELEMENT_LI:

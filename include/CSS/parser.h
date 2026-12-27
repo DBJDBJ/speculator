@@ -183,6 +183,7 @@ typedef struct Styles
     Position position;
     bool hidden;
     bool underline;
+    bool marker; /* a summary starts with its triangle */
     double opacity;
 } Styles;
 

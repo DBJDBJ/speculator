@@ -385,8 +385,15 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
         else
             tag->style.borderleft = length;
     }
+    else if (!strcasecmp(key, "list-style") || !strcasecmp(key, "list-style-type"))
+    {
+        if (slice_has_word(slice_make(strlen(value), value), "none"))
+            tag->style.marker = false;
+    }
     else if (!strcasecmp(key, "display"))
     {
+        if (strcasecmp(value, "list-item"))
+            tag->style.marker = false;
         if (!strcasecmp(value, "flex") || !strcasecmp(value, "inline-flex"))
         {
             tag->style.displayInner = DISPLAY_INNER_FLEX;
@@ -397,7 +404,7 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
             tag->style.displayInner = DISPLAY_INNER_FLOW_ROOT;
             tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         }
-        else if (!strcasecmp(value, "block"))
+        else if (!strcasecmp(value, "block") || !strcasecmp(value, "list-item"))
         {
             tag->style.displayInner = DISPLAY_INNER_FLOW;
             tag->style.displayOuter = DISPLAY_OUTER_BLOCK;

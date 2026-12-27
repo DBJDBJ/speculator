@@ -199,12 +199,17 @@ static PositionedWord *addItem(PositionedWord ***tail, LayoutNode *node, Text *w
     return item;
 }
 
+/* The triangle of a summary, as Firefox draws it: these are parts of the font size. */
+static constexpr double markerSize = 0.46;    /* as wide as tall */
+static constexpr double markerAdvance = 0.89; /* from its left side to the text */
+static constexpr double markerRise = 0.08;    /* above the baseline */
+
 /* Everything that goes on the lines of run, in order and measured, but not placed yet. */
 static PositionedWord *collectItems(LayoutNode *run)
 {
     PositionedWord *first = nullptr, **tail = &first;
     double space = 0; /* white space seen since the last item; more of it adds nothing */
-    bool afterBox = false;
+    bool afterBox = false, afterMarker = false;
 
     for (LayoutNode *node = run->child; node; node = node->next)
     {
@@ -215,7 +220,7 @@ static PositionedWord *collectItems(LayoutNode *run)
                 loadText(node->tag);
             for (Text *word = node->tag->text.rendered; word; word = word->next)
             {
-                if (space == 0)
+                if (space == 0 && !afterMarker)
                     space = word->spaceBefore;
                 if (!word->content[0])
                     continue;
@@ -225,7 +230,7 @@ static PositionedWord *collectItems(LayoutNode *run)
                 item->spaceBefore = space;
                 item->breakBefore = space > 0 || afterBox;
                 space = 0;
-                afterBox = false;
+                afterBox = afterMarker = false;
             }
             break;
         case LAYOUT_BOX:
@@ -238,6 +243,7 @@ static PositionedWord *collectItems(LayoutNode *run)
             item->breakBefore = true;
             space = 0;
             afterBox = true;
+            afterMarker = false;
             break;
         }
         case LAYOUT_BREAK:
@@ -245,6 +251,14 @@ static PositionedWord *collectItems(LayoutNode *run)
             space = 0;
             afterBox = false;
             break;
+        case LAYOUT_MARKER: /* always first; it brings its own space */
+        {
+            PositionedWord *item = addItem(&tail, node, nullptr);
+            item->layout.w = markerAdvance * CSSPX(node->tag, fontsize);
+            item->layout.h = markerSize * CSSPX(node->tag, fontsize);
+            afterMarker = true;
+            break;
+        }
         case LAYOUT_RUN: /* never inside another run */
             break;
         }
@@ -286,6 +300,8 @@ static double alignLine(const LayoutNode *run, LineNode *line, double top)
         LayoutNode *node = item->node;
         if (item->word)
             item->layout.y = round(line->baseline) - item->word->ascent;
+        else if (node->type == LAYOUT_MARKER)
+            item->layout.y = round(line->baseline) - markerRise * CSSPX(node->tag, fontsize) - item->layout.h;
         else if (node->type == LAYOUT_BOX)
         {
             item->layout.y = line->baseline - boxExtent(node).above + BOXPX(node, margintop);

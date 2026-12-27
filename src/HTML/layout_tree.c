@@ -45,6 +45,25 @@ static bool isWhiteSpace(dbj_str_slice text)
     return !slice_len(slice_next_word(&text));
 }
 
+bool isOpen(const dom_node *tag)
+{
+    return dom_attr_find(tag->element.attrs, "open");
+}
+
+static bool isDetails(const dom_node *tag)
+{
+    return tag && tag->element.html.enum_ == HTML_ELEMENT_DETAILS;
+}
+
+/* The one child of details that shows when it is closed; nullptr if there is none. */
+static const dom_node *summaryOf(const dom_node *details)
+{
+    const dom_node *tag = details->first;
+    while (tag && (tag->kind != DOM_ELEMENT || tag->element.html.enum_ != HTML_ELEMENT_SUMMARY))
+        tag = tag->next;
+    return tag;
+}
+
 /* Adds what is inside parent to box. run is the stretch of inline content being filled,
    nullptr when the next inline thing starts a new one. An inline element gets no node of
    its own: its content goes straight into the run, and finds its style and its link
@@ -52,9 +71,20 @@ static bool isWhiteSpace(dbj_str_slice text)
 static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, LayoutNode **run)
 {
     bool inFlex = parent == box->tag && box->tag->style.displayInner == DISPLAY_INNER_FLEX;
+    bool closed = isDetails(parent) && !isOpen(parent);
+    const dom_node *summary = closed ? summaryOf(parent) : nullptr;
+
+    if (parent == box->tag && parent->style.marker && isDetails(parent->parent) &&
+        summaryOf(parent->parent) == parent)
+    {
+        *run = appendLayoutNode(tab, box, LAYOUT_RUN, nullptr);
+        appendLayoutNode(tab, *run, LAYOUT_MARKER, box->tag);
+    }
 
     for (dom_node *tag = parent->first; tag; tag = tag->next)
     {
+        if (closed && tag != summary)
+            continue;
         LayoutType type = LAYOUT_BOX;
         bool ownBox = false, inLine = true;
         if (tag->kind == DOM_TEXT)
@@ -156,6 +186,8 @@ void printLayoutTree(LayoutNode *root, int off)
             line = line->next;
         }
     }
+    else if (root->type == LAYOUT_MARKER)
+        DBJ_LOG("%s<Marker>", indent);
     else if (root->tag && root->tag->kind == DOM_ELEMENT)
         DBJ_LOG("%s%.*s <%.1f %.1f %.1f %.1f>", indent,
                 (int)slice_len(root->tag->element.name), slice_ptr(root->tag->element.name),
