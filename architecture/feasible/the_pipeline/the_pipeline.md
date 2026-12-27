@@ -14,9 +14,9 @@ status: done
 uid: 2026-12-27-the-pipeline
 ---
 
-Caveat Emptor: by done in here we mean: Logical architecture is decides and presented. Various other AADR's are , and will be, implementation of this LADR.
+Caveat Emptor: by done in here we mean: Logical architecture is decided and presented. Various other AADR's are , and will be, implementation of this LADR.
 
-# The pipeline
+# The Pipeline
 
 - [The pipeline](#the-pipeline)
   - [What is described, architected and decided](#what-is-described-architected-and-decided)
@@ -28,9 +28,9 @@ Caveat Emptor: by done in here we mean: Logical architecture is decides and pres
 
 ## What is described, architected and decided
 
-The pipeline in this context is the fixed sequence of six stages by which `speculator` browser turns bytes received over the wire into pixels in the window.
+The pipeline in this context is the fixed sequence of six stages by which `speculator` browser turns bytes received over the wire into pixels in the window. This is the browser's main job.
 
-It is the top-level logical architecture. It says what each stage does and what it hands to the next, not how the code does it. Implementations change over time; the stages, their order and their numbers stay.
+This is the top-level logical architecture. It describes what each pipeline stage does and what it hands to the next, not how the code does it. Implementations change over time; the stages, their order and their numbers stay.
 
 This file is the only place the pipeline is defined. Other documents link here and refer to stages by number.
 
