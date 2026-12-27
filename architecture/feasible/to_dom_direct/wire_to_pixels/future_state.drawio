@@ -1,37 +1,31 @@
 <mxfile host="Electron">
   <diagram id="wire-to-pixels-future" name="Wire to pixels, future state">
-    <mxGraphModel dx="846" dy="496" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="1030" background="#FFFFFF" math="0" shadow="0">
+    <mxGraphModel dx="846" dy="496" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="fetch" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;1. Network fetch&lt;/b&gt;&lt;br&gt;src/network/network.c" vertex="1">
           <mxGeometry x="170" y="40" width="230" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="tokenize" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;2. Tokenize&lt;/b&gt;&lt;br&gt;tokenizeHTML()" vertex="1">
+        <mxCell id="parse" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;2. Parse&lt;/b&gt;&lt;br&gt;dom_parse()" vertex="1">
           <mxGeometry x="170" y="170" width="230" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="dom" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;3. Build DOM&lt;/b&gt;&lt;br&gt;buildDOM()" vertex="1">
+        <mxCell id="styles" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;3. Apply styles&lt;/b&gt;&lt;br&gt;applyStyles() / parseStyle()" vertex="1">
           <mxGeometry x="170" y="300" width="230" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="styles" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;4. Apply styles&lt;/b&gt;&lt;br&gt;applyStyles() / parseStyle()" vertex="1">
+        <mxCell id="tree" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;4. Build layout tree&lt;/b&gt;&lt;br&gt;buildLayout()" vertex="1">
           <mxGeometry x="170" y="430" width="230" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="tree" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;5. Build layout tree&lt;/b&gt;&lt;br&gt;buildLayout()" vertex="1">
+        <mxCell id="flow" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;5. Flow (box model)&lt;/b&gt;&lt;br&gt;BFCLayout()" vertex="1">
           <mxGeometry x="170" y="560" width="230" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="flow" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;6. Flow (box model)&lt;/b&gt;&lt;br&gt;BFCLayout()" vertex="1">
+        <mxCell id="paint" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;6. Paint&lt;/b&gt;&lt;br&gt;renderLayout()" vertex="1">
           <mxGeometry x="170" y="690" width="230" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="paint" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;7. Paint&lt;/b&gt;&lt;br&gt;renderLayout()" vertex="1">
-          <mxGeometry x="170" y="820" width="230" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="next1" edge="1" parent="1" source="fetch" target="tokenize" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="">
+        <mxCell id="next1" edge="1" parent="1" source="fetch" target="parse" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="next2" edge="1" parent="1" source="tokenize" target="dom" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
-        </mxCell>
-        <mxCell id="next3" edge="1" parent="1" source="dom" target="styles" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="">
+        <mxCell id="next3" edge="1" parent="1" source="parse" target="styles" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
         <mxCell id="next4" edge="1" parent="1" source="styles" target="tree" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="">
@@ -46,34 +40,25 @@
         <mxCell id="bytes" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="Raw response bytes&lt;br&gt;char* source" vertex="1">
           <mxGeometry x="530" y="40" width="250" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="items" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="Flat list of ItemNodes" vertex="1">
-          <mxGeometry x="530" y="170" width="250" height="60" as="geometry" />
+        <mxCell id="domtree" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;DOM tree&lt;/b&gt;&lt;br&gt;tab-&amp;gt;DOM&lt;br&gt;&lt;br&gt;Tree of dom_nodes (DOM_ELEMENT or&lt;br&gt;DOM_TEXT), built directly from the&lt;br&gt;HTML text, no token list" vertex="1">
+          <mxGeometry x="530" y="170" width="250" height="190" as="geometry" />
         </mxCell>
-        <mxCell id="domtree" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;DOM tree&lt;/b&gt;&lt;br&gt;tab-&amp;gt;DOM&lt;br&gt;&lt;br&gt;Tree of DomNodes, each with&lt;br&gt;an HtmlElement tag" vertex="1">
-          <mxGeometry x="530" y="300" width="250" height="190" as="geometry" />
-        </mxCell>
-        <mxCell id="laytree" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;Layout tree&lt;/b&gt;&lt;br&gt;tab-&amp;gt;LAYOUT&lt;br&gt;&lt;br&gt;Parallel tree of LayoutNodes,&lt;br&gt;one per DomNode; text held as&lt;br&gt;Text / PositionedWord / LineNode" vertex="1">
-          <mxGeometry x="530" y="560" width="250" height="190" as="geometry" />
+        <mxCell id="laytree" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;Layout tree&lt;/b&gt;&lt;br&gt;tab-&amp;gt;LAYOUT&lt;br&gt;&lt;br&gt;Parallel tree of LayoutNodes,&lt;br&gt;one per dom_node; text held as&lt;br&gt;Text / PositionedWord / LineNode" vertex="1">
+          <mxGeometry x="530" y="430" width="250" height="190" as="geometry" />
         </mxCell>
         <mxCell id="pixels" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="Window pixels&lt;br&gt;SDL surfaces and textures" vertex="1">
-          <mxGeometry x="530" y="820" width="250" height="60" as="geometry" />
+          <mxGeometry x="530" y="690" width="250" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="ItemNode" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;ItemNode&lt;/b&gt;&lt;table width='100%' style='font-size:12px;text-align:left;margin-top:4px'&gt;&lt;tr valign='top'&gt;&lt;td style='padding:0 8px'&gt;isText&lt;/td&gt;&lt;td style='padding:0 8px'&gt;isClosing&lt;/td&gt;&lt;td style='padding:0 8px'&gt;content&lt;/td&gt;&lt;td style='padding:0 8px'&gt;next&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" vertex="1">
-          <mxGeometry x="880" y="170" width="480" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="DomNode" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;DomNode&lt;/b&gt;&lt;br&gt;new name for TagNode, same fields&lt;table width='100%' style='font-size:12px;text-align:left;margin-top:4px'&gt;&lt;tr valign='top'&gt;&lt;td style='padding:0 8px'&gt;isText&lt;br&gt;isClosing&lt;br&gt;name&lt;br&gt;content&lt;br&gt;contentStorage&lt;br&gt;type&lt;br&gt;layout&lt;/td&gt;&lt;td style='padding:0 8px'&gt;style&lt;br&gt;styleContentNodes&lt;br&gt;classes&lt;br&gt;attr_href&lt;br&gt;attr_id&lt;br&gt;attr_class&lt;br&gt;attr_style&lt;/td&gt;&lt;td style='padding:0 8px'&gt;attributes&lt;br&gt;next&lt;br&gt;prev&lt;br&gt;child&lt;br&gt;parent&lt;br&gt;lastChild&lt;br&gt;text&lt;/td&gt;&lt;td style='padding:0 8px'&gt;imagePixelWidth&lt;br&gt;imagePixelHeight&lt;br&gt;imageSurface&lt;br&gt;imageTexture&lt;br&gt;element&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" vertex="1">
-          <mxGeometry x="880" y="300" width="480" height="190" as="geometry" />
+        <mxCell id="dom_node" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;dom_node&lt;/b&gt;&lt;br&gt;kind discriminates the union below&lt;table width='100%' style='font-size:12px;text-align:left;margin-top:4px'&gt;&lt;tr valign='top'&gt;&lt;td style='padding:0 8px'&gt;kind&lt;br&gt;parent&lt;br&gt;first&lt;br&gt;last&lt;/td&gt;&lt;td style='padding:0 8px'&gt;prev&lt;br&gt;next&lt;br&gt;style&lt;/td&gt;&lt;td style='padding:0 8px'&gt;element.html&lt;br&gt;element.name&lt;br&gt;element.attrs&lt;br&gt;(DOM_ELEMENT)&lt;/td&gt;&lt;td style='padding:0 8px'&gt;text.content&lt;br&gt;text.owned&lt;br&gt;&lt;br&gt;(DOM_TEXT)&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" vertex="1">
+          <mxGeometry x="880" y="170" width="480" height="190" as="geometry" />
         </mxCell>
         <mxCell id="LayoutNode" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;" value="&lt;b&gt;LayoutNode&lt;/b&gt;&lt;table width='100%' style='font-size:12px;text-align:left;margin-top:4px'&gt;&lt;tr valign='top'&gt;&lt;td style='padding:0 8px'&gt;layout&lt;br&gt;tag&lt;br&gt;type&lt;br&gt;lines&lt;/td&gt;&lt;td style='padding:0 8px'&gt;lastLine&lt;br&gt;next&lt;br&gt;prev&lt;br&gt;parent&lt;/td&gt;&lt;td style='padding:0 8px'&gt;child&lt;br&gt;lastChild&lt;br&gt;nextAllocation&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;" vertex="1">
-          <mxGeometry x="880" y="560" width="480" height="190" as="geometry" />
+          <mxGeometry x="880" y="430" width="480" height="190" as="geometry" />
         </mxCell>
         <mxCell id="d1" edge="1" parent="1" source="fetch" target="bytes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="creates">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="d2" edge="1" parent="1" source="tokenize" target="items" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="creates">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
-        </mxCell>
-        <mxCell id="d3" edge="1" parent="1" source="dom" target="domtree" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.15789;" value="creates">
+        <mxCell id="d3" edge="1" parent="1" source="parse" target="domtree" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.15789;" value="creates">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
         <mxCell id="d4" edge="1" parent="1" source="styles" target="domtree" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.84211;" value="fills in style">
@@ -88,23 +73,20 @@
         <mxCell id="d7" edge="1" parent="1" source="paint" target="pixels" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="draws">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
-        <mxCell id="m1" edge="1" parent="1" source="items" target="ItemNode" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="made of">
-          <mxGeometry relative="1" as="geometry"></mxGeometry>
-        </mxCell>
-        <mxCell id="m2" edge="1" parent="1" source="domtree" target="DomNode" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="made of">
+        <mxCell id="m2" edge="1" parent="1" source="domtree" target="dom_node" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="made of">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
         <mxCell id="m3" edge="1" parent="1" source="laytree" target="LayoutNode" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" value="made of">
           <mxGeometry relative="1" as="geometry"></mxGeometry>
         </mxCell>
         <mxCell id="r1" edge="1" parent="1" source="flow" target="flow" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.25;entryX=0;entryY=0.75;" value="runs again&lt;br&gt;on its own on&lt;br&gt;window resize">
-          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="130" y="705" /><mxPoint x="130" y="735" /></Array><mxPoint x="-50" as="offset" /></mxGeometry>
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="130" y="575" /><mxPoint x="130" y="605" /></Array><mxPoint x="-50" as="offset" /></mxGeometry>
         </mxCell>
         <mxCell id="r2" edge="1" parent="1" source="paint" target="paint" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.25;entryX=0;entryY=0.75;" value="runs again&lt;br&gt;on its own&lt;br&gt;every frame">
-          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="130" y="835" /><mxPoint x="130" y="865" /></Array><mxPoint x="-50" as="offset" /></mxGeometry>
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="130" y="705" /><mxPoint x="130" y="735" /></Array><mxPoint x="-50" as="offset" /></mxGeometry>
         </mxCell>
         <mxCell id="key" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;align=left;spacingLeft=10;fontSize=13;" value="&lt;b&gt;Key (implementation level)&lt;/b&gt;&lt;br&gt;boxes = left: pipeline steps in src/, middle: the data they work on, right: the C structs that data is made of; arrows = down: next step, others as labelled" vertex="1">
-          <mxGeometry x="170" y="930" width="1190" height="60" as="geometry" />
+          <mxGeometry x="170" y="800" width="1190" height="60" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
