@@ -17,7 +17,6 @@ uid: 2026-12-25-supported-markup
 <h1> Supported HTML tags</h1>
 
 - [Decision and reason](#decision-and-reason)
-  - [Reference page](#reference-page)
 - [Tag table](#tag-table)
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
@@ -27,11 +26,7 @@ uid: 2026-12-25-supported-markup
 
 One table, in this file, is the record of HTML speculator supports, and to what extent.
 
-### Reference page
-
-https://method.dbj.org/
-
-![method.dbj.org](supported_markup.png)
+Reference page: see [reference_page_target.md](../reference_page_target/reference_page_target.md).
 
 ## Tag table
 

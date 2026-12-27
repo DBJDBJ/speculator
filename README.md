@@ -8,10 +8,10 @@ DBJ "browser from scratch" experiment. Contrary to what you might think, the Lat
 
 Speculator Browser is continuing on from **[Santra](https://github.com/7777Satish/Santra)**. 
 
-## Architecture
+## Application  Architecture
 
-[`architecture/`](architecture/) is where design happens before code does: every non-trivial change starts as an Architecture Decision Record there, not as an edit to `src/`. `architecture/feasible/` holds the active ones — a decision and its reasoning, a diagram, and a status (`tbd`/`doing`/`done`, per [`dbj_statuses.md`](architecture/dbj_statuses.md)) tracked to done before the code changes. [`to_dom_direct/the_plan.md`](architecture/feasible/to_dom_direct/the_plan.md) is a recent example: a staged, row-by-row rollout plan for one such decision. `architecture/legacy/` holds point-in-time snapshots of the system as a whole, kept as the record of where it stood before a change that large, not updated afterward.
+Application [`architecture/`](architecture/) is where design happens before code does: every non-trivial change starts as an Application Architecture Decision Record (AADR)there, not as an code edit under `src/`. Folder `architecture/feasible/` holds the active AADRs; usually a decision and its reasoning, a diagram, and a status (`tbd`/`doing`/`done`, defined in [`dbj_statuses.md`](architecture/dbj_statuses.md)). Status `done` means code changes can start. [`to_dom_direct/the_plan.md`](architecture/feasible/to_dom_direct/the_plan.md) is a recent example: a staged, row-by-row rollout complex plan for one such decision. `architecture/legacy/` holds point-in-time snapshots of the system as a whole, kept as the record of where it stood before a change that large.
 
-## License
+## Licenses
 
 (c) 2026 by [dbj@dbj.org](https://dbj.org/) & [Claude](https://claude.ai/) as apprentice| [MIT license](LICENSE) | The bundled [Poppins](https://www.1001fonts.com/poppins-font.html) and [Montserrat](https://www.1001fonts.com/montserrat-font.html) fonts use the SIL Open Font License.

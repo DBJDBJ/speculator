@@ -100,7 +100,7 @@ struct dom_node {
 ```
 
 - **Tagged union:** `switch` on `kind`, no `default`, so `-Wswitch-enum` catches a kind nobody handles.
-- **Same shape as [`html_node`](html_nodes.c):** building one from the other copies the slices and hands over the `owned` blocks. What `dom_node` adds is `prev`, `style` and `html`.
+- **Same shape as `html_node`:** building one from the other copies the slices and hands over the `owned` blocks. What `dom_node` adds is `prev`, `style` and `html`.
 - **One place for attributes:** `id`, `class`, `href` and `style` are looked up in `attrs`.
 - **`last` is used:** appending a child becomes one step.
 - **Percentages:** the parent's size comes from its `LayoutNode`, which fixes the bug above.

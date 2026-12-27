@@ -216,7 +216,7 @@ Every map operation is `[[nodiscard]]` — the compiler warns if you throw the r
 
 Every `switch` over a tag in this code deliberately has no `default` branch, so that adding a new tag value becomes a compile error at every place that has to handle it.
 
-This needs `-Wswitch-enum`, not the `-Wswitch` that `-Wall` gives you. `-Wswitch` goes quiet the moment a `default` exists, so it cannot enforce the rule. `-Wswitch-enum` names every unhandled value either way. See [../CLAUDE.md](../CLAUDE.md).
+This needs `-Wswitch-enum`, not the `-Wswitch` that `-Wall` gives you. `-Wswitch` goes quiet the moment a `default` exists, so it cannot enforce the rule. `-Wswitch-enum` names every unhandled value either way. See [../../CLAUDE.md](../../CLAUDE.md).
 
 This is what makes the key a genuinely extensible design rather than merely an open-ended one. Adding `KT_SLICE` produced exactly two compile errors, and each one was a branch that had to be written.
 
@@ -226,7 +226,7 @@ All numbers below: 256 keys, `"key0"` through `"key255"`, built `-O2`, on the sa
 
 ### What the optimisation pass moved
 
-`dbj_nanobench.h`, the repo's old timing tool (now in [../../deprecated/dbj_nanobench/](../../deprecated/dbj_nanobench/)), measured one call at a time and could not resolve anything below roughly 10 ns — which here is most of what we are trying to see. The numbers in this table came from running each operation 10 million times by hand and dividing.
+`dbj_nanobench.h`, the repo's old timing tool (now in ../../deprecated/dbj_nanobench/), measured one call at a time and could not resolve anything below roughly 10 ns — which here is most of what we are trying to see. The numbers in this table came from running each operation 10 million times by hand and dividing.
 
 | ns per operation | before | after |
 |---|---|---|
@@ -250,7 +250,7 @@ The rest of the gain is the three-array split.
 
 ### What `make bench` reports
 
-Measured by [../third_party/dbj_ubenchtest](../third_party/dbj_ubenchtest/), which samples until the number stops moving and prints a confidence interval — every line below came in under ±0.7%.
+Measured by ../third_party/dbj_ubenchtest, which samples until the number stops moving and prints a confidence interval — every line below came in under ±0.7%.
 
 Each benchmark body is a single operation. Every one of them is quicker than the clock can see one call at a time, so the harness runs the body thousands of times between two clock readings and divides back out; it prints the count it chose.
 
@@ -270,7 +270,7 @@ These numbers are **not** comparable to the previous table's. That one timed a b
 
 ### Against other tables
 
-[../chris_welons/wellons_benchmark.c](../chris_welons/wellons_benchmark.c) and [../dbj_uthash/uthash_benchmark.c](../dbj_uthash/uthash_benchmark.c) now measure the same way, on the same harness, over the same 256 keys — so the three sit in one table at last.
+../chris_welons/wellons_benchmark.c and ../dbj_uthash/uthash_benchmark.c now measure the same way, on the same harness, over the same 256 keys — so the three sit in one table at last.
 
 | ns per operation | ordinal | owned string | slice | Wellons hashtrie | uthash |
 |---|---|---|---|---|---|
@@ -285,7 +285,7 @@ Wellons' hashtrie beats this map on lookup, 5.2 against 12.9, and the reason is 
 
 uthash's hash line, 0.2 ns, is not a faster hash. It is `HASH_VALUE` on a 6-byte key with nothing to stop the optimiser folding it, where the other three carry their key through a `HashKey` union first.
 
-The insert row is measured the way uthash's own benchmark measures it — fill 256 keys, divide, allocation kept outside the timed part — and it keeps its own clock, because a benchmark that must empty the map between runs cannot let that clearing be timed with the inserts. It is **not** a claim that this map inserts better. uthash grows and rehashes as it fills and would happily accept a 100,000th key; this map has 1024 slots and says `ERR` past them. Refusing to grow is most of what the difference buys. See [../dbj_uthash/readme.md](../dbj_uthash/readme.md).
+The insert row is measured the way uthash's own benchmark measures it — fill 256 keys, divide, allocation kept outside the timed part — and it keeps its own clock, because a benchmark that must empty the map between runs cannot let that clearing be timed with the inserts. It is **not** a claim that this map inserts better. uthash grows and rehashes as it fills and would happily accept a 100,000th key; this map has 1024 slots and says `ERR` past them. Refusing to grow is most of what the difference buys. See ../dbj_uthash/readme.md.
 
 ## Vocabulary
 

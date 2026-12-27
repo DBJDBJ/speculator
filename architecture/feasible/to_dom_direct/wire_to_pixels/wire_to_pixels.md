@@ -1,5 +1,5 @@
 ---
-version: 0.3
+version: 0.5
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -17,12 +17,12 @@ uid: 2026-12-26-wire-to-pixels-pipeline
 **Is the middle tree necessary? No. Browsers skip it: their parser creates DOM nodes directly from the tokens, keeping a stack of open elements. They have to, because scripts can change the DOM while the page is still being parsed. As of
 [`to_dom_direct`'s plan](../the_plan.md), row 10, 2026-12-27, Speculator doesn't either.**
 
-<h1> Wire to pixels pipeline </h1>
+<h1> Wire to pixels: how the pipeline is implemented </h1>
 
 - [Decision and reason](#decision-and-reason)
 - [Context](#context)
 - [Architecture](#architecture)
-  - [Pipeline](#pipeline)
+  - [Implementation of each stage](#implementation-of-each-stage)
 - [Previous State](#previous-state)
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
@@ -30,15 +30,14 @@ uid: 2026-12-26-wire-to-pixels-pipeline
 
 ## Decision and reason
 
-Write down, in one file, the fixed sequence by which bytes received
-over the wire become the pixels painted into the window. The sequence
-itself is not a new decision — it is already how `src/` works, spread
-across six files' worth of comments and function names — only putting
-it in one place, as a numbered pipeline, is new.
+This AADR implements the LADR
+[the_pipeline.md](../../the_pipeline/the_pipeline.md), which defines the
+stages, their order and their rules. This file records only how `src/`
+implements them today, and how it did before.
 
 ## Context
 
-Nothing in `src/` currently names this sequence as a single thing.
+Nothing in `src/` names the pipeline as a single thing.
 Each stage is documented, if at all, where it lives
 ([`createDOM`](../../../../src/HTML/parser.c),
 [`buildLayout`](../../../../src/HTML/layout_tree.c),
@@ -48,21 +47,24 @@ frame" on its own. [`html_element.md`](../../html_element/html_element.md),
 [`entity_decoding.md`](../../entity_decoding/entity_decoding.md) and
 [`supported_markup.md`](../../supported_markup/supported_markup.md) each
 already document one stage, or one cross-cutting concern inside a
-stage, in detail — this AADR is the map they all sit on.
+stage, in detail — this AADR maps the stages to the code.
 
 ## Architecture
 
-![Six steps run in order: network fetch, parse, apply styles, build layout tree, flow, paint. Each creates or fills in the data beside it: raw bytes, the DOM tree of dom_nodes, the layout tree of LayoutNodes, and window pixels. dom_parse() builds the DOM tree directly from the HTML text, with no intermediate token list. Flow runs again on its own on window resize, and paint on every frame.](current_state.drawio.png)
+<p align="center">
+  <img src="current_state.drawio.png" width="50%" alt="Six steps run in order: network fetch, parse, apply styles, build layout tree, flow, paint. Each creates or fills in the data beside it: raw bytes, the DOM tree of dom_nodes, the layout tree of LayoutNodes, and window pixels. dom_parse() builds the DOM tree directly from the HTML text, with no intermediate token list. Flow runs again on its own on window resize, and paint on every frame.">
+</p>
 
 Diagram source: [current_state.drawio](current_state.drawio)
 
-### Pipeline
+### Implementation of each stage
+
+Stage names and numbers are those of the LADR's [Stages](../../the_pipeline/the_pipeline.md#stages);
+its [Rules](../../the_pipeline/the_pipeline.md#rules) are not repeated here, only the code that carries them out.
 
 1. **Network fetch** — [`src/network/network.c`](../../../../src/network/network.c)
-   fetches the page, and any linked stylesheet, over the wire.
-   - Runs on its own thread per tab; an `atomic_bool *cancelled` flag
-     lets every later stage bail out early if the tab navigates away
-     or closes mid-load.
+   - Runs on its own thread per tab; cancelling a load is an
+     `atomic_bool *cancelled` flag.
 2. **Parse** — `dom_parse()`
    ([`src/HTML/dom_parse.c`](../../../../src/HTML/dom_parse.c)) builds the
    `dom_node` tree, `tab->DOM`, directly from the HTML text — no
@@ -71,11 +73,9 @@ Diagram source: [current_state.drawio](current_state.drawio)
    - Strict, not repaired as a browser would be: malformed markup
      (an unclosed tag, more than one root element, ...) is a parse
      error. `createDOM()` ([`src/HTML/parser.c`](../../../../src/HTML/parser.c))
-     turns that error into a small synthetic `<html><body>...</body></html>`
-     page via `errorPage()` ([`src/network/network.c`](../../../../src/network/network.c),
-     the same mechanism a failed fetch already used) and runs it back
-     through this same pipeline, rather than opening a separate render
-     path for failure.
+     turns that error into the error page via `errorPage()`
+     ([`src/network/network.c`](../../../../src/network/network.c)), which
+     a failed fetch uses too.
    - Builds each element's `HtmlElement` tag here too
      (`htmlElementFromName()`, see
      [`html_element.md`](../../html_element/html_element.md)), so every
@@ -104,15 +104,12 @@ Diagram source: [current_state.drawio](current_state.drawio)
 5. **Flow (box model)** — `BFCLayout()`
    ([`src/HTML/layout.c`](../../../../src/HTML/layout.c)) fills in each
    `LayoutNode`'s real `x`/`y`/`w`/`h`.
-   - Runs once right after stage 4, and again on its own — without
-     rebuilding the `LayoutNode` tree — whenever the window resizes
-     ([`src/browser/events.c`](../../../../src/browser/events.c)'s resize
-     handler).
+   - The re-run on resize is called from
+     [`src/browser/events.c`](../../../../src/browser/events.c)'s resize
+     handler.
 6. **Paint** — `renderLayout()`
    ([`src/renderer/layout.c`](../../../../src/renderer/layout.c)) walks
-   `tab->LAYOUT` every frame and draws it.
-   - Never touches `DOM`, never rebuilds `LAYOUT` — it only paints
-     what stages 1 through 5 already produced.
+   `tab->LAYOUT` and draws it.
    - Lazily turns a decoded `<img>`/`<svg>` surface into a texture on
      first paint, the same pattern
      [`src/HTML/inline_layout.c`](../../../../src/HTML/inline_layout.c)
