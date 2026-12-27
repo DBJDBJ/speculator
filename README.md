@@ -1,6 +1,10 @@
+
+<h1 style="font-size:64px;">W.I.P.</h1>
+<br/>
+
 # Speculator
 
-DBJ "browser from scratch" experiment. The Latin *speculator* means "scout" — one who observes and reports back. 
+DBJ "browser from scratch" experiment. Contrary to what you might think, the Latin *speculator* means "scout" — one who observes and reports back. 
 
 Speculator Browser is continuing on from **[Santra](https://github.com/7777Satish/Santra)**. 
 
