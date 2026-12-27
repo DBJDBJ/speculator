@@ -1,8 +1,18 @@
-CC     := gcc-15
-CFLAGS := -std=c23 -g -O0 -Wall -Wextra -Wswitch-enum
+CC       := gcc-15
+# dom_node.h now pulls in CSS/parser.h and HTML/html_element.h, Speculator's
+# own headers (repo root's include/), plus corelib's dbj_result.h and SDL2.
+REPO_ROOT := ../../..
+CPPFLAGS := -I$(REPO_ROOT)/include -I$(REPO_ROOT)/corelib $(shell pkg-config --cflags sdl2 SDL2_gfx)
+CFLAGS   := -std=c23 -g -O0 -Wall -Wextra -Wswitch-enum $(CPPFLAGS)
+LDLIBS   := $(shell pkg-config --libs sdl2 SDL2_gfx)
 
-dom_parse: dom_parse.c dom_node.h Makefile
-	$(CC) $(CFLAGS) $< -o $@
+# htmlElementFromName() is declared in HTML/html_element.h but defined in
+# src/HTML/html_element.c -- that file depends on nothing else in src/, so
+# it is compiled in here rather than pulling in the repo's whole build.
+HTML_ELEMENT_SRC := $(REPO_ROOT)/src/HTML/html_element.c
+
+dom_parse: dom_parse.c dom_node.h $(HTML_ELEMENT_SRC) Makefile
+	$(CC) $(CFLAGS) dom_parse.c $(HTML_ELEMENT_SRC) -o $@ $(LDLIBS)
 
 run: dom_parse
 	./dom_parse < sample.html

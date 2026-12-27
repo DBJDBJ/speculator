@@ -1,12 +1,17 @@
 ---
-version: 0.2
+version: 0.3
 ---
 
 # HTML to DOM, proof of concept
 
 The purpose of this POC is to show a simple and effective HTML parser, on top of which the Speculator HTML renderer can be built.
 
-It is isolated: nothing here uses, or is used by, Speculator's own `src/`.
+`Styles` and `HtmlElement` are Speculator's own — `dom_node.h` includes
+`include/CSS/parser.h` and `include/HTML/html_element.h`, and the
+`Makefile` links in `src/HTML/html_element.c` — so this POC is no
+longer isolated from `src/` on those two types. Nothing else here uses,
+or is used by, `src/`: `dom_parse.c` itself is unchanged, and its own
+`dbj_str_slice` is still a placeholder, not `corelib`'s.
 
 ```
 HTML text --dom_parse()--> dom_node tree <--> styles, layout, events
@@ -23,7 +28,7 @@ make run      # parses sample.html and prints the tree
 
 | File | What it is |
 |---|---|
-| `dom_node.h` | the node, its attributes, and placeholders for `Styles` and `HtmlElement` |
+| `dom_node.h` | the node, its attributes, Speculator's own `Styles` and `HtmlElement`, and the still-placeholder `dbj_str_slice` |
 | `dom_parse.c` | the parser, the tree functions, and a demo `main()` |
 | `sample.html` | the test page |
 | `dom_node_discussion/` | how `dom_node` was arrived at |
