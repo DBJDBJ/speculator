@@ -122,8 +122,7 @@ bool css_rules_match(dom_node *root, const css_rule *rules)
         if (node->kind != DOM_ELEMENT)
             continue;
 
-        /* Where the next match is linked in, per css_target. */
-        ContentNode **tails[] = {
+        ContentNode **lists[] = {
             [CSS_TARGET_ELEMENT] = &node->element.styleContentNodes,
             [CSS_TARGET_BEFORE] = &node->element.beforeContentNodes,
             [CSS_TARGET_AFTER] = &node->element.afterContentNodes,
@@ -138,9 +137,15 @@ bool css_rules_match(dom_node *root, const css_rule *rules)
                 return false;
             match->content = slice_ptr(rule->declarations);
             match->len = (int)slice_len(rule->declarations);
-            match->next = nullptr;
-            *tails[rule->target] = match;
-            tails[rule->target] = &match->next;
+            match->specificity = rule->specificity;
+
+            /* After every match that is weaker or equal: rules come in page
+               order, so among equals the later one ends up last, and wins. */
+            ContentNode **link = lists[rule->target];
+            while (*link && (*link)->specificity <= match->specificity)
+                link = &(*link)->next;
+            match->next = *link;
+            *link = match;
         }
     }
     return true;

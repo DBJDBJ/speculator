@@ -209,6 +209,36 @@ static size_t readSelector(const char *cur, const char *end,
     }
 }
 
+static unsigned specificityOf(size_t count, const css_part parts[static count], css_target target)
+{
+    constexpr unsigned most = 1023; /* what 10 bits hold */
+    unsigned ids = 0, classes = 0, tags = target == CSS_TARGET_ELEMENT ? 0 : 1;
+    for (size_t i = 0; i < count; i++)
+    {
+        switch (parts[i].kind)
+        {
+        case CSS_PART_ANY:
+            break;
+        case CSS_PART_TAG:
+            tags++;
+            break;
+        case CSS_PART_CLASS:
+        case CSS_PART_ATTR_PRESENT:
+        case CSS_PART_ATTR_EQUALS:
+        case CSS_PART_ROOT:
+        case CSS_PART_FIRST_CHILD:
+        case CSS_PART_LAST_CHILD:
+            classes++;
+            break;
+        case CSS_PART_ID:
+            ids++;
+            break;
+        }
+    }
+    static_assert(maxSelectorParts < most);
+    return ids << 20 | classes << 10 | tags;
+}
+
 static bool appendRule(css_rule_list *list, size_t count, const css_part parts[static count],
                        css_target target, dbj_str_slice declarations)
 {
@@ -218,6 +248,7 @@ static bool appendRule(css_rule_list *list, size_t count, const css_part parts[s
     rule->next = nullptr;
     rule->declarations = declarations;
     rule->target = target;
+    rule->specificity = specificityOf(count, parts, target);
     rule->part_count = count;
     memcpy(rule->parts, parts, count * sizeof(*parts));
 

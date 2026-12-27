@@ -282,19 +282,19 @@ void parseStyle(dom_node *tag)
         break;
     }
 
-    ContentNode *cnode = tag->element.styleContentNodes;
-    while (cnode)
-    {
-        parseCSSProperties(tag, cnode->content, 0, cnode->len);
-        cnode = cnode->next;
-    }
-
-    /* Inline style="..." -- dom_attr already holds its decoded value directly, so unlike
-       the old TagNode-based code there is no raw tag text left to re-scan for it. value
-       need not be NUL-terminated: parseCSSProperties only ever reads content[ind..ind+len). */
+    /* Weakest first, each overwriting the one before: matched rules, then inline
+       style="...", then the !important ones of both, in that same order.
+       The attribute's value need not be NUL-terminated: parseCSSProperties only
+       ever reads content[ind..ind+len). */
     const dom_attr *styleAttr = dom_attr_find(tag->element.attrs, "style");
-    if (styleAttr)
-        parseCSSProperties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value));
+    for (int pass = 0; pass < 2; pass++)
+    {
+        bool important = pass == 1;
+        for (const ContentNode *rule = tag->element.styleContentNodes; rule; rule = rule->next)
+            parseCSSProperties(tag, rule->content, 0, rule->len, important);
+        if (styleAttr)
+            parseCSSProperties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value), important);
+    }
 }
 
 void parseCSS(dom_node *DOM)

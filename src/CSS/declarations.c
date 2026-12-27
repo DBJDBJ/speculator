@@ -209,7 +209,25 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
     }
 }
 
-void parseCSSProperties(dom_node *tag, const char *content, int ind, int len)
+/* If the value at content[start..end) ends in "!important", returns where the
+   value itself ends; otherwise -1. */
+static int importantValueEnd(const char *content, int start, int end)
+{
+    constexpr int wordLength = sizeof("important") - 1;
+    int cut = end - wordLength;
+    if (cut <= start || strncasecmp(content + cut, "important", wordLength))
+        return -1;
+    while (cut > start && isspace((unsigned char)content[cut - 1]))
+        cut--;
+    if (cut == start || content[cut - 1] != '!')
+        return -1;
+    cut--;
+    while (cut > start && isspace((unsigned char)content[cut - 1]))
+        cut--;
+    return cut;
+}
+
+void parseCSSProperties(dom_node *tag, const char *content, int ind, int len, bool important)
 {
     if (!tag || !content || len <= 0)
         return;
@@ -242,6 +260,12 @@ void parseCSSProperties(dom_node *tag, const char *content, int ind, int len)
             valueStart++;
         while (valueEnd > valueStart && isspace((unsigned char)content[valueEnd - 1]))
             valueEnd--;
+
+        int importantEnd = importantValueEnd(content, valueStart, valueEnd);
+        if ((importantEnd >= 0) != important)
+            continue; /* the other pass applies it */
+        if (important)
+            valueEnd = importantEnd;
 
         char key[100];
         size_t keyLength = (size_t)(keyEnd - keyStart);

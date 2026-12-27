@@ -60,6 +60,9 @@ struct css_rule
     css_rule *next;
     dbj_str_slice declarations;   /* between the braces, braces excluded */
     css_target target;
+    /* Which rule wins when two set the same property: the higher number, or the
+       later rule if equal. 10 bits each for ids, then classes, then tags. */
+    unsigned specificity;
     size_t part_count;            /* never 0 */
     css_part parts[];             /* one allocation holds the rule and its parts */
 };
@@ -80,8 +83,8 @@ typedef enum : unsigned short
 CssRulesResult css_rules_parse(size_t len, const char text[static len]);
 void css_rules_free(css_rule *rules);
 
-/* Gives every element in root's tree its matching rules, in list order.
-   False when out of memory. */
+/* Gives every element in root's tree its matching rules, weakest first: by
+   specificity, then in list order. False when out of memory. */
 bool css_rules_match(dom_node *root, const css_rule *rules);
 
 #endif

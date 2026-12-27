@@ -67,10 +67,11 @@ Diagram source: [css_selectors.drawio](css_selectors.drawio)
 
 - **Parse** turns stylesheet text into rules. Names stay slices of that text; nothing is copied.
 - **Match** compares every rule with every element. It reads a selector from its last part back to its first, because the last part names the element being styled.
+- **Order** decides which rule wins. Each rule has a specificity: ids count most, then classes, attributes and `:` parts, then tags. An element's matched rules are kept weakest first; equals stay in page order. They are applied in two passes, each ending with the element's own `style` attribute: first the normal declarations, then the `!important` ones.
 
 ## Consequences
 
-- Repeated selectors, such as `.footer`, and stylesheet order come out right as a side effect. Step 3 is left with specificity and `!important`.
+- Repeated selectors, such as `.footer`, and stylesheet order come out right as a side effect.
 - `::after` rules are matched and stored, but nothing shows until step 5 adds the `content` property.
 - Pages that rely on `@media` to match look the same as today: those blocks are not applied now either.
 - Every rule is tried on every element. That is simple, and took 0.24 s for bbc.com on 2026-12-27 (566 rules, 2863 elements, debug build), on the page-loading thread. If that becomes a problem, rules can be grouped by their last part later, without changing this design.

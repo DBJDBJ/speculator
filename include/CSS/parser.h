@@ -124,6 +124,7 @@ typedef struct dom_node dom_node;
 typedef struct ContentNode
 {
     const char* content;
+    unsigned specificity; /* css_rule's own, include/CSS/selectors.h */
     int len;
     struct ContentNode* next;
 } ContentNode;

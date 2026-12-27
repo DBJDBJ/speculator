@@ -3,6 +3,8 @@
 
 #include "CSS/parser.h"
 
-void parseCSSProperties(dom_node *tag, const char *content, int start, int length);
+/* Applies the declarations in content[start..start+length) to tag's style: only the
+   !important ones, or only the others. */
+void parseCSSProperties(dom_node *tag, const char *content, int start, int length, bool important);
 
 #endif
