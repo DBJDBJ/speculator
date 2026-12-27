@@ -1,6 +1,7 @@
 #pragma once
 #include <ctype.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <string.h>
 #include <strings.h>            /* strncasecmp */
 
@@ -134,6 +135,9 @@ struct dom_node {
             /* Set by this element's own rules only; its descendants look here too:
                architecture/feasible/css_values/css_values.md. */
             css_custom_property *customProperties;
+            /* A ::before or ::after, not in the page source: made by the CSS stage
+               when a rule gives it "content". Its text is its only child. */
+            bool generated;
         } element;
         struct {                      /* DOM_TEXT */
             dbj_str_slice content;
@@ -151,6 +155,9 @@ void dom_append(dom_node *parent, dom_node *child);
 void dom_remove(dom_node *n);
 const dom_node *dom_next(const dom_node *n, const dom_node *root, int *depth);
 void dom_free(dom_node *root);
+
+/* Writes c as UTF-8; returns how many bytes that took, 1 to 4. */
+size_t dom_put_utf8(char out[static 4], uint32_t c);
 
 DBJ_MAKERESULT_DECL(Dom, dom_node *);
 typedef DomResult dom_result;          /* OK: r.ok.my_value. ERR: r.err.{code,location,message} */

@@ -200,6 +200,63 @@ const char *css_value_part_end(const char *value)
     return end;
 }
 
+/* cur is just after a backslash in a string: writes the character it stands for,
+   and returns where the string goes on. */
+static const char *readEscape(const char *cur, char out[static 4], size_t *len)
+{
+    uint32_t code = 0;
+    int digits = 0;
+    for (; digits < 6 && isxdigit((unsigned char)*cur); digits++, cur++)
+    {
+        int digit = tolower((unsigned char)*cur);
+        code = code * 16 + (uint32_t)(isdigit(digit) ? digit - '0' : digit - 'a' + 10);
+    }
+    if (digits == 0) /* an ordinary character, such as a quote */
+    {
+        out[0] = *cur;
+        *len = 1;
+        return cur + 1;
+    }
+    bool valid = code && code <= 0x10FFFF && (code < 0xD800 || code > 0xDFFF);
+    *len = dom_put_utf8(out, valid ? code : 0xFFFD);
+    return *cur == ' ' ? cur + 1 : cur; /* one space may end the digits */
+}
+
+bool css_content_read(const char *value, char out[static cssValueSize])
+{
+    size_t len = 0;
+    const char *cur = value;
+    while (*cur)
+    {
+        if (isspace((unsigned char)*cur))
+        {
+            cur++;
+            continue;
+        }
+        char quote = *cur++;
+        if (quote != '"' && quote != '\'')
+            return false;
+        while (*cur && *cur != quote)
+        {
+            char bytes[4] = {*cur};
+            size_t count = 1;
+            if (*cur == '\\' && cur[1])
+                cur = readEscape(cur + 1, bytes, &count);
+            else
+                cur++;
+            if (len + count >= cssValueSize)
+                return false;
+            memcpy(out + len, bytes, count);
+            len += count;
+        }
+        if (!*cur)
+            return false;
+        cur++;
+    }
+    out[len] = '\0';
+    return true;
+}
+
 /* ---------- lengths and calc() ---------- */
 
 /* Reads a unit and moves past it. False, not moving, if there is none it knows. */
@@ -279,6 +336,7 @@ static css_calc sumOf(double value, CSSUnit unit)
     case CSS_FIT_CONTENT:
     case CSS_MIN_CONTENT:
     case CSS_MAX_CONTENT:
+    case CSS_NUMBER:
     case CSS_CALC:
         break; /* readUnit() never gives these */
     }

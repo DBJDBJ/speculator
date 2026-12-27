@@ -190,7 +190,7 @@ void renderLayout(LayoutNode *root, Tab *tab)
             }
             if (CSSPX(ptr->tag, borderbottom))
             {
-                SDL_RenderDrawLine(renderer, r.x, r.y + r.h, r.x + r.w, r.y + r.h);
+                SDL_RenderDrawLine(renderer, r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1);
             }
             if (CSSPX(ptr->tag, borderleft))
             {

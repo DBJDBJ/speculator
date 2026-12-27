@@ -72,7 +72,7 @@ Diagram source: [css_selectors.drawio](css_selectors.drawio)
 ## Consequences
 
 - Repeated selectors, such as `.footer`, and stylesheet order come out right as a side effect.
-- `::after` rules are matched and stored, but nothing shows until step 5 adds the `content` property.
+- `::before` and `::after` become generated elements in the DOM tree, as first and last child, when their rules give a `content` text. "Copy HTML" leaves them out.
 - Pages that rely on `@media` to match look the same as today: those blocks are not applied now either.
 - Every rule is tried on every element. That is simple, and took 0.24 s for bbc.com on 2026-12-27 (566 rules, 2863 elements, debug build), on the page-loading thread. If that becomes a problem, rules can be grouped by their last part later, without changing this design.
 

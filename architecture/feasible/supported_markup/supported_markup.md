@@ -49,17 +49,17 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 7 | style | <b class="dbj_done"></b> | inline stylesheet, hidden from layout |
 | 8 | script | <b class="dbj_doing"></b> | hidden from layout; content parsing is switched off by default, on when `script_content_parsing = true` in the ini file -- parsed content is never executed |
 | 9 | div | <b class="dbj_done"></b> | generic block container |
-| 10 | p | <b class="dbj_done"></b> | 16px top/bottom margin by default |
+| 10 | p | <b class="dbj_done"></b> | 1em top/bottom margin by default |
 | 11 | span | <b class="dbj_done"></b> | inline |
-| 12 | a | <b class="dbj_done"></b> | inline, blue by default, click navigates via its `href` |
+| 12 | a | <b class="dbj_done"></b> | inline; with an `href` it is blue by default and a click navigates; the default underline is stored but not drawn yet |
 | 13 | b, strong | <b class="dbj_done"></b> | bold (weight 700), inline |
 | 14 | i, em | <b class="dbj_doing"></b> | inline only; no italic is applied -- there is no `font-style` property yet |
-| 15 | u | <b class="dbj_doing"></b> | inline only; no underline is drawn -- there is no `text-decoration` property yet |
-| 16 | h1..h6 | <b class="dbj_done"></b> | font-size and font-weight scale by level |
+| 15 | u | <b class="dbj_doing"></b> | inline only; `text-decoration` is read and stored, but no underline is drawn yet |
+| 16 | h1..h6 | <b class="dbj_done"></b> | Firefox's default size and margins for each level, all bold |
 | 17 | br | <b class="dbj_done"></b> | forces a line break in block layout |
 | 18 | hr | <b class="dbj_done"></b> | void block box: 1px background-coloured rule, 8px top/bottom margin |
-| 19 | ul, ol | <b class="dbj_doing"></b> | children render as generic blocks; no bullets or numbers |
-| 20 | li | <b class="dbj_doing"></b> | top/bottom/left padding only; no marker glyph |
+| 19 | ul, ol | <b class="dbj_doing"></b> | 1em top/bottom margin (none when nested) and 40px left padding by default; no bullets or numbers |
+| 20 | li | <b class="dbj_doing"></b> | generic block; no marker glyph |
 | 21 | table, td, th | <b class="dbj_tbd"></b> | generic blocks; no grid/cell layout |
 | 22 | tr | <b class="dbj_doing"></b> | flex-row display only, outside any real table layout |
 | 23 | img | <b class="dbj_doing"></b> | void tag; off by default, on when `render_images = true` in the ini file its `src` is fetched, decoded, and painted into the box, sized to its real pixel dimensions instead of the generic 300x150 default -- stretched to the box, no `object-fit`-style cropping |

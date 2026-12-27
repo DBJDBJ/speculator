@@ -30,7 +30,7 @@ static void layoutFlexRow(LayoutNode *root, int offX, int offY,
 
         if (node->next)
         {
-            totalWidth += CSSPX(root->tag, gap);
+            totalWidth += CSSPX(root->tag, columnGap);
         }
         node = node->next;
     }
@@ -69,7 +69,7 @@ static void layoutFlexRow(LayoutNode *root, int offX, int offY,
             maxChildH = outerH;
         offX += node->layout.w + CSSPX(node->tag, marginleft) + CSSPX(node->tag, marginright);
         if (node->next)
-            offX += CSSPX(root->tag, gap);
+            offX += CSSPX(root->tag, columnGap);
         node = node->next;
     }
 
@@ -108,7 +108,7 @@ static void layoutFlexColumn(LayoutNode *root, int offX, int offY, double y,
 
         if (node->next)
         {
-            totalHeight += CSSPX(root->tag, gap);
+            totalHeight += CSSPX(root->tag, rowGap);
         }
         node = node->next;
     }
@@ -162,7 +162,7 @@ static void layoutFlexColumn(LayoutNode *root, int offX, int offY, double y,
         BFCLayout(node, + offX, offY, &wdth, &hght, 0, 1);
         offY += node->layout.h + CSSPX(node->tag, margintop) + CSSPX(node->tag, marginbottom);
         if (node->next)
-            offY += CSSPX(root->tag, gap);
+            offY += CSSPX(root->tag, rowGap);
         node = node->next;
     }
 

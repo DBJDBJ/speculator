@@ -172,7 +172,8 @@ static int appendParsedElement(HtmlBuffer *buffer, const dom_node *node,
     if (node->kind == DOM_TEXT)
         return appendSlice(buffer, node->text.content);
 
-    if (node->element.html.enum_ == HTML_ELEMENT_STYLE || isStylesheetLink(node))
+    if (node->element.html.enum_ == HTML_ELEMENT_STYLE || isStylesheetLink(node) ||
+        node->element.generated)
         return 1;
 
     if (!appendTagStart(buffer, node))

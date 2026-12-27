@@ -33,7 +33,8 @@ double tagLengthPx(const dom_node *tag, CSSLength length, const char *property)
     else if (!strcmp(property, "fontsize"))
         basis = parentFontSize;
 
-    double fontSize = !strcmp(property, "lineheight") ? tagFontSizePx(tag) : parentFontSize;
+    /* em is this element's own font size, except where that is what is being set. */
+    double fontSize = !strcmp(property, "fontsize") ? parentFontSize : tagFontSizePx(tag);
     return cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, fontSize, 16);
 }
 
@@ -48,6 +49,7 @@ int cssLengthHasNumericValue(CSSLength length)
     case CSS_EM:
     case CSS_REM:
     case CSS_PT:
+    case CSS_NUMBER:
     case CSS_CALC:
         return 1;
     case CSS_AUTO:

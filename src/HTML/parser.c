@@ -316,6 +316,8 @@ static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancel
         case HTML_ELEMENT_EM:
         case HTML_ELEMENT_U:
         case HTML_ELEMENT_TR:
+        case HTML_ELEMENT_UL:
+        case HTML_ELEMENT_OL:
         case HTML_ELEMENT_LI:
         case HTML_ELEMENT_HR:
         case HTML_ELEMENT_SMALL:

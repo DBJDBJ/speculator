@@ -24,6 +24,10 @@ void css_custom_properties_free(css_custom_property *list);
    False for a malformed calc(), and for min(), max() and clamp(). */
 bool css_length_read(const char *value, CSSLength *out);
 
+/* Reads a "content" value made of quoted strings into out, NUL-terminated.
+   False if it is anything else, such as none, attr() or an image. */
+bool css_content_read(const char *value, char out[static cssValueSize]);
+
 /* The end of the part value starts with: parts of a value such as "0 calc(1px + 2px)"
    end at a space, or right after a ')'. */
 const char *css_value_part_end(const char *value);

@@ -32,6 +32,7 @@ typedef enum {
     CSS_FIT_CONTENT,
     CSS_MIN_CONTENT,
     CSS_MAX_CONTENT,
+    CSS_NUMBER, /* line-height only: so many times the font size */
     CSS_CALC
 } CSSUnit;
 
@@ -79,6 +80,8 @@ static inline double cssLengthToPixels(CSSLength length, double percentageBasis,
         return fontSize * length.value;
     case CSS_REM:
         return rootFontSize * length.value;
+    case CSS_NUMBER:
+        return fontSize * length.value;
     case CSS_PT:
         return length.value * 96.0 / 72.0;
     case CSS_CALC:
@@ -97,6 +100,28 @@ static inline double cssLengthToPixels(CSSLength length, double percentageBasis,
     return 0;
 }
 
+typedef enum
+{
+    JUSTIFY_START,
+    JUSTIFY_CENTER,
+    JUSTIFY_END,
+    JUSTIFY_SPACE_BETWEEN,
+    JUSTIFY_SPACE_AROUND,
+    JUSTIFY_SPACE_EVENLY
+} JustifyContent;
+
+typedef enum
+{
+    POSITION_STATIC,
+    POSITION_RELATIVE,
+    POSITION_ABSOLUTE,
+    POSITION_FIXED,
+    POSITION_STICKY
+} Position;
+
+/* minHeight, justifyContent, position, hidden, opacity, letterSpacing and underline are
+   read from the stylesheet but not used by layout or painting yet: see the later steps in
+   architecture/feasible/reference_page_target/reference_page_target.md. */
 typedef struct Styles
 {
     SDL_Color background;
@@ -113,10 +138,12 @@ typedef struct Styles
     CSSLength height;
     CSSLength maxWidth;
     CSSLength maxHeight;
+    CSSLength minHeight;
     int fitContent;
     CSSLength fontsize;
     CSSLength fontweight;
     CSSLength lineheight;
+    CSSLength letterSpacing;
     CSSLength textalign;
     CSSLength borderRadius;
     CSSLength border;
@@ -127,12 +154,17 @@ typedef struct Styles
     int zindex;
     DisplayOuter displayOuter;
     DisplayInner displayInner;
-    CSSLength gap;
+    CSSLength rowGap;
+    CSSLength columnGap;
+    JustifyContent justifyContent;
     int flexDirection;
     int flexWrap;
     int alignItems;
     char* fontfamily;
-    char* position;
+    Position position;
+    bool hidden;
+    bool underline;
+    double opacity;
 } Styles;
 
 typedef struct dom_node dom_node;

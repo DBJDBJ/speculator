@@ -137,7 +137,7 @@ static bool is_void(view name)
 
 /* ---------- entities ---------- */
 
-static size_t put_utf8(char o[static 4], uint32_t c)
+size_t dom_put_utf8(char o[static 4], uint32_t c)
 {
     if (c < 0x80)    { o[0] = (char)c; return 1; }
     if (c < 0x800)   { o[0] = (char)(0xC0 | c >> 6);
@@ -312,7 +312,7 @@ static bool dom_decode(parser *p, view raw, dbj_str_slice *out, char **owned)
             size_t      left = (size_t)(end - s);
             const char *semi = memchr(s, ';', left < longest ? left : longest);
             uint32_t    code = semi ? html_entity((view){ s + 1, (size_t)(semi - s - 1) }) : 0;
-            if (code) { n += put_utf8(buf + n, code); s = semi + 1; continue; }
+            if (code) { n += dom_put_utf8(buf + n, code); s = semi + 1; continue; }
         }
         buf[n++] = *s++;
     }

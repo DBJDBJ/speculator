@@ -60,6 +60,8 @@ typedef enum : unsigned short
     HTML_ELEMENT_EM,
     HTML_ELEMENT_U,
     HTML_ELEMENT_TR,
+    HTML_ELEMENT_UL,
+    HTML_ELEMENT_OL,
     HTML_ELEMENT_LI,
     HTML_ELEMENT_HR,
     HTML_ELEMENT_SMALL,
