@@ -31,16 +31,20 @@ static inline bool slice_is(dbj_str_slice s, const char *what) {
     return slice_len(s) == len && strncasecmp(slice_ptr(s), what, len) == 0;
 }
 
-/* Case-insensitive: is word one of the space-separated words in s? For attributes
-   that hold a list, e.g. class="menu active" or rel="preload stylesheet". */
+/* Takes the next space-separated word off the front of rest; empty when none is left. */
+static inline dbj_str_slice slice_next_word(dbj_str_slice *rest) {
+    const char *ptr = slice_ptr(*rest), *end = ptr + slice_len(*rest);
+    while (ptr < end && isspace((unsigned char)*ptr)) ptr++;
+    const char *start = ptr;
+    while (ptr < end && !isspace((unsigned char)*ptr)) ptr++;
+    *rest = slice_make((size_t)(end - ptr), ptr);
+    return slice_make((size_t)(ptr - start), start);
+}
+
+/* Case-insensitive: is word one of the words in s? E.g. rel="preload stylesheet". */
 static inline bool slice_has_word(dbj_str_slice s, const char *word) {
-    const char *ptr = slice_ptr(s), *end = ptr + slice_len(s);
-    while (ptr < end) {
-        while (ptr < end && isspace((unsigned char)*ptr)) ptr++;
-        const char *start = ptr;
-        while (ptr < end && !isspace((unsigned char)*ptr)) ptr++;
-        if (slice_is(slice_make((size_t)(ptr - start), start), word)) return true;
-    }
+    for (dbj_str_slice next = slice_next_word(&s); slice_len(next); next = slice_next_word(&s))
+        if (slice_is(next, word)) return true;
     return false;
 }
 
@@ -116,6 +120,9 @@ struct dom_node {
                parseStyle(). Each ContentNode's own ->content is borrowed from the
                stylesheet's own storage -- dom_free() frees only the list cells. */
             ContentNode  *styleContentNodes;
+            /* The same for ::before and ::after. Matched, but not drawn yet:
+               architecture/feasible/css_selectors/css_selectors.md. */
+            ContentNode  *beforeContentNodes, *afterContentNodes;
         } element;
         struct {                      /* DOM_TEXT */
             dbj_str_slice content;

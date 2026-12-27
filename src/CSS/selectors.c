@@ -1,77 +1,147 @@
-#include "HTML/dom_node.h"
-#include "CSS/parser.h"
+#include "CSS/selectors.h"
 
 #include <dbj_alloc.h>
 
-#include <stdlib.h>
+#include <string.h>
 #include <strings.h>
 
-static void addRule(dom_node *tag, const CSSBlockNode *rule, ContentNode **tail,
-                    CSSBlockNode **level)
+/* Tag and attribute names ignore case in HTML; classes, ids and attribute
+   values do not. */
+static bool sameName(dbj_str_slice one, dbj_str_slice two)
 {
-    ContentNode *style = DBJ_MALLOC(sizeof(*style));
-    if (!style)
-        return;
-    style->content = rule->content;
-    style->len = rule->length;
-    style->next = nullptr;
-    if (*tail)
-        (*tail)->next = style;
-    else
-        tag->element.styleContentNodes = style;
-    *tail = style;
-
-    for (const CSSBlockNode *child = rule->child; child; child = child->next)
-    {
-        CSSBlockNode *entry = DBJ_MALLOC(sizeof(*entry));
-        if (!entry)
-            return;
-        *entry = *child;
-        entry->next = *level;
-        *level = entry;
-    }
+    return slice_len(one) == slice_len(two) &&
+           strncasecmp(slice_ptr(one), slice_ptr(two), slice_len(one)) == 0;
 }
 
-void applyCSOMtoDOM(dom_node *DOM, CSSBlockNode *CSSOM)
+static bool sameText(dbj_str_slice one, dbj_str_slice two)
 {
-    if (!CSSOM)
-        return;
+    return slice_len(one) == slice_len(two) &&
+           memcmp(slice_ptr(one), slice_ptr(two), slice_len(one)) == 0;
+}
 
-    for (dom_node *node = DOM; node; node = node->next)
+static const dom_attr *findAttribute(const dom_node *node, dbj_str_slice name)
+{
+    for (const dom_attr *attr = node->element.attrs; attr; attr = attr->next)
+        if (sameName(attr->name, name))
+            return attr;
+    return nullptr;
+}
+
+static bool hasClass(const dom_node *node, dbj_str_slice name)
+{
+    const dom_attr *attr = dom_attr_find(node->element.attrs, "class");
+    if (!attr)
+        return false;
+    dbj_str_slice rest = attr->value;
+    for (dbj_str_slice word = slice_next_word(&rest); slice_len(word); word = slice_next_word(&rest))
+        if (sameText(word, name))
+            return true;
+    return false;
+}
+
+/* Text between elements does not count for :first-child and :last-child. */
+static bool isFirstChild(const dom_node *node)
+{
+    for (const dom_node *other = node->prev; other; other = other->prev)
+        if (other->kind == DOM_ELEMENT)
+            return false;
+    return true;
+}
+
+static bool isLastChild(const dom_node *node)
+{
+    for (const dom_node *other = node->next; other; other = other->next)
+        if (other->kind == DOM_ELEMENT)
+            return false;
+    return true;
+}
+
+static bool partMatches(const css_part *part, const dom_node *node)
+{
+    switch (part->kind)
     {
-        /* A DOM_TEXT node has no .element arm to match against -- same reasoning as
-           parseStyle()'s own kind check (src/CSS/style.c): the old TagNode-based code
-           skipped text nodes here too, just by node->name/->classes/->attr_id always
-           being null for one, not by an explicit check. */
-        ContentNode *tail = node->kind == DOM_ELEMENT ? node->element.styleContentNodes : nullptr;
-        CSSBlockNode *level = CSSOM;
+    case CSS_PART_ANY:
+        return true;
+    case CSS_PART_TAG:
+        return sameName(node->element.name, part->name);
+    case CSS_PART_CLASS:
+        return hasClass(node, part->name);
+    case CSS_PART_ID:
+    {
+        const dom_attr *attr = dom_attr_find(node->element.attrs, "id");
+        return attr && sameText(attr->value, part->name);
+    }
+    case CSS_PART_ATTR_PRESENT:
+        return findAttribute(node, part->name) != nullptr;
+    case CSS_PART_ATTR_EQUALS:
+    {
+        const dom_attr *attr = findAttribute(node, part->attr.name);
+        return attr && sameText(attr->value, part->attr.value);
+    }
+    case CSS_PART_ROOT:
+        return !node->parent;
+    case CSS_PART_FIRST_CHILD:
+        return isFirstChild(node);
+    case CSS_PART_LAST_CHILD:
+        return isLastChild(node);
+    }
+    return false;
+}
 
-        if (node->kind == DOM_ELEMENT)
+/* Does the selector made of the first count parts match node? Read last part
+   first: that one names node itself, the ones before it name its ancestors. */
+static bool partsMatch(size_t count, const css_part parts[static count], const dom_node *node)
+{
+    for (size_t i = count - 1; node && partMatches(&parts[i], node); i--)
+    {
+        if (i == 0)
+            return true;
+        switch (parts[i].join)
         {
-            const dom_attr *classAttr = dom_attr_find(node->element.attrs, "class");
-            const dom_attr *idAttr = dom_attr_find(node->element.attrs, "id");
-            for (CSSBlockNode *rule = CSSOM; rule; rule = rule->next)
-            {
-                if (rule->name && slice_is(node->element.name, rule->name))
-                    addRule(node, rule, &tail, &level);
-
-                if (classAttr && rule->name && rule->name[0] == '.' &&
-                    slice_has_word(classAttr->value, rule->name + 1))
-                    addRule(node, rule, &tail, &level);
-
-                if (idAttr && rule->name && rule->name[0] == '#' &&
-                    slice_is(idAttr->value, rule->name + 1))
-                    addRule(node, rule, &tail, &level);
-            }
-        }
-
-        applyCSOMtoDOM(node->first, level);
-
-        while (level != CSSOM)
-        {
-            CSSBlockNode *entry = level;
-            level = entry->next;
-            DBJ_FREE(entry);
+        case CSS_JOIN_SAME:
+            break;
+        case CSS_JOIN_CHILD:
+            node = node->parent;
+            break;
+        case CSS_JOIN_DESCENDANT:
+            /* Any ancestor may be the one, so each is tried with all that is left. */
+            for (node = node->parent; node; node = node->parent)
+                if (partsMatch(i, parts, node))
+                    return true;
+            return false;
         }
     }
+    return false;
+}
+
+bool css_rules_match(dom_node *root, const css_rule *rules)
+{
+    int depth = 0;
+    for (dom_node *node = root; node; node = (dom_node *)dom_next(node, root, &depth))
+    {
+        if (node->kind != DOM_ELEMENT)
+            continue;
+
+        /* Where the next match is linked in, per css_target. */
+        ContentNode **tails[] = {
+            [CSS_TARGET_ELEMENT] = &node->element.styleContentNodes,
+            [CSS_TARGET_BEFORE] = &node->element.beforeContentNodes,
+            [CSS_TARGET_AFTER] = &node->element.afterContentNodes,
+        };
+        for (const css_rule *rule = rules; rule; rule = rule->next)
+        {
+            if (!partsMatch(rule->part_count, rule->parts, node))
+                continue;
+
+            ContentNode *match = DBJ_MALLOC(sizeof(*match));
+            if (!match)
+                return false;
+            match->content = slice_ptr(rule->declarations);
+            match->len = (int)slice_len(rule->declarations);
+            match->next = nullptr;
+            *tails[rule->target] = match;
+            tails[rule->target] = &match->next;
+        }
+    }
+    return true;
 }

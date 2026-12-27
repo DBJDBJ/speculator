@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: doing
+status: done
 uid: 2026-12-27-css-selectors
 ---
 
@@ -73,7 +73,7 @@ Diagram source: [css_selectors.drawio](css_selectors.drawio)
 - Repeated selectors, such as `.footer`, and stylesheet order come out right as a side effect. Step 3 is left with specificity and `!important`.
 - `::after` rules are matched and stored, but nothing shows until step 5 adds the `content` property.
 - Pages that rely on `@media` to match look the same as today: those blocks are not applied now either.
-- Every rule is tried on every element. That is simple, but could be slow on very large pages. If it is, rules can be grouped by their last part later, without changing this design.
+- Every rule is tried on every element. That is simple, and took 0.24 s for bbc.com on 2026-12-27 (566 rules, 2863 elements, debug build), on the page-loading thread. If that becomes a problem, rules can be grouped by their last part later, without changing this design.
 
 ---
 

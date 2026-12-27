@@ -4,7 +4,7 @@
 #include "HTML/layout.h"
 
 typedef struct dom_node dom_node;
-typedef struct CSSBlockNode CSSBlockNode;
+typedef struct css_rule css_rule;
 
 typedef struct StyleNode StyleNode;
 typedef struct TabLoad TabLoad;
@@ -29,7 +29,7 @@ typedef struct Tab{
     struct Tab* prev;
     LayoutNode* hoveredElement;
     dom_node* DOM;
-    CSSBlockNode* CSOM;
+    css_rule* CSOM;
     LayoutNode* LAYOUT;
     LayoutNode* layoutAllocations;
     char** backStack;

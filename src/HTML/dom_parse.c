@@ -30,7 +30,7 @@
 #include "HTML/dom_node.h"
 #include "HTML/layout.h"        /* freeText() */
 #include <dbj_defer.h>
-#include <dbj_alloc.h>           /* DBJ_FREE: styleContentNodes is allocated with DBJ_MALLOC, by src/CSS/selectors.c */
+#include <dbj_alloc.h>           /* DBJ_FREE: matched rules are allocated with DBJ_MALLOC, by src/CSS/selectors.c */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -233,6 +233,15 @@ const dom_node *dom_next(const dom_node *n, const dom_node *root, int *depth)
     return nullptr;
 }
 
+/* ->content is borrowed from the stylesheet, not ours */
+static void free_matched_rules(ContentNode *list)
+{
+    for (ContentNode *next; list; list = next) {
+        next = list->next;
+        DBJ_FREE(list);
+    }
+}
+
 /* Frees a whole tree, without recursion, so deep nesting is safe. root must not be
    linked into another tree: its parent would keep a dangling pointer. */
 void dom_free(dom_node *root)
@@ -254,10 +263,9 @@ void dom_free(dom_node *root)
                 free(a->owned);
                 free(a);
             }
-            for (ContentNode *c = n->element.styleContentNodes, *next; c; c = next) {
-                next = c->next;
-                DBJ_FREE(c);          /* ->content is borrowed from the stylesheet, not ours */
-            }
+            free_matched_rules(n->element.styleContentNodes);
+            free_matched_rules(n->element.beforeContentNodes);
+            free_matched_rules(n->element.afterContentNodes);
             html_element_free(&n->element.html);
         }
         free(n);

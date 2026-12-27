@@ -137,7 +137,7 @@ static int isStylesheetLink(const dom_node *tag)
         return 0;
 
     const dom_attr *rel = dom_attr_find(tag->element.attrs, "rel");
-    return rel && slice_is(rel->value, "stylesheet") &&
+    return rel && slice_has_word(rel->value, "stylesheet") &&
            tag->first && tag->first->kind == DOM_TEXT;
 }
 

@@ -1,8 +1,6 @@
 #ifndef CSS_PARSER_H
 #define CSS_PARSER_H
 
-#include "CSS/utils.h"
-#include <dbj_result.h>
 #include <SDL2/SDL.h>
 #include <SDL2/SDL2_gfxPrimitives.h>
 
@@ -122,9 +120,10 @@ typedef struct Styles
 
 typedef struct dom_node dom_node;
 
+/* One matched rule's declarations, borrowed from the stylesheet text. */
 typedef struct ContentNode
 {
-    char* content;
+    const char* content;
     int len;
     struct ContentNode* next;
 } ContentNode;
@@ -135,32 +134,10 @@ typedef struct StyleNode{
     struct StyleNode* next;
 } StyleNode;
 
-typedef struct CSSBlockNode CSSBlockNode;
-typedef struct Tab Tab;
-
-/* a bare struct pointer can't be pasted into an identifier, so it is
-   given a name first. */
-typedef CSSBlockNode *CSSBlockNodePtr;
-DBJ_MAKERESULT_DECL(CSSBlockNodePtr, CSSBlockNodePtr);
-
-typedef enum : unsigned short
-{
-    CSS_PARSER_ERR_NONE = 0,
-    CSS_PARSER_ERR_NULL_SOURCE,
-    CSS_PARSER_ERR_ALLOC_FAILED,
-} CSSParserErrorCode;
-
 void parseCSS(dom_node *DOM);
 void parseStyle(dom_node *tag);
 int parseInt(char *str, int start, int end);
 void parseColor(char *str, int start, int end, int *r, int *g, int *b, int *a);
 void parseRGB(char *str, int start, int end, int *r, int *g, int *b);
-CSSBlockNodePtrResult parseFromStyle(const char *source);
-void applyCSOMtoDOM(dom_node *DOM, CSSBlockNode *CSOM);
-/* Not converted to a result type: on allocation failure this already
-   returns its best-effort partial merge rather than nullptr, so there is
-   no distinct error value to carry without changing that contract. */
-CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current);
-void freeCSS(CSSBlockNode *rules);
 
 #endif

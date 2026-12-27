@@ -2,6 +2,7 @@
 #include "HTML/dom_node.h"
 #include "HTML/utils.h"
 #include "CSS/parser.h"
+#include "CSS/selectors.h"
 #include "browser/tabs.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
@@ -23,7 +24,7 @@ void freePage(Tab *tab)
 
     dom_free(tab->DOM);
     tab->DOM = nullptr;
-    freeCSS(tab->CSOM);
+    css_rules_free(tab->CSOM);
     tab->CSOM = nullptr;
     while (tab->stylenodes)
     {
@@ -339,6 +340,32 @@ static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancel
     return true;
 }
 
+/* Overwrites every CSS comment with spaces, so nothing after this sees one.
+   A comment mark inside a quoted string is text; a string ends at its line's end. */
+static void blankComments(char *css)
+{
+    char quote = '\0';
+    for (char *p = css; *p; p++)
+    {
+        if (quote)
+        {
+            if (*p == '\\' && p[1])
+                p++;
+            else if (*p == quote || *p == '\n')
+                quote = '\0';
+        }
+        else if (*p == '"' || *p == '\'')
+            quote = *p;
+        else if (*p == '/' && p[1] == '*')
+        {
+            char *close = strstr(p + 2, "*/");
+            char *stop = close ? close + 2 : p + strlen(p);
+            memset(p, ' ', (size_t)(stop - p));
+            p = stop - 1;
+        }
+    }
+}
+
 static void applyStyles(Tab *tab, const atomic_bool *cancelled)
 {
     for (StyleNode *style = tab->stylenodes; style; style = style->next)
@@ -356,28 +383,34 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
             continue;
         memcpy(style->normalizedCSS, slice_ptr(text->text.content), len);
         style->normalizedCSS[len] = '\0';
+        blankComments(style->normalizedCSS);
         for (char *p = style->normalizedCSS; *p; p++)
         {
             if (*p == '\n' || *p == '\r' || *p == '\t')
                 *p = ' ';
         }
 
-        CSSBlockNodePtrResult rulesResult = parseFromStyle(style->normalizedCSS);
-        if (DBJ_RESULT_IS_FATAL(rulesResult))
+        CssRulesResult parsed = css_rules_parse(len, style->normalizedCSS);
+        if (DBJ_RESULT_IS_FATAL(parsed))
         {
-            DBJ_FATAL_LOG("Out of memory: applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
+            DBJ_FATAL_LOG("Out of memory: applyStyles: css_rules_parse failed: %s", parsed.err.message);
             exit(1);
         }
-        if (DBJ_RESULT_IS_ERR(rulesResult))
+
+        /* stylenodes runs last stylesheet first, so each one's rules go in front
+           of those already there: CSOM ends up in page order. */
+        css_rule_list rules = parsed.ok.my_value;
+        if (rules.last)
         {
-            DBJ_WARN_LOG("applyStyles: parseFromStyle failed: %s", rulesResult.err.message);
-            continue;
+            rules.last->next = tab->CSOM;
+            tab->CSOM = rules.first;
         }
-        CSSBlockNode *rules = rulesResult.ok.my_value;
-        defer { freeCSS(rules); }
-        tab->CSOM = insertToCSS(tab->CSOM, rules);
     }
-    applyCSOMtoDOM(tab->DOM, tab->CSOM);
+    if (!css_rules_match(tab->DOM, tab->CSOM))
+    {
+        DBJ_FATAL_LOG("Out of memory: applyStyles: css_rules_match failed");
+        exit(1);
+    }
     parseCSS(tab->DOM);
 }
 

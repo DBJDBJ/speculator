@@ -1,325 +1,282 @@
-#include "CSS/parser.h"
+#include "CSS/selectors.h"
 
-#include <dbj_defer.h>
 #include <dbj_alloc.h>
 
-#include <assert.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include <ctype.h>
 #include <string.h>
 
-static int pushGroupHead(CSSBlockNode ***heads, int *count, int *cap, CSSBlockNode *node)
+/* Longer than any sane selector; one that is longer is dropped. */
+constexpr size_t maxSelectorParts = 32;
+
+static const char *skipSpace(const char *cur, const char *end)
 {
-    if (*count >= *cap)
+    while (cur < end && isspace((unsigned char)*cur))
+        cur++;
+    return cur;
+}
+
+/* cur is at a quote: returns the matching one, or cur itself if there is none,
+   so that a stray quote cannot swallow the rest of the stylesheet. */
+static const char *closingQuote(const char *cur, const char *end)
+{
+    for (const char *ptr = cur + 1; ptr < end; ptr++)
     {
-        int newCap = *cap ? *cap * 2 : 4;
-        CSSBlockNode **grown = DBJ_REALLOC(*heads, newCap * sizeof(CSSBlockNode *));
-        if (!grown)
+        if (*ptr == '\\')
+            ptr++;
+        else if (*ptr == *cur)
+            return ptr;
+    }
+    return cur;
+}
+
+/* The first of the stop characters outside quotes, () and []; end if none. */
+static const char *findOutside(const char *cur, const char *end, const char *stops)
+{
+    int depth = 0;
+    for (; cur < end; cur++)
+    {
+        if (depth == 0 && *cur && strchr(stops, *cur))
+            return cur;
+        if (*cur == '"' || *cur == '\'')
+            cur = closingQuote(cur, end);
+        else if (*cur == '(' || *cur == '[')
+            depth++;
+        else if ((*cur == ')' || *cur == ']') && depth > 0)
+            depth--;
+    }
+    return end;
+}
+
+/* cur is just after a '{': returns its matching '}', or end if it is missing. */
+static const char *blockEnd(const char *cur, const char *end)
+{
+    int depth = 0;
+    for (; cur < end; cur++)
+    {
+        if (*cur == '"' || *cur == '\'')
+            cur = closingQuote(cur, end);
+        else if (*cur == '{')
+            depth++;
+        else if (*cur == '}' && depth-- == 0)
+            return cur;
+    }
+    return end;
+}
+
+/* Reads a name at *cur and moves past it; an empty slice if there is none. */
+static dbj_str_slice readName(const char **cur, const char *end)
+{
+    const char *start = *cur;
+    while (*cur < end && (isalnum((unsigned char)**cur) || **cur == '-' || **cur == '_' ||
+                          (unsigned char)**cur >= 0x80))
+        (*cur)++;
+    return slice_make((size_t)(*cur - start), start);
+}
+
+/* *cur is just after a '['. Only [name] and [name=value] are supported. */
+static bool readAttribute(const char **cur, const char *end, css_part *part)
+{
+    *cur = skipSpace(*cur, end);
+    dbj_str_slice name = readName(cur, end);
+    *cur = skipSpace(*cur, end);
+    if (!slice_len(name) || *cur >= end)
+        return false;
+
+    if (**cur == ']')
+    {
+        part->kind = CSS_PART_ATTR_PRESENT;
+        part->name = name;
+        (*cur)++;
+        return true;
+    }
+    if (**cur != '=')
+        return false;
+
+    *cur = skipSpace(*cur + 1, end);
+    dbj_str_slice value;
+    if (*cur < end && (**cur == '"' || **cur == '\''))
+    {
+        const char *close = closingQuote(*cur, end);
+        if (close == *cur)
+            return false;
+        value = slice_make((size_t)(close - *cur - 1), *cur + 1);
+        *cur = close + 1;
+    }
+    else
+    {
+        value = readName(cur, end);
+        if (!slice_len(value))
+            return false;
+    }
+
+    *cur = skipSpace(*cur, end);
+    if (*cur >= end || **cur != ']')
+        return false;
+    (*cur)++;
+    part->kind = CSS_PART_ATTR_EQUALS;
+    part->attr.name = name;
+    part->attr.value = value;
+    return true;
+}
+
+/* Reads one selector into parts. Returns how many it has, or 0 if the selector
+   is empty, malformed, or uses anything not supported. */
+static size_t readSelector(const char *cur, const char *end,
+                           css_part parts[static maxSelectorParts], css_target *target)
+{
+    size_t count = 0;
+    *target = CSS_TARGET_ELEMENT;
+
+    for (;;)
+    {
+        css_part part = {};
+        const char *start = cur;
+        cur = skipSpace(cur, end);
+        if (cur >= end)
+            return count;
+        if (count > 0 && cur > start)
+            part.join = CSS_JOIN_DESCENDANT;
+        if (*cur == '>')
+        {
+            if (count == 0)
+                return 0;
+            part.join = CSS_JOIN_CHILD;
+            cur = skipSpace(cur + 1, end);
+            if (cur >= end)
+                return 0;
+        }
+
+        /* Nothing may follow a pseudo-element. */
+        if (*target != CSS_TARGET_ELEMENT || count == maxSelectorParts)
             return 0;
-        *heads = grown;
-        *cap = newCap;
-    }
-    (*heads)[(*count)++] = node;
-    return 1;
-}
 
-CSSBlockNodePtrResult parseFromStyle(const char *source)
-{
-    if (!source)
-        return DBJ_RESULT_ERR(CSSBlockNodePtr, CSS_PARSER_ERR_NULL_SOURCE, __func__, "null source");
-
-    int i = 0;
-    int skip = 0;
-    int bracedepth = 0;
-    size_t len = strlen(source);
-
-    int currentWordLen = 10;
-    int currentWordIndex = 0;
-    char *currentWord = DBJ_MALLOC(currentWordLen + 1);
-    if (!currentWord)
-        return DBJ_RESULT_FATAL(CSSBlockNodePtr, CSS_PARSER_ERR_ALLOC_FAILED, __func__, "failed to allocate currentWord");
-    defer { DBJ_FREE(currentWord); }
-    currentWord[currentWordIndex] = '\0';
-
-    CSSBlockNode *list = nullptr;
-    int ok = 0;
-    defer { if (!ok) freeCSS(list); }
-    CSSBlockNode *listTail = nullptr;
-
-    int newLine = 1;
-    CSSBlockNode *lineTail = nullptr;
-
-    int currentStart = 0;
-
-    int isComment = 0;
-
-    // Comma-separated selectors (e.g. "h1, h2 {}") each need the same
-    // declaration block, so every top-level selector finalized since the
-    // last '}' is tracked here and stamped with content/length together.
-    CSSBlockNode **groupHeads = nullptr;
-    defer { DBJ_FREE(groupHeads); }
-    int groupHeadCount = 0;
-    int groupHeadCap = 0;
-    while (i <= len)
-    {
-        char cc = source[i];
-        if (cc == '\n' || cc == '\t' || (cc == ' ' && source[i + 1] == ' ') || (cc == ' ' && source[i + 1] == '{') || (i > 0 && cc == ' ' && source[i - 1] == '\n') || (i > 0 && cc == ' ' && source[i + 1] == '\n'))
+        bool startsElement = count == 0 || part.join != CSS_JOIN_SAME;
+        if (*cur == '*')
         {
-            i++;
-            continue;
+            if (!startsElement)
+                return 0;
+            part.kind = CSS_PART_ANY;
+            cur++;
         }
-
-        if (isComment)
+        else if (*cur == '.' || *cur == '#')
         {
-            if (cc == '*' && source[i + 1] == '/')
-            {
-                isComment = 0;
-                i += 2;
-                continue;
-            }
-            i++;
-            continue;
+            part.kind = *cur == '.' ? CSS_PART_CLASS : CSS_PART_ID;
+            cur++;
+            part.name = readName(&cur, end);
+            if (!slice_len(part.name))
+                return 0;
         }
-
-        if (cc == '/' && source[i + 1] == '*')
+        else if (*cur == '[')
         {
-            isComment = 1;
-            i += 2;
-            continue;
+            cur++;
+            if (!readAttribute(&cur, end, &part))
+                return 0;
         }
-
-        if (!skip && (cc == ' ' || cc == '{' || cc == ','))
+        else if (*cur == ':')
         {
-            if ((cc == ' ' || cc == ',') && !currentWordIndex)
-            {
-                if (cc == ',')
-                    newLine = 1;
-                i++;
-                continue;
-            }
-            CSSBlockNode *temp = DBJ_CALLOC(1, sizeof(CSSBlockNode));
-            currentWord[currentWordIndex] = '\0';
-            if (!temp)
-                goto failed;
-            int tempOk = 0;
-            defer { if (!tempOk) DBJ_FREE(temp); }
-            temp->name = DBJ_STRDUP(currentWord);
-            if (!temp->name)
-                goto failed;
-            tempOk = 1;
+            bool twoColons = cur + 1 < end && cur[1] == ':';
+            cur += twoColons ? 2 : 1;
+            dbj_str_slice name = readName(&cur, end);
+            bool before = slice_is(name, "before");
 
-            currentWordIndex = 0;
-            currentWord[0] = '\0';
-
-            if (!newLine)
+            if (before || slice_is(name, "after")) /* one colon is the old spelling */
             {
-                lineTail->child = temp;
-                lineTail = temp;
+                *target = before ? CSS_TARGET_BEFORE : CSS_TARGET_AFTER;
+                if (!startsElement)
+                    continue;
+                part.kind = CSS_PART_ANY; /* "::after" alone means "*::after" */
             }
+            else if (twoColons)
+                return 0;
+            else if (slice_is(name, "root"))
+                part.kind = CSS_PART_ROOT;
+            else if (slice_is(name, "first-child"))
+                part.kind = CSS_PART_FIRST_CHILD;
+            else if (slice_is(name, "last-child"))
+                part.kind = CSS_PART_LAST_CHILD;
             else
-            {
-                lineTail = temp;
-
-                if (listTail)
-                    listTail->next = temp;
-                listTail = temp;
-
-                newLine = 0;
-
-                if (!pushGroupHead(&groupHeads, &groupHeadCount, &groupHeadCap, temp))
-                    goto failed;
-            }
-
-            if (!list)
-                list = temp;
-
-            if (cc == ',')
-            {
-                newLine = 1;
-            }
-
-            if (cc == '{')
-            {
-                if (!skip)
-                {
-                    lineTail->content = (char *)(source + i + 1);
-                    skip = 1;
-                    currentStart = i;
-                    for (int g = 0; g < groupHeadCount; g++)
-                        groupHeads[g]->content = lineTail->content;
-                }
-                else
-                    bracedepth++;
-            }
-
-            i++;
-            continue;
+                return 0;
         }
-
-        if (skip && cc == '{')
+        else
         {
-            bracedepth++;
+            part.kind = CSS_PART_TAG;
+            part.name = readName(&cur, end);
+            if (!startsElement || !slice_len(part.name))
+                return 0;
         }
 
-        if (cc == '}')
-        {
-            if (skip)
-            {
-                if (bracedepth > 0)
-                {
-                    bracedepth--;
-                }
-                else
-                {
-                    skip = 0;
-                    newLine = 1;
-                    lineTail->length = i - currentStart - 1;
-                    for (int g = 0; g < groupHeadCount; g++)
-                        groupHeads[g]->length = lineTail->length;
-                    groupHeadCount = 0;
-                }
-            }
-
-            i++;
-            continue;
-        }
-
-        if (!skip)
-        {
-            if (currentWordIndex >= currentWordLen)
-            {
-                currentWordLen *= 2;
-                char *str = DBJ_REALLOC(currentWord, currentWordLen + 1);
-                if (!str)
-                    goto failed;
-                currentWord = str;
-            }
-            currentWord[currentWordIndex++] = cc;
-            currentWord[currentWordIndex] = '\0';
-        }
-
-        i++;
-        continue;
+        parts[count++] = part;
     }
-
-    ok = 1;
-    return DBJ_RESULT_OK(CSSBlockNodePtr, list);
-
-failed:
-    return DBJ_RESULT_FATAL(CSSBlockNodePtr, CSS_PARSER_ERR_ALLOC_FAILED, __func__, "failed to allocate CSS parse storage");
 }
 
-CSSBlockNode *insertToCSS(CSSBlockNode *final, CSSBlockNode *current)
+static bool appendRule(css_rule_list *list, size_t count, const css_part parts[static count],
+                       css_target target, dbj_str_slice declarations)
 {
+    css_rule *rule = DBJ_MALLOC(sizeof(*rule) + count * sizeof(*parts));
+    if (!rule)
+        return false;
+    rule->next = nullptr;
+    rule->declarations = declarations;
+    rule->target = target;
+    rule->part_count = count;
+    memcpy(rule->parts, parts, count * sizeof(*parts));
 
-    CSSBlockNode *node = current;
-
-    while (node)
-    {
-
-        CSSBlockNode *child = node;
-        CSSBlockNode *listParent = nullptr;
-        CSSBlockNode *list = final;
-
-        while (child)
-        {
-            if (child->name)
-            {
-
-                CSSBlockNode *temp = DBJ_CALLOC(1, sizeof(*temp));
-                if (!temp)
-                    return final;
-                int tempOk = 0;
-                defer { if (!tempOk) DBJ_FREE(temp); }
-                temp->name = DBJ_STRDUP(child->name);
-                if (!temp->name)
-                    return final;
-                tempOk = 1;
-                temp->length = child->length;
-                if (child->content && child->length)
-                    temp->content = child->content;
-                temp->next = nullptr;
-                temp->child = nullptr;
-
-                if (!final)
-                {
-                    final = temp;
-                    list = final;
-
-                    listParent = list;
-                    list = nullptr;
-
-                    child = child->child;
-                    continue;
-                }
-
-                if (!list)
-                {
-                    listParent->child = temp;
-                    list = temp;
-
-                    listParent = list;
-                    list = nullptr;
-
-                    child = child->child;
-                    continue;
-                }
-
-                CSSBlockNode *i = list;
-
-                int found = 0;
-                while (i->next)
-                {
-                    if (!strcasecmp(i->name, child->name))
-                    {
-                        found = 1;
-                        list = i;
-                        break;
-                    }
-                    i = i->next;
-                }
-
-                if (!strcasecmp(i->name, child->name))
-                {
-                    found = 1;
-                    list = i;
-                }
-
-                if (found)
-                {
-                    if (temp->content && temp->length)
-                    {
-                        list->content = temp->content;
-                        list->length = temp->length;
-                    }
-
-                    DBJ_FREE(temp->name);
-                    DBJ_FREE(temp);
-                    listParent = list;
-                    list = list->child;
-                }
-                else
-                {
-                    i->next = temp;
-                    listParent = temp;
-                    list = nullptr;
-                }
-            }
-            child = child->child;
-        }
-        node = node->next;
-    }
-
-    return final;
+    if (list->last)
+        list->last->next = rule;
+    else
+        list->first = rule;
+    list->last = rule;
+    return true;
 }
 
-void freeCSS(CSSBlockNode *rules)
+CssRulesResult css_rules_parse(size_t len, const char text[static len])
+{
+    css_rule_list list = {};
+    const char *cur = text;
+    const char *end = text + len;
+
+    for (;;)
+    {
+        while (cur < end && (isspace((unsigned char)*cur) || *cur == '}' || *cur == ';'))
+            cur++;
+        if (cur >= end)
+            return DBJ_RESULT_OK(CssRules, list);
+
+        bool atRule = *cur == '@';
+        const char *open = findOutside(cur, end, atRule ? ";{" : "{");
+        if (open >= end)
+            return DBJ_RESULT_OK(CssRules, list);
+        if (*open == ';') /* an @ rule with no block, such as @import */
+        {
+            cur = open + 1;
+            continue;
+        }
+
+        const char *close = blockEnd(open + 1, end);
+        dbj_str_slice declarations = slice_make((size_t)(close - open - 1), open + 1);
+        while (!atRule && cur < open)
+        {
+            const char *comma = findOutside(cur, open, ",");
+            css_part parts[maxSelectorParts];
+            css_target target;
+            size_t count = readSelector(cur, comma, parts, &target);
+            if (count && !appendRule(&list, count, parts, target, declarations))
+            {
+                css_rules_free(list.first);
+                return DBJ_RESULT_FATAL(CssRules, CSS_RULES_ERR_ALLOC_FAILED, __func__,
+                                        "failed to allocate a CSS rule");
+            }
+            cur = comma + 1;
+        }
+        cur = close < end ? close + 1 : end;
+    }
+}
+
+void css_rules_free(css_rule *rules)
 {
     while (rules)
     {
-        CSSBlockNode *next = rules->next;
-        freeCSS(rules->child);
-        DBJ_FREE(rules->name);
+        css_rule *next = rules->next;
         DBJ_FREE(rules);
         rules = next;
     }
