@@ -3,9 +3,16 @@
 #include "HTML/parser.h"
 #include "browser/tabs.h"
 #include "renderer/renderer.h"
+#include "utils/dbj_config.h"
 #include "utils/mouse.h"
 
+#include <dbj_alloc.h>
+#include <dbj_defer.h>
+
+#include <ctype.h>
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 static const dom_node *linkAround(const dom_node *tag)
 {
@@ -115,6 +122,99 @@ void drawVerticalScrollbar(const Tab *tab)
     SDL_RenderFillRect(renderer, &thumb);
 }
 
+/* Draws the svg element tag at this size. Its markup is still in the page source, but two
+   things in it are not for the svg decoder: currentColor becomes the text colour of tag, and
+   attributes without quotes, which HTML allows, get them. nullptr when it cannot be drawn. */
+static SDL_Texture *drawSvg(const dom_node *tag, int width, int height)
+{
+    static const char word[] = "currentColor";
+    constexpr size_t wordLength = sizeof(word) - 1;
+
+    const char *from = slice_ptr(tag->element.outer), *end = from + slice_len(tag->element.outer);
+    /* The colour is shorter than the word, and a=b is the shortest that gets two quotes. */
+    char *markup = DBJ_MALLOC((size_t)(end - from) * 2 + 1);
+    if (!markup)
+        return nullptr;
+    defer { DBJ_FREE(markup); }
+
+    size_t len = 0;
+    bool inTag = false, quoteAdded = false;
+    char quote = '\0';
+    while (from < end)
+    {
+        if (quoteAdded && (*from == '>' || isspace((unsigned char)*from)))
+        {
+            markup[len++] = '"';
+            quoteAdded = false;
+        }
+        if ((size_t)(end - from) >= wordLength && !strncasecmp(from, word, wordLength))
+        {
+            SDL_Color color = tag->style.color;
+            len += (size_t)snprintf(markup + len, wordLength, "#%02x%02x%02x", color.r, color.g, color.b);
+            from += wordLength;
+            continue;
+        }
+
+        char now = *from++;
+        markup[len++] = now;
+        if (quote)
+            quote = now == quote ? '\0' : quote;
+        else if (inTag && !quoteAdded && (now == '"' || now == '\''))
+            quote = now;
+        else if (now == '<' || now == '>')
+            inTag = now == '<';
+        else if (inTag && !quoteAdded && now == '=' && from < end && !strchr(" \t\r\n\"'>", *from))
+        {
+            markup[len++] = '"';
+            quoteAdded = true;
+        }
+    }
+
+    SDL_RWops *stream = SDL_RWFromConstMem(markup, (int)len);
+    if (!stream)
+        return nullptr;
+    SDL_Surface *drawn = IMG_LoadSizedSVG_RW(stream, width, height);
+    SDL_RWclose(stream);
+    if (!drawn)
+        return nullptr;
+    defer { SDL_FreeSurface(drawn); }
+    return SDL_CreateTextureFromSurface(renderer, drawn);
+}
+
+/* The picture of an img or svg, in its box r on the screen. Textures are made here, when
+   something is first painted: they need the renderer, which only the main thread uses. */
+static void renderPicture(const LayoutNode *node, SDL_Rect r)
+{
+    HtmlElement *html = &node->tag->element.html;
+    bool isSvg = html->enum_ == HTML_ELEMENT_SVG;
+    if (!dbj_config.render_images || (!isSvg && html->enum_ != HTML_ELEMENT_IMG))
+        return;
+
+    int right = (int)lround(BOXPX(node, paddingright)), bottom = (int)lround(BOXPX(node, paddingbottom));
+    int left = (int)lround(BOXPX(node, paddingleft)), top = (int)lround(BOXPX(node, paddingtop));
+    r = (SDL_Rect){r.x + left, r.y + top, r.w - left - right, r.h - top - bottom};
+    if (r.w <= 0 || r.h <= 0)
+        return;
+
+    if (isSvg && (html->svg.drawnWidth != r.w || html->svg.drawnHeight != r.h))
+    {
+        SDL_DestroyTexture(html->svg.texture);
+        html->svg.texture = drawSvg(node->tag, r.w, r.h);
+        html->svg.drawnWidth = r.w;
+        html->svg.drawnHeight = r.h;
+    }
+    if (!isSvg && html->img.surface)
+    {
+        html->img.texture = SDL_CreateTextureFromSurface(renderer, html->img.surface);
+        SDL_FreeSurface(html->img.surface);
+        html->img.surface = nullptr;
+    }
+
+    SDL_Texture *texture = isSvg ? html->svg.texture : html->img.texture;
+    if (texture)
+        SDL_RenderCopy(renderer, texture, nullptr, &r);
+}
+
 void renderLayout(LayoutNode *root, Tab *tab)
 {
     if (!root)
@@ -165,37 +265,7 @@ void renderLayout(LayoutNode *root, Tab *tab)
 
             SDL_RenderFillRect(renderer, &r);
 
-            // speculator.ini's render_images (collectImageSize/collectInlineSvgContent,
-            // src/HTML/parser.c): an <img>'s fetched "src" or an inline <svg>'s own
-            // markup, already decoded into img/svg's own surface. Lazily turned into
-            // a texture here, on first paint, the same way src/HTML/inline_layout.c
-            // already turns each word's text surface into a texture on first paint --
-            // texture creation needs the renderer, which only this, the main thread,
-            // owns. img and svg are separate union arms (each tag is only ever one
-            // kind), so which pair of fields to use is picked once, here.
-            SDL_Surface **surface = nullptr;
-            SDL_Texture **texture = nullptr;
-            if (ptr->tag->element.html.enum_ == HTML_ELEMENT_IMG)
-            {
-                surface = &ptr->tag->element.html.img.surface;
-                texture = &ptr->tag->element.html.img.texture;
-            }
-            else if (ptr->tag->element.html.enum_ == HTML_ELEMENT_SVG)
-            {
-                surface = &ptr->tag->element.html.svg.surface;
-                texture = &ptr->tag->element.html.svg.texture;
-            }
-
-            if (surface && *surface)
-            {
-                *texture = SDL_CreateTextureFromSurface(renderer, *surface);
-                SDL_FreeSurface(*surface);
-                *surface = nullptr;
-            }
-            if (texture && *texture)
-            {
-                SDL_RenderCopy(renderer, *texture, nullptr, &r);
-            }
+            renderPicture(ptr, r);
 
             SDL_SetRenderDrawColor(renderer, 100, 100, 100, 100);
 

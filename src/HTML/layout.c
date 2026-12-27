@@ -150,7 +150,7 @@ static double numberAttr(const dom_node *tag, const char *name, double fallback)
     if (attr)
         memcpy(text, slice_ptr(attr->value), SDL_min(slice_len(attr->value), sizeof(text) - 1));
     double number = strtod(text, nullptr);
-    return number > 0 ? number : fallback;
+    return number > 0 && !strchr(text, '%') ? number : fallback;
 }
 
 /* Width divided by height of an svg's viewBox="left top width height"; 0 without one. */

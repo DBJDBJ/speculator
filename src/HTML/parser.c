@@ -200,32 +200,6 @@ static void collectImageSize(Tab *tab, dom_node *tag, const atomic_bool *cancell
     tag->element.html.img.surface = decoded;
 }
 
-/* speculator.ini's render_images, same flag collectImageSize checks: an inline
-   <svg>'s own markup, unlike an <img>'s fetched "src", is already sitting right
-   there in the page source -- element.outer is that element's own raw span, the
-   opening '<' through its matching '>' inclusive of every descendant, set once by
-   dom_parse() -- so SDL_image's bundled nanosvg decoder rasterizes it directly,
-   no source-text cursor and no network fetch involved. svg's box size itself
-   already comes from the element's own width/height attributes regardless of
-   this flag; this only decides whether that box also gets real content painted
-   into it, the same renderLayout()-side lazy texture conversion as
-   collectImageSize's img. */
-static void collectInlineSvgContent(dom_node *tag)
-{
-    if (!dbj_config.render_images)
-        return;
-
-    SDL_RWops *stream = SDL_RWFromConstMem(slice_ptr(tag->element.outer), (int)slice_len(tag->element.outer));
-    if (!stream)
-        return;
-
-    SDL_Surface *decoded = IMG_Load_RW(stream, 1);
-    if (!decoded)
-        return;
-
-    tag->element.html.svg.surface = decoded;
-}
-
 /* dom_raw() gives a <title> at most one child, a single text node holding
    everything between its open and close tag -- no embedded markup is possible,
    so unlike a general child walk this needs no DOM_ELEMENT/DOM_TEXT check.
@@ -290,9 +264,6 @@ static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancel
         case HTML_ELEMENT_IMG:
             collectImageSize(tab, node, cancelled);
             break;
-        case HTML_ELEMENT_SVG:
-            collectInlineSvgContent(node);
-            break;
         case HTML_ELEMENT_TITLE:
             if (!updateTitle(tab, node))
                 return false;
@@ -328,6 +299,7 @@ static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancel
         case HTML_ELEMENT_BLOCKQUOTE:
         case HTML_ELEMENT_PRE:
         case HTML_ELEMENT_CODE:
+        case HTML_ELEMENT_SVG: /* drawn when it is painted, src/renderer/layout.c */
         case HTML_ELEMENT_CANVAS:
         case HTML_ELEMENT_IFRAME:
         case HTML_ELEMENT_VIDEO:

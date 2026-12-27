@@ -1,7 +1,10 @@
 #include "CSS/style.h"
+#include "CSS/values.h"
 #include "HTML/dom_node.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
+
+#include "utils/dbj_config.h"
 
 #include <stdlib.h>
 
@@ -72,6 +75,25 @@ static void setHeading(dom_node *tag, double fontEm, double marginEm)
     tag->style.fontsize = makeCSSLength(fontEm, CSS_EM);
     tag->style.fontweight = makeCSSLength(700, CSS_PX);
     setBlockMargin(tag, marginEm);
+}
+
+/* A width or height attribute counts as a style that any rule overrides. */
+static CSSLength sizeAttr(const dom_node *tag, const char *name)
+{
+    const dom_attr *attr = dom_attr_find(tag->element.attrs, name);
+    char text[16] = {0};
+    CSSLength length;
+    if (!attr || slice_len(attr->value) >= sizeof(text))
+        return makeCSSLength(0, CSS_AUTO);
+    memcpy(text, slice_ptr(attr->value), slice_len(attr->value));
+    return css_length_read(text, &length) ? length : makeCSSLength(0, CSS_AUTO);
+}
+
+/* A frame for something that is not going to be drawn. */
+static void setPlaceholder(dom_node *tag)
+{
+    tag->style.border = makeCSSLength(1, CSS_PX);
+    tag->style.background = (SDL_Color){240, 240, 240, 255};
 }
 
 static bool isInsideList(const dom_node *tag)
@@ -267,25 +289,31 @@ void parseStyle(dom_node *tag)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
-    /* These keep width and height auto: layout knows their own size, see naturalSize() in
+    /* What these do not say about their size, layout knows: see naturalSize() in
        src/HTML/layout.c. */
     case HTML_ELEMENT_IMG:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
-        tag->style.border = makeCSSLength(1, CSS_PX);
-        tag->style.background = (SDL_Color){240, 240, 240, 255};
+        tag->style.width = sizeAttr(tag, "width");
+        tag->style.height = sizeAttr(tag, "height");
+        if (tag->element.html.img.pixelWidth == 0)
+            setPlaceholder(tag);
         break;
     case HTML_ELEMENT_SVG:
+        tag->style.displayOuter = DISPLAY_OUTER_INLINE;
+        tag->style.width = sizeAttr(tag, "width");
+        tag->style.height = sizeAttr(tag, "height");
+        if (!dbj_config.render_images)
+            setPlaceholder(tag);
+        break;
     case HTML_ELEMENT_CANVAS:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
-        tag->style.border = makeCSSLength(1, CSS_PX);
-        tag->style.background = (SDL_Color){240, 240, 240, 255};
+        setPlaceholder(tag);
         break;
     case HTML_ELEMENT_IFRAME:
     case HTML_ELEMENT_VIDEO:
     case HTML_ELEMENT_AUDIO:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
-        tag->style.border = makeCSSLength(1, CSS_PX);
-        tag->style.background = (SDL_Color){240, 240, 240, 255};
+        setPlaceholder(tag);
         break;
     case HTML_ELEMENT_LINK:
     case HTML_ELEMENT_HTML:

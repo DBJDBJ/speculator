@@ -91,9 +91,10 @@ static_assert(sizeof(HtmlElementEnum) == sizeof(unsigned short),
               "architecture/feasible/html_element/html_element.md assumes unsigned short");
 
 /* kind plus a payload arm only for kinds that carry data beyond their
-   identity: img and svg (the real decoded content and pixel size, filled in
-   by dom_node.h's own post-parse image pass -- see dom_parse.c's "AFTER THE
-   PARSE, IN THIS ORDER" note) and canvas (its own width/height attributes).
+   identity: img (the real decoded content and pixel size, filled in by
+   dom_node.h's own post-parse image pass -- see dom_parse.c's "AFTER THE
+   PARSE, IN THIS ORDER" note), svg (its picture, drawn when it is first
+   painted) and canvas (its own width/height attributes).
    Every other kind carries no payload -- UNKNOWN and the rest are pure
    identity. */
 typedef struct HtmlElement
@@ -110,9 +111,8 @@ typedef struct HtmlElement
         } img;
         struct
         {
-            int pixelWidth;
-            int pixelHeight;
-            SDL_Surface *surface;
+            int drawnWidth; /* the size texture was drawn at; 0 before the first time */
+            int drawnHeight;
             SDL_Texture *texture;
         } svg;
         struct

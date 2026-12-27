@@ -71,7 +71,6 @@ static inline void html_element_free(HtmlElement *e) {
         SDL_FreeSurface(e->img.surface);
         SDL_DestroyTexture(e->img.texture);
     } else if (e->enum_ == HTML_ELEMENT_SVG) {
-        SDL_FreeSurface(e->svg.surface);
         SDL_DestroyTexture(e->svg.texture);
     }
 }
