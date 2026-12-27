@@ -26,10 +26,7 @@ make run      # parses sample.html and prints the tree
 | `dom_node.h` | the node, its attributes, and placeholders for `Styles` and `HtmlElement` |
 | `dom_parse.c` | the parser, the tree functions, and a demo `main()` |
 | `sample.html` | the test page |
-| `simple/` | the earlier version, which built a separate `html_node` tree |
 | `dom_node_discussion/` | how `dom_node` was arrived at |
-
-`lib/` and `tlsf/` are not used by this build.
 
 ## Use it from a program
 
