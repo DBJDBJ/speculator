@@ -48,6 +48,7 @@ int cssLengthHasNumericValue(CSSLength length)
     case CSS_EM:
     case CSS_REM:
     case CSS_PT:
+    case CSS_CALC:
         return 1;
     case CSS_AUTO:
     case CSS_FIT_CONTENT:

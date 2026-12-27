@@ -282,18 +282,21 @@ void parseStyle(dom_node *tag)
         break;
     }
 
-    /* Weakest first, each overwriting the one before: matched rules, then inline
-       style="...", then the !important ones of both, in that same order.
+    /* Custom properties first, since any other declaration may use them in a var().
+       Within each kind weakest first, each overwriting the one before: matched rules,
+       then inline style="...", then the !important ones of both, in that same order.
        The attribute's value need not be NUL-terminated: parseCSSProperties only
        ever reads content[ind..ind+len). */
+    static const css_pass passes[] = {
+        {.custom = true, .important = false}, {.custom = true, .important = true},
+        {.custom = false, .important = false}, {.custom = false, .important = true}};
     const dom_attr *styleAttr = dom_attr_find(tag->element.attrs, "style");
-    for (int pass = 0; pass < 2; pass++)
+    for (size_t i = 0; i < sizeof(passes) / sizeof(*passes); i++)
     {
-        bool important = pass == 1;
         for (const ContentNode *rule = tag->element.styleContentNodes; rule; rule = rule->next)
-            parseCSSProperties(tag, rule->content, 0, rule->len, important);
+            parseCSSProperties(tag, rule->content, 0, rule->len, passes[i]);
         if (styleAttr)
-            parseCSSProperties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value), important);
+            parseCSSProperties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value), passes[i]);
     }
 }
 

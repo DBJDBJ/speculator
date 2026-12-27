@@ -31,17 +31,29 @@ typedef enum {
     CSS_PT,
     CSS_FIT_CONTENT,
     CSS_MIN_CONTENT,
-    CSS_MAX_CONTENT
+    CSS_MAX_CONTENT,
+    CSS_CALC
 } CSSUnit;
 
+/* What a calc() comes to: this many of each unit, added up. */
+typedef struct css_calc
+{
+    float px, percent, vw, vh, em, rem;
+} css_calc;
+
+/* Tagged by unit: calc for CSS_CALC, value for all the others. */
 typedef struct CSSLength{
-    double value;
     CSSUnit unit;
+    union
+    {
+        double value;
+        css_calc calc;
+    };
 } CSSLength;
 
 static inline CSSLength makeCSSLength(double value, CSSUnit unit)
 {
-    return (CSSLength){value, unit};
+    return (CSSLength){.unit = unit, .value = value};
 }
 
 static inline int cssLengthIsAuto(CSSLength length)
@@ -69,6 +81,13 @@ static inline double cssLengthToPixels(CSSLength length, double percentageBasis,
         return rootFontSize * length.value;
     case CSS_PT:
         return length.value * 96.0 / 72.0;
+    case CSS_CALC:
+        return length.calc.px +
+               percentageBasis * length.calc.percent / 100.0 +
+               viewportWidth * length.calc.vw / 100.0 +
+               viewportHeight * length.calc.vh / 100.0 +
+               fontSize * length.calc.em +
+               rootFontSize * length.calc.rem;
     case CSS_AUTO:
     case CSS_FIT_CONTENT:
     case CSS_MIN_CONTENT:
@@ -82,12 +101,10 @@ typedef struct Styles
 {
     SDL_Color background;
     SDL_Color color;
-    CSSLength margin;
     CSSLength marginleft;
     CSSLength marginright;
     CSSLength margintop;
     CSSLength marginbottom;
-    CSSLength padding;
     CSSLength paddingleft;
     CSSLength paddingright;
     CSSLength paddingtop;

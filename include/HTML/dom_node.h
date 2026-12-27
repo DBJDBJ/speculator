@@ -98,6 +98,14 @@ static inline const dom_attr *dom_attr_find(const dom_attr *attrs, const char *n
     return nullptr;
 }
 
+/* One "--name: value" a rule sets on an element. Both slices are borrowed, from the
+   stylesheet text or the element's own style attribute. */
+typedef struct css_custom_property css_custom_property;
+struct css_custom_property {
+    dbj_str_slice        name, value;
+    css_custom_property *next;
+};
+
 typedef struct dom_node dom_node;
 struct dom_node {
     dom_kind  kind;
@@ -123,6 +131,9 @@ struct dom_node {
             /* The same for ::before and ::after. Matched, but not drawn yet:
                architecture/feasible/css_selectors/css_selectors.md. */
             ContentNode  *beforeContentNodes, *afterContentNodes;
+            /* Set by this element's own rules only; its descendants look here too:
+               architecture/feasible/css_values/css_values.md. */
+            css_custom_property *customProperties;
         } element;
         struct {                      /* DOM_TEXT */
             dbj_str_slice content;

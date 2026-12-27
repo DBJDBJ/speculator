@@ -30,6 +30,7 @@
 #include "HTML/dom_node.h"
 #include "HTML/layout.h"        /* freeText() */
 #include <dbj_defer.h>
+#include "CSS/values.h"          /* css_custom_properties_free() */
 #include <dbj_alloc.h>           /* DBJ_FREE: matched rules are allocated with DBJ_MALLOC, by src/CSS/selectors.c */
 #include <stdint.h>
 #include <stdio.h>
@@ -266,6 +267,7 @@ void dom_free(dom_node *root)
             free_matched_rules(n->element.styleContentNodes);
             free_matched_rules(n->element.beforeContentNodes);
             free_matched_rules(n->element.afterContentNodes);
+            css_custom_properties_free(n->element.customProperties);
             html_element_free(&n->element.html);
         }
         free(n);

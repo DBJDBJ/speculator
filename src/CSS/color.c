@@ -81,7 +81,7 @@ void parseRGB(char *str, int start, int end, int *r, int *g, int *b)
     int i = start;
     int values[10] = {0};
     int ind = -1;
-    int dirty = 0;
+    int dirty = 1; /* what comes before the first digit is not a value */
     int lastInd = i;
     while (i < end && ind < 3)
     {

@@ -1,0 +1,423 @@
+#include "CSS/values.h"
+
+#include <dbj_alloc.h>
+
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+/* ---------- custom properties and var() ---------- */
+
+/* Names are case-sensitive: --Gap is not --gap. */
+static css_custom_property *findOwn(const dom_node *tag, dbj_str_slice name)
+{
+    for (css_custom_property *prop = tag->element.customProperties; prop; prop = prop->next)
+        if (slice_len(prop->name) == slice_len(name) &&
+            memcmp(slice_ptr(prop->name), slice_ptr(name), slice_len(name)) == 0)
+            return prop;
+    return nullptr;
+}
+
+bool css_custom_property_set(dom_node *tag, dbj_str_slice name, dbj_str_slice value)
+{
+    css_custom_property *prop = findOwn(tag, name);
+    if (!prop)
+    {
+        prop = DBJ_MALLOC(sizeof(*prop));
+        if (!prop)
+            return false;
+        prop->name = name;
+        prop->next = tag->element.customProperties;
+        tag->element.customProperties = prop;
+    }
+    prop->value = value;
+    return true;
+}
+
+void css_custom_properties_free(css_custom_property *list)
+{
+    while (list)
+    {
+        css_custom_property *next = list->next;
+        DBJ_FREE(list);
+        list = next;
+    }
+}
+
+typedef struct expansion
+{
+    char *out;
+    size_t len;
+    int varsLeft; /* a short stylesheet can nest var()s into millions of them */
+} expansion;
+
+static bool emit(expansion *to, size_t len, const char text[static len])
+{
+    if (len >= cssValueSize - to->len)
+        return false;
+    memcpy(to->out + to->len, text, len);
+    to->len += len;
+    return true;
+}
+
+static dbj_str_slice trimmed(const char *start, const char *end)
+{
+    while (start < end && isspace((unsigned char)*start))
+        start++;
+    while (end > start && isspace((unsigned char)end[-1]))
+        end--;
+    return slice_make((size_t)(end - start), start);
+}
+
+/* cur is at a quote: just past the matching one, or past cur if there is none. */
+static const char *skipQuoted(const char *cur, const char *end)
+{
+    for (const char *ptr = cur + 1; ptr < end; ptr++)
+    {
+        if (*ptr == '\\')
+            ptr++;
+        else if (*ptr == *cur)
+            return ptr + 1;
+    }
+    return cur + 1;
+}
+
+/* cur is just after a '(': its matching ')', or nullptr. */
+static const char *closingParen(const char *cur, const char *end)
+{
+    int depth = 0;
+    while (cur < end)
+    {
+        if (*cur == '"' || *cur == '\'')
+        {
+            cur = skipQuoted(cur, end);
+            continue;
+        }
+        if (*cur == '(')
+            depth++;
+        else if (*cur == ')' && depth-- == 0)
+            return cur;
+        cur++;
+    }
+    return nullptr;
+}
+
+static bool isNameChar(char value)
+{
+    return isalnum((unsigned char)value) || value == '-' || value == '_' || (unsigned char)value >= 0x80;
+}
+
+static bool expandInto(expansion *to, const dom_node *tag, dbj_str_slice value, int depth);
+
+/* inside is what is between the brackets of var(). */
+static bool expandVar(expansion *to, const dom_node *tag, dbj_str_slice inside, int depth)
+{
+    constexpr int maxDepth = 16; /* also what stops --a: var(--a) */
+    if (depth >= maxDepth || to->varsLeft-- <= 0)
+        return false;
+
+    const char *start = slice_ptr(inside), *end = start + slice_len(inside);
+    const char *comma = memchr(start, ',', slice_len(inside));
+    dbj_str_slice name = trimmed(start, comma ? comma : end);
+
+    size_t before = to->len;
+    for (const dom_node *node = tag; node; node = node->parent)
+    {
+        const css_custom_property *prop = findOwn(node, name);
+        if (!prop)
+            continue;
+        /* A var() inside it is looked up from the element it was set on. */
+        if (expandInto(to, node, prop->value, depth + 1))
+            return true;
+        to->len = before;
+        break;
+    }
+    return comma && expandInto(to, tag, trimmed(comma + 1, end), depth + 1);
+}
+
+static bool expandInto(expansion *to, const dom_node *tag, dbj_str_slice value, int depth)
+{
+    const char *start = slice_ptr(value), *end = start + slice_len(value);
+    const char *cur = start;
+    while (cur < end)
+    {
+        if (*cur == '"' || *cur == '\'')
+        {
+            const char *next = skipQuoted(cur, end);
+            if (!emit(to, (size_t)(next - cur), cur))
+                return false;
+            cur = next;
+            continue;
+        }
+        bool isVar = end - cur > 4 && !strncasecmp(cur, "var(", 4) &&
+                     (cur == start || !isNameChar(cur[-1]));
+        if (!isVar)
+        {
+            if (!emit(to, 1, cur))
+                return false;
+            cur++;
+            continue;
+        }
+
+        const char *inside = cur + 4;
+        const char *close = closingParen(inside, end);
+        /* The spaces keep "var(--gap)0" two values, not one longer number. */
+        if (!close || !emit(to, 1, " ") ||
+            !expandVar(to, tag, slice_make((size_t)(close - inside), inside), depth) ||
+            !emit(to, 1, " "))
+            return false;
+        cur = close + 1;
+    }
+    return true;
+}
+
+bool css_value_expand(const dom_node *tag, dbj_str_slice value, char out[static cssValueSize])
+{
+    expansion to = {.out = out, .varsLeft = 256};
+    if (!expandInto(&to, tag, value, 0))
+        return false;
+
+    dbj_str_slice text = trimmed(out, out + to.len);
+    memmove(out, slice_ptr(text), slice_len(text));
+    out[slice_len(text)] = '\0';
+    return true;
+}
+
+const char *css_value_part_end(const char *value)
+{
+    const char *end = value + strlen(value);
+    for (const char *cur = value; cur < end; cur++)
+    {
+        if (isspace((unsigned char)*cur))
+            return cur;
+        if (*cur == '(')
+        {
+            const char *close = closingParen(cur + 1, end);
+            return close ? close + 1 : end;
+        }
+    }
+    return end;
+}
+
+/* ---------- lengths and calc() ---------- */
+
+/* Reads a unit and moves past it. False, not moving, if there is none it knows. */
+static bool readUnit(const char **cur, CSSUnit *unit)
+{
+    static const struct { const char *name; CSSUnit unit; } units[] = {
+        {"px", CSS_PX}, {"vw", CSS_VW}, {"vh", CSS_VH}, {"rem", CSS_REM},
+        {"em", CSS_EM}, {"pt", CSS_PT}, {"%", CSS_PERCENT}};
+    for (size_t i = 0; i < sizeof(units) / sizeof(*units); i++)
+    {
+        size_t len = strlen(units[i].name);
+        if (!strncasecmp(*cur, units[i].name, len))
+        {
+            *cur += len;
+            *unit = units[i].unit;
+            return true;
+        }
+    }
+    return false;
+}
+
+static void skipSpace(const char **cur)
+{
+    while (isspace((unsigned char)**cur))
+        (*cur)++;
+}
+
+/* A number, such as the 2 in calc(1px * 2), or a sum of lengths. */
+typedef struct calc_term
+{
+    bool isNumber;
+    union
+    {
+        double number;
+        css_calc sum;
+    };
+} calc_term;
+
+static bool readSum(const char **cur, calc_term *out);
+
+static css_calc scaled(css_calc sum, double by)
+{
+    return (css_calc){
+        .px = (float)(sum.px * by), .percent = (float)(sum.percent * by),
+        .vw = (float)(sum.vw * by), .vh = (float)(sum.vh * by),
+        .em = (float)(sum.em * by), .rem = (float)(sum.rem * by)};
+}
+
+static css_calc added(css_calc one, css_calc two)
+{
+    return (css_calc){
+        .px = one.px + two.px, .percent = one.percent + two.percent,
+        .vw = one.vw + two.vw, .vh = one.vh + two.vh,
+        .em = one.em + two.em, .rem = one.rem + two.rem};
+}
+
+static css_calc sumOf(double value, CSSUnit unit)
+{
+    float amount = (float)value;
+    switch (unit)
+    {
+    case CSS_PX:
+        return (css_calc){.px = amount};
+    case CSS_PERCENT:
+        return (css_calc){.percent = amount};
+    case CSS_VW:
+        return (css_calc){.vw = amount};
+    case CSS_VH:
+        return (css_calc){.vh = amount};
+    case CSS_EM:
+        return (css_calc){.em = amount};
+    case CSS_REM:
+        return (css_calc){.rem = amount};
+    case CSS_PT:
+        return (css_calc){.px = (float)(value * 96.0 / 72.0)};
+    case CSS_AUTO:
+    case CSS_FIT_CONTENT:
+    case CSS_MIN_CONTENT:
+    case CSS_MAX_CONTENT:
+    case CSS_CALC:
+        break; /* readUnit() never gives these */
+    }
+    return (css_calc){};
+}
+
+/* A bracketed sum, a nested calc(), or a number with or without a unit. */
+static bool readFactor(const char **cur, calc_term *out)
+{
+    skipSpace(cur);
+    if (!strncasecmp(*cur, "calc(", 5))
+        *cur += 4;
+    if (**cur == '(')
+    {
+        (*cur)++;
+        if (!readSum(cur, out))
+            return false;
+        skipSpace(cur);
+        if (**cur != ')')
+            return false;
+        (*cur)++;
+        return true;
+    }
+
+    /* strtod() also takes "inf", "nan" and hexadecimal; CSS does not. */
+    const char *digits = *cur + (**cur == '+' || **cur == '-');
+    if ((!isdigit((unsigned char)digits[0]) && digits[0] != '.') || tolower((unsigned char)digits[1]) == 'x')
+        return false;
+    char *end;
+    double value = strtod(*cur, &end);
+    if (end == *cur)
+        return false;
+    *cur = end;
+
+    CSSUnit unit;
+    if (readUnit(cur, &unit))
+        *out = (calc_term){.isNumber = false, .sum = sumOf(value, unit)};
+    else
+        *out = (calc_term){.isNumber = true, .number = value};
+    return !isNameChar(**cur); /* an unknown unit */
+}
+
+static bool readProduct(const char **cur, calc_term *out)
+{
+    if (!readFactor(cur, out))
+        return false;
+    for (;;)
+    {
+        skipSpace(cur);
+        char sign = **cur;
+        if (sign != '*' && sign != '/')
+            return true;
+        (*cur)++;
+
+        calc_term right;
+        if (!readFactor(cur, &right))
+            return false;
+        if (sign == '/')
+        {
+            if (!right.isNumber || right.number == 0)
+                return false;
+            right.number = 1 / right.number;
+        }
+
+        if (out->isNumber && right.isNumber)
+            out->number *= right.number;
+        else if (right.isNumber)
+            out->sum = scaled(out->sum, right.number);
+        else if (out->isNumber)
+            *out = (calc_term){.isNumber = false, .sum = scaled(right.sum, out->number)};
+        else
+            return false; /* a length times a length */
+    }
+}
+
+static bool readSum(const char **cur, calc_term *out)
+{
+    if (!readProduct(cur, out))
+        return false;
+    for (;;)
+    {
+        skipSpace(cur);
+        char sign = **cur;
+        if (sign != '+' && sign != '-')
+            return true;
+        /* CSS wants a space on both sides: "1px -2px" is not a subtraction. */
+        if (!isspace((unsigned char)(*cur)[-1]) || !isspace((unsigned char)(*cur)[1]))
+            return false;
+        (*cur)++;
+
+        calc_term right;
+        if (!readProduct(cur, &right) || right.isNumber != out->isNumber)
+            return false;
+        double by = sign == '-' ? -1 : 1;
+        if (out->isNumber)
+            out->number += by * right.number;
+        else
+            out->sum = added(out->sum, scaled(right.sum, by));
+    }
+}
+
+bool css_length_read(const char *value, CSSLength *out)
+{
+    skipSpace(&value);
+
+    static const struct { const char *name; CSSUnit unit; } keywords[] = {
+        {"auto", CSS_AUTO}, {"fit-content", CSS_FIT_CONTENT},
+        {"min-content", CSS_MIN_CONTENT}, {"max-content", CSS_MAX_CONTENT}};
+    for (size_t i = 0; i < sizeof(keywords) / sizeof(*keywords); i++)
+    {
+        if (!strcasecmp(value, keywords[i].name))
+        {
+            *out = makeCSSLength(0, keywords[i].unit);
+            return true;
+        }
+    }
+
+    if (!strncasecmp(value, "min(", 4) || !strncasecmp(value, "max(", 4) || !strncasecmp(value, "clamp(", 6))
+        return false;
+    if (!strncasecmp(value, "calc(", 5))
+    {
+        calc_term term;
+        if (!readFactor(&value, &term))
+            return false;
+        *out = term.isNumber ? makeCSSLength(term.number, CSS_PX)
+                             : (CSSLength){.unit = CSS_CALC, .calc = term.sum};
+        return true;
+    }
+
+    char *end;
+    double amount = strtod(value, &end);
+    if (end == value)
+    {
+        *out = makeCSSLength(0, CSS_AUTO);
+        return true;
+    }
+    const char *cur = end;
+    CSSUnit unit = CSS_PX;
+    readUnit(&cur, &unit);
+    *out = makeCSSLength(amount, unit);
+    return true;
+}

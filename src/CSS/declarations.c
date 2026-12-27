@@ -1,51 +1,16 @@
 #include "CSS/style.h"
+#include "CSS/values.h"
 #include "HTML/dom_node.h"
+#include "utils/dbj_browser_log.h"
 
 #include <ctype.h>
 #include <stdlib.h>
+#include <string.h>
 #include <strings.h>
 
-static CSSLength parseCSSLength(const char *value)
-{
-    while (isspace((unsigned char)*value))
-        value++;
-
-    if (!strcasecmp(value, "auto"))
-        return makeCSSLength(0, CSS_AUTO);
-    if (!strcasecmp(value, "fit-content"))
-        return makeCSSLength(0, CSS_FIT_CONTENT);
-    if (!strcasecmp(value, "min-content"))
-        return makeCSSLength(0, CSS_MIN_CONTENT);
-    if (!strcasecmp(value, "max-content"))
-        return makeCSSLength(0, CSS_MAX_CONTENT);
-
-    char *end;
-    double amount = strtod(value, &end);
-    if (end == value)
-        return makeCSSLength(0, CSS_AUTO);
-    while (isspace((unsigned char)*end))
-        end++;
-
-    CSSUnit unit = CSS_PX;
-    if (!strncasecmp(end, "px", 2))
-        unit = CSS_PX;
-    else if (!strncasecmp(end, "vw", 2))
-        unit = CSS_VW;
-    else if (!strncasecmp(end, "vh", 2))
-        unit = CSS_VH;
-    else if (!strncasecmp(end, "rem", 3))
-        unit = CSS_REM;
-    else if (!strncasecmp(end, "em", 2))
-        unit = CSS_EM;
-    else if (!strncasecmp(end, "pt", 2))
-        unit = CSS_PT;
-    else if (*end == '%')
-        unit = CSS_PERCENT;
-
-    return makeCSSLength(amount, unit);
-}
-
-static void applyBoxShorthand(const char *value, CSSLength *top, CSSLength *right,
+/* One to four lengths, for the sides of a box. False, setting nothing, if one of
+   them cannot be read. */
+static bool applyBoxShorthand(const char *value, CSSLength *top, CSSLength *right,
                               CSSLength *bottom, CSSLength *left)
 {
     constexpr int boxShorthandSides = 4;
@@ -55,44 +20,39 @@ static void applyBoxShorthand(const char *value, CSSLength *top, CSSLength *righ
     const char *cursor = value;
     while (*cursor && count < boxShorthandSides)
     {
-        while (isspace((unsigned char)*cursor))
+        if (isspace((unsigned char)*cursor))
+        {
             cursor++;
-        if (!*cursor)
-            break;
-        char token[128];
-        size_t length = 0;
-        while (*cursor && !isspace((unsigned char)*cursor) && length + 1 < sizeof(token))
-            token[length++] = *cursor++;
-        token[length] = '\0';
-        if (length)
-            values[count++] = parseCSSLength(token);
+            continue;
+        }
+        const char *end = css_value_part_end(cursor);
+        char part[cssValueSize];
+        size_t length = (size_t)(end - cursor);
+        if (length >= sizeof(part))
+            return false;
+        memcpy(part, cursor, length);
+        part[length] = '\0';
+        if (!css_length_read(part, &values[count]))
+            return false;
+        count++;
+        cursor = end;
     }
+    if (count == 0)
+        return false;
 
-    if (count == 1)
-        *top = *right = *bottom = *left = values[0];
-    else if (count == 2)
-    {
-        *top = *bottom = values[0];
-        *right = *left = values[1];
-    }
-    else if (count == 3)
-    {
-        *top = values[0];
-        *right = *left = values[1];
-        *bottom = values[2];
-    }
-    else if (count == boxShorthandSides)
-    {
-        *top = values[0];
-        *right = values[1];
-        *bottom = values[2];
-        *left = values[3];
-    }
+    /* A side not given is the same as the one opposite; with only one, as that one. */
+    *top = values[0];
+    *right = count > 1 ? values[1] : *top;
+    *bottom = count > 2 ? values[2] : *top;
+    *left = count > 3 ? values[3] : *right;
+    return true;
 }
 
 static void applyDeclaration(dom_node *tag, const char *key, char *value)
 {
-    CSSLength length = parseCSSLength(value);
+    CSSLength length;
+    if (!css_length_read(value, &length))
+        return;
     if (!strcasecmp(key, "width"))
     {
         tag->style.width = length;
@@ -105,11 +65,8 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
     else if (!strcasecmp(key, "max-height"))
         tag->style.maxHeight = length;
     else if (!strcasecmp(key, "margin"))
-    {
         applyBoxShorthand(value, &tag->style.margintop, &tag->style.marginright,
                           &tag->style.marginbottom, &tag->style.marginleft);
-        tag->style.margin = parseCSSLength(value);
-    }
     else if (!strcasecmp(key, "margin-top"))
         tag->style.margintop = length;
     else if (!strcasecmp(key, "margin-right"))
@@ -119,11 +76,8 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
     else if (!strcasecmp(key, "margin-left"))
         tag->style.marginleft = length;
     else if (!strcasecmp(key, "padding"))
-    {
         applyBoxShorthand(value, &tag->style.paddingtop, &tag->style.paddingright,
                           &tag->style.paddingbottom, &tag->style.paddingleft);
-        tag->style.padding = parseCSSLength(value);
-    }
     else if (!strcasecmp(key, "padding-top"))
         tag->style.paddingtop = length;
     else if (!strcasecmp(key, "padding-right"))
@@ -227,7 +181,7 @@ static int importantValueEnd(const char *content, int start, int end)
     return cut;
 }
 
-void parseCSSProperties(dom_node *tag, const char *content, int ind, int len, bool important)
+void parseCSSProperties(dom_node *tag, const char *content, int ind, int len, css_pass pass)
 {
     if (!tag || !content || len <= 0)
         return;
@@ -261,11 +215,24 @@ void parseCSSProperties(dom_node *tag, const char *content, int ind, int len, bo
         while (valueEnd > valueStart && isspace((unsigned char)content[valueEnd - 1]))
             valueEnd--;
 
+        bool custom = keyEnd - keyStart > 2 && !strncmp(content + keyStart, "--", 2);
         int importantEnd = importantValueEnd(content, valueStart, valueEnd);
-        if ((importantEnd >= 0) != important)
-            continue; /* the other pass applies it */
-        if (important)
+        if (custom != pass.custom || (importantEnd >= 0) != pass.important)
+            continue; /* another pass applies it */
+        if (pass.important)
             valueEnd = importantEnd;
+
+        dbj_str_slice valueText = slice_make((size_t)(valueEnd - valueStart), content + valueStart);
+        if (custom)
+        {
+            dbj_str_slice name = slice_make((size_t)(keyEnd - keyStart), content + keyStart);
+            if (!css_custom_property_set(tag, name, valueText))
+            {
+                DBJ_FATAL_LOG("Out of memory: parseCSSProperties: css_custom_property_set failed");
+                exit(1);
+            }
+            continue;
+        }
 
         char key[100];
         size_t keyLength = (size_t)(keyEnd - keyStart);
@@ -274,14 +241,9 @@ void parseCSSProperties(dom_node *tag, const char *content, int ind, int len, bo
         memcpy(key, content + keyStart, keyLength);
         key[keyLength] = '\0';
 
-        char value[1024];
-        size_t valueLength = (size_t)(valueEnd - valueStart);
-        if (valueLength >= sizeof(value))
-            valueLength = sizeof(value) - 1;
-        memcpy(value, content + valueStart, valueLength);
-        value[valueLength] = '\0';
-
-        applyDeclaration(tag, key, value);
+        char value[cssValueSize];
+        if (css_value_expand(tag, valueText, value))
+            applyDeclaration(tag, key, value);
 
         if (ind < end && content[ind] == ';')
             ind++;
