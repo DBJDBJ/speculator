@@ -1,5 +1,5 @@
 ---
-version: 0.2
+version: 0.3
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -14,8 +14,8 @@ status: done
 uid: 2026-12-26-wire-to-pixels-pipeline
 ---
 
-**Is the middle tree necessary? No. Browsers skip it: their parser creates DOM nodes directly from the tokens, keeping a stack of open elements. They have to, because scripts can change the DOM while the page is still being parsed.
-**
+**Is the middle tree necessary? No. Browsers skip it: their parser creates DOM nodes directly from the tokens, keeping a stack of open elements. They have to, because scripts can change the DOM while the page is still being parsed. As of
+[`to_dom_direct`'s plan](../the_plan.md), row 10, 2026-12-27, Speculator doesn't either.**
 
 <h1> Wire to pixels pipeline </h1>
 
@@ -23,7 +23,7 @@ uid: 2026-12-26-wire-to-pixels-pipeline
 - [Context](#context)
 - [Architecture](#architecture)
   - [Pipeline](#pipeline)
-- [Future State](#future-state)
+- [Previous State](#previous-state)
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
 > Diagramming tool to be used: drawio
@@ -42,7 +42,7 @@ Nothing in `src/` currently names this sequence as a single thing.
 Each stage is documented, if at all, where it lives
 ([`createDOM`](../../../../src/HTML/parser.c),
 [`buildLayout`](../../../../src/HTML/layout_tree.c),
-[`renderLayout`](../../../../src/renderer/page.c)), with no file
+[`renderLayout`](../../../../src/renderer/layout.c)), with no file
 answering "what happens, in order, from a page load to a painted
 frame" on its own. [`html_element.md`](../../html_element/html_element.md),
 [`entity_decoding.md`](../../entity_decoding/entity_decoding.md) and
@@ -52,7 +52,7 @@ stage, in detail — this AADR is the map they all sit on.
 
 ## Architecture
 
-![Seven steps run in order: network fetch, tokenize, build DOM, apply styles, build layout tree, flow, paint. Each creates or fills in the data beside it: raw bytes, a list of ItemNodes, the DOM tree of TagNodes, the layout tree of LayoutNodes, and window pixels. ItemNodes have no hierarchy, so buildDOM rebuilds it with one parent cursor. Flow runs again on its own on window resize, and paint on every frame.](current_state.drawio.png)
+![Six steps run in order: network fetch, parse, apply styles, build layout tree, flow, paint. Each creates or fills in the data beside it: raw bytes, the DOM tree of dom_nodes, the layout tree of LayoutNodes, and window pixels. dom_parse() builds the DOM tree directly from the HTML text, with no intermediate token list. Flow runs again on its own on window resize, and paint on every frame.](current_state.drawio.png)
 
 Diagram source: [current_state.drawio](current_state.drawio)
 
@@ -63,63 +63,76 @@ Diagram source: [current_state.drawio](current_state.drawio)
    - Runs on its own thread per tab; an `atomic_bool *cancelled` flag
      lets every later stage bail out early if the tab navigates away
      or closes mid-load.
-2. **Tokenize** — `tokenizeHTML()`
-   ([`src/HTML/tokenizer.c`](../../../../src/HTML/tokenizer.c)) turns the
-   raw HTML text into a flat list of `ItemNode` tokens: tag open, tag
-   close, or text.
-   - `<script>` content is the one raw-text special case
-     (`isScript`): its body is captured as one token instead of being
-     tokenized as nested tags.
-3. **Build DOM** — `buildDOM()`
-   ([`src/HTML/parser.c`](../../../../src/HTML/parser.c)) turns the token
-   list into the `TagNode` tree, `tab->DOM` — the browser's own
-   in-memory DOM for that page.
-   - Synthesizes `<html>`/`<head>`/`<body>` when the source has none
-     (a page that starts straight with `<title>` or `<p>`); a page
-     that already opens with `<!doctype>`/`<html>`/`<head>`/`<body>`
-     is untouched.
-   - Builds each node's `HtmlElement` tag here too
+2. **Parse** — `dom_parse()`
+   ([`src/HTML/dom_parse.c`](../../../../src/HTML/dom_parse.c)) builds the
+   `dom_node` tree, `tab->DOM`, directly from the HTML text — no
+   intermediate flat list of tokens, as browsers do, because scripts
+   can change the DOM while the page is still being parsed.
+   - Strict, not repaired as a browser would be: malformed markup
+     (an unclosed tag, more than one root element, ...) is a parse
+     error. `createDOM()` ([`src/HTML/parser.c`](../../../../src/HTML/parser.c))
+     turns that error into a small synthetic `<html><body>...</body></html>`
+     page via `errorPage()` ([`src/network/network.c`](../../../../src/network/network.c),
+     the same mechanism a failed fetch already used) and runs it back
+     through this same pipeline, rather than opening a separate render
+     path for failure.
+   - Builds each element's `HtmlElement` tag here too
      (`htmlElementFromName()`, see
      [`html_element.md`](../../html_element/html_element.md)), so every
-     later stage switches on `element.enum_` instead of re-deriving
-     the tag's kind from its name string.
-   - `collectStylesheet()` gathers inline `<style>` text and fetched
-     `<link rel="stylesheet">` content as it goes, ready for stage 4.
-4. **Apply styles** — `applyStyles()`/`parseStyle()`
+     later stage switches on `element.html.enum_` instead of
+     re-deriving the tag's kind from its name string.
+   - Right after a successful parse, `createDOM()`'s own
+     `collectResources()` walks the whole tree once, in document
+     order: fetching linked stylesheets and `<img>` content, decoding
+     an inline `<svg>`'s own markup (via `dom_node`'s own raw source
+     span, `element.outer` — no source-text cursor needed, since
+     `dom_parse()` already handles self-closing tags correctly), and
+     rendering the page title. One pass over the finished tree, where
+     the old tokenizer-era pipeline did the same work interleaved with
+     tokenizing, token by token.
+3. **Apply styles** — `applyStyles()`/`parseStyle()`
    ([`src/CSS/style.c`](../../../../src/CSS/style.c)) walk the built DOM
    once, cascading inherited properties (font size, colour, ...) and
    per-tag-kind defaults into each node's own `style` field.
-   - Reads the stylesheet text stage 3 already collected; nothing is
+   - Reads the stylesheet text stage 2 already collected; nothing is
      fetched here.
-5. **Build layout tree** — `buildLayout()`
+4. **Build layout tree** — `buildLayout()`
    ([`src/HTML/layout_tree.c`](../../../../src/HTML/layout_tree.c)) walks
    the now-styled DOM and builds a parallel tree, `tab->LAYOUT` — one
-   `LayoutNode` per `TagNode` ([`layout.h`](../../../../include/HTML/layout.h)),
+   `LayoutNode` per `dom_node` ([`layout.h`](../../../../include/HTML/layout.h)),
    holding box geometry and, for text, line-broken words.
-6. **Flow (box model)** — `BFCLayout()`
+5. **Flow (box model)** — `BFCLayout()`
    ([`src/HTML/layout.c`](../../../../src/HTML/layout.c)) fills in each
    `LayoutNode`'s real `x`/`y`/`w`/`h`.
-   - Runs once right after stage 5, and again on its own — without
+   - Runs once right after stage 4, and again on its own — without
      rebuilding the `LayoutNode` tree — whenever the window resizes
      ([`src/browser/events.c`](../../../../src/browser/events.c)'s resize
      handler).
-7. **Paint** — `renderLayout()`
-   ([`src/renderer/page.c`](../../../../src/renderer/page.c)) walks
+6. **Paint** — `renderLayout()`
+   ([`src/renderer/layout.c`](../../../../src/renderer/layout.c)) walks
    `tab->LAYOUT` every frame and draws it.
    - Never touches `DOM`, never rebuilds `LAYOUT` — it only paints
-     what stages 1 through 6 already produced.
+     what stages 1 through 5 already produced.
+   - Lazily turns a decoded `<img>`/`<svg>` surface into a texture on
+     first paint, the same pattern
+     [`src/HTML/inline_layout.c`](../../../../src/HTML/inline_layout.c)
+     already uses per word of text — texture creation needs the
+     renderer, which only this, the main thread, owns.
 
-## Future State
+## Previous State
 
-Confirmed feasible by [the html-to-DOM-direct POC](../html_to_dom_direct.md):
-stages 2 and 3 above — tokenize and build DOM — collapse into one. There
-is no intermediate flat list of `ItemNode` tokens; `dom_parse()` builds
-the `dom_node` tree directly from the HTML text, as browsers do, because
-scripts can change the DOM while the page is still being parsed.
+This is the pipeline [the `to_dom_direct` plan](../the_plan.md) replaced,
+rows 5 through 9, done 2026-12-27: a separate tokenize stage, and a
+`buildDOM()` that turned that flat token list into the tree (synthesizing
+`<html>`/`<head>`/`<body>` when the source had none, and gathering
+stylesheet/image/svg/title resources token by token as it went, rather
+than in one pass afterward). Kept here, unremoved, as the record of what
+was decided and why — maintenance, the longest part of a software's
+life, needs that history on hand.
 
-![Six steps run in order: network fetch, parse, apply styles, build layout tree, flow, paint. Each creates or fills in the data beside it: raw bytes, the DOM tree of dom_nodes, the layout tree of LayoutNodes, and window pixels. dom_parse() builds the DOM tree directly from the HTML text, with no intermediate token list. Flow runs again on its own on window resize, and paint on every frame.](future_state.drawio.png)
+![Seven steps run in order: network fetch, tokenize, build DOM, apply styles, build layout tree, flow, paint. Each creates or fills in the data beside it: raw bytes, a list of ItemNodes, the DOM tree of TagNodes, the layout tree of LayoutNodes, and window pixels. ItemNodes have no hierarchy, so buildDOM rebuilds it with one parent cursor. Flow runs again on its own on window resize, and paint on every frame.](previous_state.drawio.png)
 
-Diagram source: [future_state.drawio](future_state.drawio)
+Diagram source: [previous_state.drawio](previous_state.drawio)
 
 ---
 
