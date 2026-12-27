@@ -35,10 +35,14 @@ static CSSLength computedLineHeight(const dom_node *tag)
                                            WINDOW_H, fontSize, 16), CSS_PX);
 }
 
-static CSSLength computedLetterSpacing(const dom_node *tag)
+/* In pixels, so that an em stays one of tag when a child inherits it. */
+static CSSLength computedLength(const dom_node *tag, CSSLength length)
 {
+    if (cssLengthIsAuto(length))
+        return length;
+
     double fontSize = computedFontSize(tag);
-    return makeCSSLength(cssLengthToPixels(tag->style.letterSpacing, fontSize, WINDOW_W,
+    return makeCSSLength(cssLengthToPixels(length, fontSize, WINDOW_W,
                                            WINDOW_H, fontSize, 16), CSS_PX);
 }
 
@@ -51,6 +55,7 @@ Styles css_inherited_style(const dom_node *tag)
             .fontsize = makeCSSLength(16, CSS_PX),
             .lineheight = makeCSSLength(0, CSS_AUTO),
             .letterSpacing = makeCSSLength(0, CSS_PX),
+            .underlineOffset = makeCSSLength(0, CSS_AUTO),
             .textalign = makeCSSLength(0, CSS_PX)};
     return (Styles){
         .color = parent->style.color,
@@ -58,7 +63,8 @@ Styles css_inherited_style(const dom_node *tag)
         .fontweight = parent->style.fontweight,
         .fontFamily = parent->style.fontFamily,
         .lineheight = computedLineHeight(parent),
-        .letterSpacing = computedLetterSpacing(parent),
+        .letterSpacing = computedLength(parent, parent->style.letterSpacing),
+        .underlineOffset = computedLength(parent, parent->style.underlineOffset),
         .textalign = parent->style.textalign,
         .hidden = parent->style.hidden};
 }
@@ -92,8 +98,13 @@ static CSSLength sizeAttr(const dom_node *tag, const char *name)
 /* A frame for something that is not going to be drawn. */
 static void setPlaceholder(dom_node *tag)
 {
-    tag->style.border = makeCSSLength(1, CSS_PX);
+    tag->style.framed = true;
     tag->style.background = (SDL_Color){240, 240, 240, 255};
+}
+
+static void setBorder(dom_node *tag, BoxSide side, double width, SDL_Color color)
+{
+    tag->style.border[side] = (Border){makeCSSLength(width, CSS_PX), color, true, true};
 }
 
 static bool isInsideList(const dom_node *tag)
@@ -109,6 +120,8 @@ void parseStyle(dom_node *tag)
     tag->style = css_inherited_style(tag);
     tag->style.opacity = 1;
     tag->style.width = makeCSSLength(0, CSS_AUTO);
+    for (int side = 0; side < boxSides; side++)
+        tag->style.border[side].width = makeCSSLength(3, CSS_PX); /* once it is shown */
 
     tag->style.displayInner = DISPLAY_INNER_FLOW;
     tag->style.displayOuter = DISPLAY_OUTER_BLOCK;
@@ -214,11 +227,10 @@ void parseStyle(dom_node *tag)
         break;
     case HTML_ELEMENT_BUTTON:
         tag->style.borderBox = true;
-        tag->style.border = makeCSSLength(1, CSS_PX);
-        tag->style.paddingleft = makeCSSLength(6, CSS_PX);
-        tag->style.paddingtop = makeCSSLength(1, CSS_PX);
-        tag->style.paddingright = makeCSSLength(6, CSS_PX);
-        tag->style.paddingbottom = makeCSSLength(1, CSS_PX);
+        for (int side = 0; side < boxSides; side++)
+            setBorder(tag, side, 1, (SDL_Color){129, 127, 132, 255});
+        tag->style.paddingleft = tag->style.paddingright = makeCSSLength(5, CSS_PX);
+        tag->style.paddingtop = tag->style.paddingbottom = makeCSSLength(2, CSS_PX);
         tag->style.background = (SDL_Color){239, 239, 239, 255};
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW_ROOT;
@@ -252,7 +264,8 @@ void parseStyle(dom_node *tag)
     case HTML_ELEMENT_INPUT:
     case HTML_ELEMENT_SELECT:
     case HTML_ELEMENT_TEXTAREA:
-        tag->style.border = makeCSSLength(1, CSS_PX);
+        for (int side = 0; side < boxSides; side++)
+            setBorder(tag, side, 1, (SDL_Color){129, 127, 132, 255});
         tag->style.paddingleft = makeCSSLength(6, CSS_PX);
         tag->style.paddingtop = makeCSSLength(2, CSS_PX);
         tag->style.paddingright = makeCSSLength(6, CSS_PX);
@@ -266,19 +279,18 @@ void parseStyle(dom_node *tag)
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
     case HTML_ELEMENT_BLOCKQUOTE:
-        tag->style.borderleft = makeCSSLength(3, CSS_PX);
-        tag->style.paddingleft = makeCSSLength(12, CSS_PX);
+        setBorder(tag, SIDE_LEFT, 3, (SDL_Color){180, 180, 180, 255});
+        tag->style.paddingleft = makeCSSLength(9, CSS_PX);
         tag->style.margintop = makeCSSLength(16, CSS_PX);
         tag->style.marginbottom = makeCSSLength(16, CSS_PX);
         tag->style.color = (SDL_Color){90, 90, 90, 255};
         break;
     case HTML_ELEMENT_PRE:
         tag->style.background = (SDL_Color){240, 240, 240, 255};
-        tag->style.border = makeCSSLength(1, CSS_PX);
-        tag->style.paddingleft = makeCSSLength(10, CSS_PX);
-        tag->style.paddingright = makeCSSLength(10, CSS_PX);
-        tag->style.paddingtop = makeCSSLength(10, CSS_PX);
-        tag->style.paddingbottom = makeCSSLength(10, CSS_PX);
+        for (int side = 0; side < boxSides; side++)
+            setBorder(tag, side, 1, (SDL_Color){180, 180, 180, 255});
+        tag->style.paddingleft = tag->style.paddingright = makeCSSLength(9, CSS_PX);
+        tag->style.paddingtop = tag->style.paddingbottom = makeCSSLength(9, CSS_PX);
         tag->style.margintop = makeCSSLength(16, CSS_PX);
         tag->style.marginbottom = makeCSSLength(16, CSS_PX);
         break;

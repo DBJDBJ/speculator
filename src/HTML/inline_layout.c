@@ -11,15 +11,77 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The words of content, each rendered. A &nbsp; is part of its word, drawn as a space. */
-static Text *parseText(size_t len, const char content[static len], TTF_Font *font, SDL_Color fg)
+/* The font opened this much larger measures text to a fraction of a pixel; SDL_ttf itself
+   only gives whole pixels. */
+static constexpr int rulerScale = 16;
+
+/* letters with spacing after each one, which SDL_ttf cannot do by itself. Each is drawn at
+   its own fraction of a pixel, by sharing it out over two columns: rounded to whole pixels,
+   narrow spacing would look uneven. */
+static SDL_Surface *renderSpaced(TTF_Font *font, TTF_Font *ruler, char *letters, SDL_Color fg,
+                                 double spacing, double *advance)
+{
+    int width = 0, count = 0;
+    TTF_SizeUTF8(ruler, letters, &width, nullptr);
+    for (const char *at = letters; *at; at++)
+        count += (*at & 0xC0) != 0x80; /* the other bytes only continue a letter */
+    *advance = fmax((double)width / rulerScale + count * spacing, 0);
+
+    int room = (int)ceil((double)width / rulerScale + fmax(count * spacing, 0)) + 1;
+    SDL_Surface *whole = SDL_CreateRGBSurfaceWithFormat(0, room, TTF_FontHeight(font), 32, SDL_PIXELFORMAT_ARGB8888);
+    if (!whole)
+        return nullptr;
+    const Uint32 clear = (Uint32)fg.r << 16 | (Uint32)fg.g << 8 | fg.b;
+    SDL_FillRect(whole, nullptr, clear);
+
+    int done = 0;
+    for (char *from = letters, *to; *from; from = to, done++)
+    {
+        for (to = from + 1; (*to & 0xC0) == 0x80; to++)
+            ;
+        int before = 0;
+        char kept = *from;
+        *from = '\0';
+        TTF_SizeUTF8(ruler, letters, &before, nullptr);
+        *from = kept;
+
+        kept = *to;
+        *to = '\0';
+        SDL_Surface *letter = TTF_RenderUTF8_Blended(font, from, fg);
+        *to = kept;
+        if (!letter)
+            continue;
+
+        double left = fmax((double)before / rulerScale + done * spacing, 0);
+        int column = (int)left;
+        double later = left - column; /* the part that falls in the next column */
+        for (int y = 0; y < letter->h && y < whole->h; y++)
+        {
+            const Uint32 *in = (const Uint32 *)((const char *)letter->pixels + y * letter->pitch);
+            Uint32 *out = (Uint32 *)((char *)whole->pixels + y * whole->pitch);
+            for (int x = 0; x <= letter->w && column + x < whole->w; x++)
+            {
+                double alpha = (x < letter->w ? (in[x] >> 24) * (1 - later) : 0) +
+                               (x > 0 ? (in[x - 1] >> 24) * later : 0) + (out[column + x] >> 24);
+                out[column + x] = clear | (Uint32)fmin(lround(alpha), 255) << 24;
+            }
+        }
+        SDL_FreeSurface(letter);
+    }
+    return whole;
+}
+
+/* The words of content, each rendered. A &nbsp; is part of its word, drawn as a space.
+   ruler is only used, and only has to be there, when there is spacing between letters. */
+static Text *parseText(size_t len, const char content[static len], TTF_Font *font, TTF_Font *ruler,
+                       SDL_Color fg, double spacing)
 {
     /* The space keeps its fraction of a pixel, which adds up along a line. */
     static const char spaces[] = "                                ";
     int width = 0, ascent = TTF_FontAscent(font);
     TTF_SetFontHinting(font, TTF_HINTING_LIGHT_SUBPIXEL);
     TTF_SizeUTF8(font, spaces, &width, nullptr);
-    double space = (double)width / (sizeof(spaces) - 1);
+    double space = (double)width / (sizeof(spaces) - 1) + spacing;
     TTF_SetFontHinting(font, TTF_HINTING_LIGHT); /* as Firefox: letters keep their widths */
 
     Text *first = nullptr, **tail = &first;
@@ -52,13 +114,16 @@ static Text *parseText(size_t len, const char content[static len], TTF_Font *fon
         word->spaceBefore = spaced ? space : 0;
         if (used)
         {
-            word->s = TTF_RenderUTF8_Blended(font, letters, fg);
+            word->s = spacing != 0 ? renderSpaced(font, ruler, letters, fg, spacing, &word->advance)
+                                   : TTF_RenderUTF8_Blended(font, letters, fg);
             TTF_SizeUTF8(font, letters, &word->width, &word->height);
             if (word->s)
             {
                 word->width = word->s->w;
                 word->height = word->s->h;
             }
+            if (spacing == 0)
+                word->advance = word->width;
         }
         *tail = word;
         tail = &word->next;
@@ -96,26 +161,32 @@ void clearLayoutLines(LayoutNode *node)
     node->lastLine = nullptr;
 }
 
-/* The font for a run of page text, closed by the caller. Call with the SDL_ttf lock held. */
-static TTF_Font *openPageFont(const dom_node *tag)
+/* The font for a run of page text, scale times larger than its style says, closed by the
+   caller. Call with the SDL_ttf lock held. */
+static TTF_Font *openPageFont(const dom_node *tag, int scale)
 {
     double weight = tag->style.fontweight.value;
-    int size = (int)lround(CSSPX(tag, fontsize));
     TTF_Font *font = nullptr;
+    /* SDL_ttf takes whole points only. One point at this many dots per inch gives sizes such
+       as 11.2 pixels too. */
+    constexpr int point = 1;
+    unsigned dpi = (unsigned)lround(CSSPX(tag, fontsize) * 72 * scale);
+    if (!dpi)
+        return nullptr;
 
     switch (tag->style.fontFamily)
     {
     case FONT_POPPINS:
-        font = TTF_OpenFont(weight < 450   ? "assets/Poppins/Poppins-Regular.ttf"
+        font = TTF_OpenFontDPI(weight < 450   ? "assets/Poppins/Poppins-Regular.ttf"
                             : weight < 600 ? "assets/Poppins/Poppins-Medium.ttf"
-                                           : "assets/Poppins/Poppins-Bold.ttf", size);
+                                           : "assets/Poppins/Poppins-Bold.ttf", point, dpi, dpi);
         break;
     case FONT_UBUNTU:
     {
         /* One variable font file. Its named weights are chosen by the upper 16 bits of the
            face index: 3 is Regular, 4 Medium, 5 Bold. */
         long instance = weight < 450 ? 3 : weight < 600 ? 4 : 5;
-        font = TTF_OpenFontIndex("assets/Ubuntu/Ubuntu[wdth,wght].ttf", size, instance << 16);
+        font = TTF_OpenFontIndexDPI("assets/Ubuntu/Ubuntu[wdth,wght].ttf", point, instance << 16, dpi, dpi);
         break;
     }
     }
@@ -127,13 +198,18 @@ static void loadText(dom_node *tag)
     dbj_ttf_lock();
     defer { dbj_ttf_unlock(); }
 
-    TTF_Font *font = openPageFont(tag);
+    double spacing = CSSPX(tag, letterSpacing);
+    TTF_Font *font = openPageFont(tag, 1);
     if (!font)
         return;
     defer { TTF_CloseFont(font); }
+    TTF_Font *ruler = spacing != 0 ? openPageFont(tag, rulerScale) : nullptr;
+    defer { if (ruler) TTF_CloseFont(ruler); }
+    if (!ruler)
+        spacing = 0;
 
     tag->text.rendered = parseText(slice_len(tag->text.content), slice_ptr(tag->text.content),
-                                   font, tag->style.color);
+                                   font, ruler, tag->style.color, spacing);
 }
 
 /* How far something reaches above and below the baseline of its line. */
@@ -225,7 +301,7 @@ static PositionedWord *collectItems(LayoutNode *run)
                 if (!word->content[0])
                     continue;
                 PositionedWord *item = addItem(&tail, node, word);
-                item->layout.w = word->width;
+                item->layout.w = word->advance;
                 item->layout.h = word->height;
                 item->spaceBefore = space;
                 item->breakBefore = space > 0 || afterBox;

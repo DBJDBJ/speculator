@@ -55,8 +55,7 @@ static const char *physicalName(const char *key)
         {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"},
         {"margin-block-start", "margin-top"}, {"margin-block-end", "margin-bottom"},
         {"padding-inline-start", "padding-left"}, {"padding-inline-end", "padding-right"},
-        {"padding-block-start", "padding-top"}, {"padding-block-end", "padding-bottom"},
-        {"border-inline-start", "border-left"}, {"border-inline-end", "border-right"}};
+        {"padding-block-start", "padding-top"}, {"padding-block-end", "padding-bottom"}};
     for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++)
         if (!strcasecmp(key, names[i].logical))
             return names[i].physical;
@@ -93,6 +92,8 @@ static void applyInherit(dom_node *tag, const char *key)
         style->textalign = inherited.textalign;
     else if (!strcasecmp(key, "letter-spacing"))
         style->letterSpacing = inherited.letterSpacing;
+    else if (!strcasecmp(key, "text-underline-offset"))
+        style->underlineOffset = inherited.underlineOffset;
     else if (!strcasecmp(key, "visibility"))
         style->hidden = inherited.hidden;
     else if (!strcasecmp(key, "background") || !strcasecmp(key, "background-color"))
@@ -288,6 +289,88 @@ static void applyFlex(Styles *style, const char *value)
     }
 }
 
+/* One part of a border: its width, its style or its colour, whichever it reads as. */
+static void applyBorderPart(Border *border, char *part)
+{
+    static const char *const styles[] = {"solid", "dashed", "dotted", "double",
+                                         "groove", "ridge", "inset", "outset"};
+    CSSLength width;
+
+    if (!strcasecmp(part, "none") || !strcasecmp(part, "hidden"))
+        border->shown = false;
+    else if (!strcasecmp(part, "thin"))
+        border->width = makeCSSLength(1, CSS_PX);
+    else if (!strcasecmp(part, "medium"))
+        border->width = makeCSSLength(3, CSS_PX);
+    else if (!strcasecmp(part, "thick"))
+        border->width = makeCSSLength(5, CSS_PX);
+    else if (!strcasecmp(part, "currentcolor"))
+        border->colored = false;
+    else if (css_length_read(part, &width) && !cssLengthIsAuto(width))
+        border->width = width;
+    else if (readColor(part, &border->color))
+        border->colored = true;
+    else
+        for (size_t i = 0; i < sizeof(styles) / sizeof(*styles); i++)
+            if (!strcasecmp(part, styles[i]))
+                border->shown = true;
+}
+
+/* border, border-<side>, and either of them with -width, -style or -color added.
+   False when key is none of these. */
+static bool applyBorder(dom_node *tag, const char *key, const char *value)
+{
+    static const struct { const char *name; bool on[boxSides]; } groups[] = {
+        {"-top", {[SIDE_TOP] = true}}, {"-right", {[SIDE_RIGHT] = true}},
+        {"-bottom", {[SIDE_BOTTOM] = true}}, {"-left", {[SIDE_LEFT] = true}},
+        {"-inline-start", {[SIDE_LEFT] = true}}, {"-inline-end", {[SIDE_RIGHT] = true}},
+        {"-block-start", {[SIDE_TOP] = true}}, {"-block-end", {[SIDE_BOTTOM] = true}},
+        {"-inline", {[SIDE_LEFT] = true, [SIDE_RIGHT] = true}},
+        {"-block", {[SIDE_TOP] = true, [SIDE_BOTTOM] = true}},
+        {"", {true, true, true, true}}}; /* last: every key starts with it */
+    constexpr size_t wordLength = sizeof("border") - 1;
+
+    if (strncasecmp(key, "border", wordLength))
+        return false;
+    key += wordLength;
+    size_t group = 0;
+    while (strncasecmp(key, groups[group].name, strlen(groups[group].name)))
+        group++;
+    key += strlen(groups[group].name);
+    bool whole = !*key;
+    if (!whole && strcasecmp(key, "-width") && strcasecmp(key, "-style") && strcasecmp(key, "-color"))
+        return false;
+
+    /* Of one to four widths, styles or colours, which one is for which side. */
+    static const int partOf[boxSides][boxSides] = {{0, 0, 0, 0}, {0, 1, 0, 1}, {0, 1, 2, 1}, {0, 1, 2, 3}};
+    char parts[boxSides][cssValueSize];
+    int count = 0;
+    while (*(value += strspn(value, " \t\r\n")) && count < boxSides)
+    {
+        const char *end = css_value_part_end(value);
+        size_t len = (size_t)(end - value);
+        memcpy(parts[count], value, len); /* value is itself shorter than cssValueSize */
+        parts[count++][len] = '\0';
+        value = end;
+    }
+
+    for (int side = 0; side < boxSides && count; side++)
+    {
+        Border *border = &tag->style.border[side];
+        if (!groups[group].on[side])
+            continue;
+        if (!whole)
+        {
+            applyBorderPart(border, parts[partOf[count - 1][side]]);
+            continue;
+        }
+        *border = (Border){.width = makeCSSLength(3, CSS_PX)};
+        for (int i = 0; i < count; i++)
+            applyBorderPart(border, parts[i]);
+    }
+    return true;
+}
+
 static void applyDeclaration(dom_node *tag, const char *key, char *value)
 {
     key = physicalName(key);
@@ -296,6 +379,9 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
         applyInherit(tag, key);
         return;
     }
+
+    if (applyBorder(tag, key, value))
+        return;
 
     CSSLength length;
     if (!css_length_read(value, &length))
@@ -363,28 +449,6 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
     }
     else if (!strcasecmp(key, "border-radius"))
         tag->style.borderRadius = length;
-    else if (!strcasecmp(key, "border") || !strcasecmp(key, "border-top") ||
-             !strcasecmp(key, "border-right") || !strcasecmp(key, "border-bottom") ||
-             !strcasecmp(key, "border-left"))
-    {
-        bool none = !strcasecmp(value, "none") || !strcasecmp(value, "hidden");
-        if (length.unit == CSS_AUTO)
-            length = makeCSSLength(none ? 0 : 1, CSS_PX);
-        if (!strcasecmp(key, "border"))
-        {
-            tag->style.border = length;
-            tag->style.bordertop = tag->style.borderright = makeCSSLength(0, CSS_PX);
-            tag->style.borderbottom = tag->style.borderleft = makeCSSLength(0, CSS_PX);
-        }
-        else if (!strcasecmp(key, "border-top"))
-            tag->style.bordertop = length;
-        else if (!strcasecmp(key, "border-right"))
-            tag->style.borderright = length;
-        else if (!strcasecmp(key, "border-bottom"))
-            tag->style.borderbottom = length;
-        else
-            tag->style.borderleft = length;
-    }
     else if (!strcasecmp(key, "list-style") || !strcasecmp(key, "list-style-type"))
     {
         if (slice_has_word(slice_make(strlen(value), value), "none"))
@@ -441,6 +505,8 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
     }
     else if (!strcasecmp(key, "text-decoration") || !strcasecmp(key, "text-decoration-line"))
         tag->style.underline = slice_has_word(slice_make(strlen(value), value), "underline");
+    else if (!strcasecmp(key, "text-underline-offset"))
+        tag->style.underlineOffset = length;
     else if (!strcasecmp(key, "content"))
     {
         if (tag->element.generated)

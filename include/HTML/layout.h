@@ -27,6 +27,7 @@ typedef struct Text{
     char* content;
     int width;
     int height;
+    double advance;     /* what it takes up on its line: width, or more with letter-spacing */
     int ascent;         /* from the top of the picture down to the baseline */
     double spaceBefore; /* width of the white space before the word; 0 for none */
     struct Text* next;
@@ -94,5 +95,7 @@ void printLayoutTree(LayoutNode* root, int off);
 bool isOpen(const dom_node *tag);
 void freeText(Text *text);
 void renderLayout(LayoutNode *root, Tab *tab);
+/* The background of html, or else of body, behind everything. */
+void renderPageBackground(const Tab *tab);
 
 #endif

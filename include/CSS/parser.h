@@ -134,9 +134,26 @@ typedef enum
     FONT_UBUNTU
 } FontFamily;
 
-/* maxHeight, position, hidden, opacity, letterSpacing and underline are
-   read from the stylesheet but not used by layout or painting yet: see the later steps in
-   architecture/feasible/reference_page_target/reference_page_target.md. */
+typedef enum
+{
+    SIDE_TOP,
+    SIDE_RIGHT,
+    SIDE_BOTTOM,
+    SIDE_LEFT
+} BoxSide;
+
+constexpr int boxSides = 4;
+
+typedef struct
+{
+    CSSLength width; /* as written: 0 pixels are used while it is not shown */
+    SDL_Color color;
+    bool shown;      /* false for the styles none and hidden */
+    bool colored;    /* false: in the text colour of the element */
+} Border;
+
+/* maxHeight and borderRadius are read from the stylesheet but not used yet; position only
+   for what is hidden too, see addContent() in src/HTML/layout_tree.c. */
 typedef struct Styles
 {
     SDL_Color background;
@@ -162,11 +179,8 @@ typedef struct Styles
     CSSLength letterSpacing;
     CSSLength textalign;
     CSSLength borderRadius;
-    CSSLength border;
-    CSSLength bordertop;
-    CSSLength borderbottom;
-    CSSLength borderleft;
-    CSSLength borderright;
+    Border border[boxSides]; /* by BoxSide */
+    bool framed; /* gets a thin frame, taking no space, in place of what is not shown */
     int zindex;
     DisplayOuter displayOuter;
     DisplayInner displayInner;
@@ -183,6 +197,7 @@ typedef struct Styles
     Position position;
     bool hidden;
     bool underline;
+    CSSLength underlineOffset; /* below the baseline; auto: where the font says */
     bool marker; /* a summary starts with its triangle */
     double opacity;
 } Styles;

@@ -69,7 +69,7 @@ static const LayoutNode *containingBox(const LayoutNode *node)
 /* 0 while box is being measured to fit its content: its own width is not known yet. */
 double boxContentWidth(const LayoutNode *box)
 {
-    double width = box->layout.w - BOXPX(box, paddingleft) - BOXPX(box, paddingright);
+    double width = box->layout.w - boxInset(box, SIDE_LEFT) - boxInset(box, SIDE_RIGHT);
     return width > 0 ? width : 0;
 }
 
@@ -90,22 +90,50 @@ double boxLengthPx(const LayoutNode *node, CSSLength length)
                              WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
 }
 
+double borderPx(const dom_node *tag, BoxSide side)
+{
+    const Border *border = &tag->style.border[side];
+    double width = border->shown ? tagLengthPx(tag, border->width, "border") : 0;
+    return width <= 0 ? 0 : width < 1 ? 1 : floor(width);
+}
+
+double boxInset(const LayoutNode *node, BoxSide side)
+{
+    double padding = 0;
+    switch (side)
+    {
+    case SIDE_TOP:
+        padding = BOXPX(node, paddingtop);
+        break;
+    case SIDE_RIGHT:
+        padding = BOXPX(node, paddingright);
+        break;
+    case SIDE_BOTTOM:
+        padding = BOXPX(node, paddingbottom);
+        break;
+    case SIDE_LEFT:
+        padding = BOXPX(node, paddingleft);
+        break;
+    }
+    return borderPx(node->tag, side) + padding;
+}
+
 /* A width or height as written, to the size of the whole box. */
-static double wholeBox(const LayoutNode *node, double size, double padding)
+static double wholeBox(const LayoutNode *node, double size, double insets)
 {
     if (!node->tag->style.borderBox)
-        return size + padding;
-    return size > padding ? size : padding;
+        return size + insets;
+    return size > insets ? size : insets;
 }
 
-static double horizontalPadding(const LayoutNode *node)
+static double horizontalInsets(const LayoutNode *node)
 {
-    return BOXPX(node, paddingleft) + BOXPX(node, paddingright);
+    return boxInset(node, SIDE_LEFT) + boxInset(node, SIDE_RIGHT);
 }
 
-static double verticalPadding(const LayoutNode *node)
+static double verticalInsets(const LayoutNode *node)
 {
-    return BOXPX(node, paddingtop) + BOXPX(node, paddingbottom);
+    return boxInset(node, SIDE_TOP) + boxInset(node, SIDE_BOTTOM);
 }
 
 /* A percentage of a width that is still being measured counts as not set. */
@@ -118,7 +146,7 @@ double boxClampWidth(const LayoutNode *node, double width)
 {
     if (!widthIsKnown(node, node->tag->style.maxWidth))
         return width;
-    double limit = wholeBox(node, BOXPX(node, maxWidth), horizontalPadding(node));
+    double limit = wholeBox(node, BOXPX(node, maxWidth), horizontalInsets(node));
     return width < limit ? width : limit;
 }
 
@@ -135,10 +163,10 @@ bool boxHeight(const LayoutNode *node, double *height)
     {
         if (!boxHeight(box, &basis))
             return false;
-        basis -= verticalPadding(box);
+        basis -= verticalInsets(box);
     }
     double size = cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
-    *height = wholeBox(node, size, verticalPadding(node));
+    *height = wholeBox(node, size, verticalInsets(node));
     return true;
 }
 
@@ -205,18 +233,18 @@ static bool naturalSize(const dom_node *tag, NaturalSize *size)
 /* The width this box has whatever its content and surroundings, before max-width. */
 static bool boxWidth(const LayoutNode *node, double *width)
 {
-    double padding = horizontalPadding(node);
+    double insets = horizontalInsets(node);
     double height;
     NaturalSize natural;
 
     if (!node->tag->style.fitContent && widthIsKnown(node, node->tag->style.width))
-        *width = wholeBox(node, BOXPX(node, width), padding);
+        *width = wholeBox(node, BOXPX(node, width), insets);
     else if (!naturalSize(node->tag, &natural))
         return false;
     else if (natural.ratio > 0 && boxHeight(node, &height))
-        *width = (height - verticalPadding(node)) * natural.ratio + padding;
+        *width = (height - verticalInsets(node)) * natural.ratio + insets;
     else
-        *width = natural.width + padding;
+        *width = natural.width + insets;
     return true;
 }
 
@@ -232,7 +260,7 @@ static double wholeHeight(const LayoutNode *node, double contentHeight)
     NaturalSize natural;
     if (!boxHeight(node, &height))
     {
-        height = verticalPadding(node);
+        height = verticalInsets(node);
         if (naturalSize(node->tag, &natural))
             height += natural.ratio > 0 ? boxContentWidth(node) / natural.ratio : natural.height;
         else
@@ -240,7 +268,7 @@ static double wholeHeight(const LayoutNode *node, double contentHeight)
     }
     if (!hasPercent(node->tag->style.minHeight))
     {
-        double least = wholeBox(node, BOXPX(node, minHeight), verticalPadding(node));
+        double least = wholeBox(node, BOXPX(node, minHeight), verticalInsets(node));
         if (height < least)
             height = least;
     }
@@ -249,7 +277,7 @@ static double wholeHeight(const LayoutNode *node, double contentHeight)
 
 double boxContentHeight(const LayoutNode *node, double contentHeight)
 {
-    return wholeHeight(node, contentHeight) - verticalPadding(node);
+    return wholeHeight(node, contentHeight) - verticalInsets(node);
 }
 
 static bool isInLine(const LayoutNode *node)
@@ -279,10 +307,10 @@ static double layoutContent(LayoutNode *node, int fitContent)
         return FlexLayout(node, fitContent);
 
     double width = 0, height = 0;
-    BFCLayout(node->child, node->layout.x + BOXPX(node, paddingleft),
-              node->layout.y + BOXPX(node, paddingtop), &width, &height, fitContent, 0);
+    BFCLayout(node->child, node->layout.x + boxInset(node, SIDE_LEFT),
+              node->layout.y + boxInset(node, SIDE_TOP), &width, &height, fitContent, 0);
     if (fitContent)
-        node->layout.w = boxClampWidth(node, width + horizontalPadding(node));
+        node->layout.w = boxClampWidth(node, width + horizontalInsets(node));
     return height;
 }
 

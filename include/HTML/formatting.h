@@ -4,12 +4,16 @@
 #include "CSS/parser.h"
 #include "HTML/layout.h"
 
-/* For lengths that no percentage reaches, such as font-size and border. */
+/* For lengths that no percentage reaches, such as font-size and letter-spacing. */
 double tagLengthPx(const dom_node *tag, CSSLength length, const char *property);
 /* For a box's own margins, padding, gaps and sizes: a percentage is of the content width
    of the box around it. */
 double boxLengthPx(const LayoutNode *node, CSSLength length);
-/* The whole box, padding included. False when it depends on the content instead. */
+/* Whole pixels, and at least one when there is a border at all, as in Firefox. */
+double borderPx(const dom_node *tag, BoxSide side);
+/* From an edge of the box to its content: the border and the padding on that side. */
+double boxInset(const LayoutNode *node, BoxSide side);
+/* The whole box, border and padding included. False when it depends on the content instead. */
 bool boxHeight(const LayoutNode *node, double *height);
 /* The height for the content of node, when what is in it comes to contentHeight: that,
    unless height or min-height say otherwise. */

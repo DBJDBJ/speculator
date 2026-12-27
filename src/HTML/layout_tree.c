@@ -64,6 +64,13 @@ static const dom_node *summaryOf(const dom_node *details)
     return tag;
 }
 
+/* These leave the space to the others. Placing them where they say comes later, so until
+   then the ones that can be seen are laid out as if they were not positioned. */
+static bool takesNoSpace(const dom_node *tag)
+{
+    return tag->style.position == POSITION_ABSOLUTE || tag->style.position == POSITION_FIXED;
+}
+
 /* Adds what is inside parent to box. run is the stretch of inline content being filled,
    nullptr when the next inline thing starts a new one. An inline element gets no node of
    its own: its content goes straight into the run, and finds its style and its link
@@ -93,7 +100,7 @@ static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, Layout
                 continue;
             type = LAYOUT_TEXT;
         }
-        else if (tag->style.displayOuter == DISPLAY_OUTER_NONE)
+        else if (tag->style.displayOuter == DISPLAY_OUTER_NONE || (takesNoSpace(tag) && tag->style.hidden))
             continue;
         else if (tag->element.html.enum_ == HTML_ELEMENT_BR)
             type = LAYOUT_BREAK;

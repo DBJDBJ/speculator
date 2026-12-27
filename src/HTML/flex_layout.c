@@ -34,10 +34,10 @@ static LayoutNode *lineEnd(LayoutNode *item)
 }
 
 /* What to write as an item's width or height so that its whole box comes to size. */
-static CSSLength sizeForBox(const LayoutNode *item, double size, double padding)
+static CSSLength sizeForBox(const LayoutNode *item, double size, double insets)
 {
     if (!item->tag->style.borderBox)
-        size -= padding;
+        size -= insets;
     return makeCSSLength(size > 0 ? size : 0, CSS_PX);
 }
 
@@ -55,11 +55,11 @@ static void layoutItem(LayoutNode *item, double width, double height)
     Styles saved = *style;
     if (isfinite(width))
     {
-        style->width = sizeForBox(item, width, BOXPX(item, paddingleft) + BOXPX(item, paddingright));
+        style->width = sizeForBox(item, width, boxInset(item, SIDE_LEFT) + boxInset(item, SIDE_RIGHT));
         style->fitContent = 0;
     }
     if (isfinite(height))
-        style->height = sizeForBox(item, height, BOXPX(item, paddingtop) + BOXPX(item, paddingbottom));
+        style->height = sizeForBox(item, height, boxInset(item, SIDE_TOP) + boxInset(item, SIDE_BOTTOM));
 
     double ignoredWidth = 0, ignoredHeight = 0;
     BFCLayout(item, 0, 0, &ignoredWidth, &ignoredHeight, isinf(width), 1);
@@ -125,13 +125,13 @@ static void moveItem(LayoutNode *item, double x, double y)
 }
 
 /* flex-basis, as the size of the whole box. False when the content decides. */
-static bool basisSize(const LayoutNode *item, double available, double padding, double *size)
+static bool basisSize(const LayoutNode *item, double available, double insets, double *size)
 {
     if (!item->tag || !cssLengthHasNumericValue(item->tag->style.flexBasis))
         return false;
     CSSLength basis = item->tag->style.flexBasis;
     *size = basis.unit == CSS_PERCENT ? available * basis.value / 100 : boxLengthPx(item, basis);
-    *size = item->tag->style.borderBox ? fmax(*size, padding) : *size + padding;
+    *size = item->tag->style.borderBox ? fmax(*size, insets) : *size + insets;
     return true;
 }
 
@@ -139,7 +139,7 @@ static bool basisSize(const LayoutNode *item, double available, double padding, 
 static double baseWidth(const LayoutNode *item, double available)
 {
     double size;
-    if (basisSize(item, available, item->tag ? BOXPX(item, paddingleft) + BOXPX(item, paddingright) : 0, &size))
+    if (basisSize(item, available, item->tag ? boxInset(item, SIDE_LEFT) + boxInset(item, SIDE_RIGHT) : 0, &size))
         return boxClampWidth(item, size);
     return item->layout.w;
 }
@@ -151,8 +151,8 @@ static double baseHeight(const LayoutNode *root, const LayoutNode *item)
     bool known = boxHeight(root, &available);
     if (!item->tag || (item->tag->style.flexBasis.unit == CSS_PERCENT && !known))
         return item->layout.h;
-    available = known ? available - BOXPX(root, paddingtop) - BOXPX(root, paddingbottom) : 0;
-    if (!basisSize(item, available, BOXPX(item, paddingtop) + BOXPX(item, paddingbottom), &size))
+    available = known ? available - boxInset(root, SIDE_TOP) - boxInset(root, SIDE_BOTTOM) : 0;
+    if (!basisSize(item, available, boxInset(item, SIDE_TOP) + boxInset(item, SIDE_BOTTOM), &size))
         return item->layout.h;
     return isAuto(item, item->tag->style.height) ? fmax(size, item->layout.h) : size;
 }
@@ -242,7 +242,7 @@ static void placeLine(const LayoutNode *root, LayoutNode *first, const LayoutNod
     }
     double spare = boxContentWidth(root) - used;
     double autoMargin = autos && spare > 0 ? spare / autos : 0;
-    double x = root->layout.x + BOXPX(root, paddingleft) +
+    double x = root->layout.x + boxInset(root, SIDE_LEFT) +
                justifyStart(root->tag->style.justifyContent, autoMargin > 0 ? 0 : spare, items, &between);
 
     for (LayoutNode *item = first; item != end; item = item->next)
@@ -298,7 +298,7 @@ static double layoutFlexRow(LayoutNode *root, int intrinsicWidth)
         total = 0;
     // During fit-content measurement the parent is still waiting for our width.
     if (intrinsicWidth)
-        root->layout.w = boxClampWidth(root, total + BOXPX(root, paddingleft) + BOXPX(root, paddingright));
+        root->layout.w = boxClampWidth(root, total + boxInset(root, SIDE_LEFT) + boxInset(root, SIDE_RIGHT));
 
     double available = boxContentWidth(root), used = 0;
     int lines = 0;
@@ -320,7 +320,7 @@ static double layoutFlexRow(LayoutNode *root, int intrinsicWidth)
 
     /* A flex box taller than its lines makes each of them taller. */
     double extra = lines ? fmax(0, boxContentHeight(root, height) - height) / lines : 0;
-    double y = root->layout.y + BOXPX(root, paddingtop);
+    double y = root->layout.y + boxInset(root, SIDE_TOP);
     for (LayoutNode *first = root->child, *end; first; first = end)
     {
         end = lineEnd(first);
@@ -333,7 +333,7 @@ static double layoutFlexRow(LayoutNode *root, int intrinsicWidth)
 
 static double layoutFlexColumn(LayoutNode *root, int intrinsicWidth)
 {
-    double padding = BOXPX(root, paddingleft) + BOXPX(root, paddingright);
+    double insets = boxInset(root, SIDE_LEFT) + boxInset(root, SIDE_RIGHT);
     if (intrinsicWidth)
     {
         double widest = 0;
@@ -342,7 +342,7 @@ static double layoutFlexColumn(LayoutNode *root, int intrinsicWidth)
             measureWidth(item, boxContentWidth(root));
             widest = fmax(widest, item->layout.w + horizontalMargins(item));
         }
-        root->layout.w = boxClampWidth(root, widest + padding);
+        root->layout.w = boxClampWidth(root, widest + insets);
     }
 
     AlignItems align = root->tag->style.alignItems;
@@ -389,7 +389,7 @@ static double layoutFlexColumn(LayoutNode *root, int intrinsicWidth)
     double between;
     spare = boxContentHeight(root, height) - used;
     double autoMargin = autos && spare > 0 ? spare / autos : 0;
-    double y = root->layout.y + BOXPX(root, paddingtop) +
+    double y = root->layout.y + boxInset(root, SIDE_TOP) +
                justifyStart(root->tag->style.justifyContent, autoMargin > 0 ? 0 : spare, items, &between);
     for (LayoutNode *item = root->child; item; item = item->next)
     {
@@ -399,7 +399,7 @@ static double layoutFlexColumn(LayoutNode *root, int intrinsicWidth)
         double offset = alignOffset(align, available - item->layout.w - horizontalMargins(item),
                                     style && cssLengthIsAuto(style->marginleft),
                                     style && cssLengthIsAuto(style->marginright));
-        moveItem(item, root->layout.x + BOXPX(root, paddingleft) + offset, y);
+        moveItem(item, root->layout.x + boxInset(root, SIDE_LEFT) + offset, y);
         y += item->layout.h + verticalMargins(item) + gap + between;
         if (style && cssLengthIsAuto(style->marginbottom))
             y += autoMargin;

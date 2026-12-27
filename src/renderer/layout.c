@@ -23,6 +23,20 @@ static const dom_node *linkAround(const dom_node *tag)
     return nullptr;
 }
 
+/* How much of tag shows: its opacity, and that of everything around it. */
+static double opacityOf(const dom_node *tag)
+{
+    double opacity = 1;
+    for (; tag; tag = tag->parent)
+        opacity *= tag->style.opacity;
+    return opacity;
+}
+
+static void setColor(SDL_Color color, double opacity)
+{
+    SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, (Uint8)lround(color.a * opacity));
+}
+
 static bool isMouseIn(SDL_Rect r)
 {
     return MouseInitialized && MouseX > r.x && MouseX < r.x + r.w && MouseY > r.y && MouseY < r.y + r.h;
@@ -34,9 +48,10 @@ static void hoverLinks(const LineNode *line, Tab *tab)
 {
     for (const PositionedWord *item = line->text, *next; item; item = next)
     {
-        const dom_node *link = linkAround(item->node->tag);
-        double left = item->layout.x, right = left, top = item->layout.y, bottom = top;
-        for (next = item; next && linkAround(next->node->tag) == link; next = next->next)
+        const dom_node *link = item->node->tag->style.hidden ? nullptr : linkAround(item->node->tag);
+        double left = item->layout.x, right = left + item->layout.w;
+        double top = item->layout.y, bottom = top + item->layout.h;
+        for (next = item->next; next && link && linkAround(next->node->tag) == link; next = next->next)
         {
             right = next->layout.x + next->layout.w;
             top = SDL_min(top, next->layout.y);
@@ -59,6 +74,7 @@ static void renderMarker(const PositionedWord *item, const Tab *tab)
     constexpr int steps = 4; /* each pixel is looked at in 4 x 4 places */
     bool open = isOpen(item->node->tag->parent);
     SDL_Color color = item->node->tag->style.color;
+    double opacity = opacityOf(item->node->tag);
     double size = item->layout.h, left = item->layout.x;
     double top = item->layout.y - tab->scrollY + 2 * BORDER_HEIGHT;
 
@@ -73,10 +89,55 @@ static void renderMarker(const PositionedWord *item, const Tab *tab)
                 double along = open ? down : across, side = open ? across : down;
                 covered += along >= 0 && along <= 1 - fabs(2 * side - 1);
             }
-            SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b,
-                                   (Uint8)(color.a * covered / (steps * steps)));
+            setColor(color, opacity * covered / (steps * steps));
             SDL_RenderDrawPoint(renderer, x, y);
         }
+}
+
+/* The element whose underline runs below node: not only the one directly around it. An
+   inline box, such as a button, keeps out the underlines around it. */
+static const dom_node *underlineAround(const LayoutNode *node)
+{
+    if (node->type != LAYOUT_TEXT || node->tag->style.hidden)
+        return nullptr;
+    for (const dom_node *tag = node->tag->parent; tag; tag = tag->parent)
+    {
+        if (tag->style.underline)
+            return tag;
+        if (tag->style.displayOuter == DISPLAY_OUTER_INLINE && tag->style.displayInner != DISPLAY_INNER_FLOW)
+            return nullptr;
+    }
+    return nullptr;
+}
+
+/* One stroke below all the words of the same element, and below the spaces between them. */
+static void renderUnderlines(const LineNode *line, const Tab *tab)
+{
+    /* From the font files, as parts of the font size. */
+    static const struct { double offset, thickness; } metrics[] = {
+        [FONT_POPPINS] = {0.075, 0.05},
+        [FONT_UBUNTU] = {0.138, 0.079}};
+
+    for (const PositionedWord *item = line->text, *next; item; item = next)
+    {
+        const dom_node *tag = underlineAround(item->node);
+        double right = item->layout.x + item->layout.w;
+        for (next = item->next; next && tag && underlineAround(next->node) == tag; next = next->next)
+            right = next->layout.x + next->layout.w;
+        if (!tag)
+            continue;
+
+        double size = CSSPX(tag, fontsize);
+        double offset = CSS_NUMERIC(tag, underlineOffset) ? CSSPX(tag, underlineOffset)
+                                                          : floor(metrics[tag->style.fontFamily].offset * size);
+        int left = (int)lround(item->layout.x);
+        SDL_Rect stroke = {left,
+                           (int)round(line->baseline) + (int)lround(offset) - tab->scrollY + 2 * BORDER_HEIGHT,
+                           (int)lround(right) - left,
+                           SDL_max(1, (int)(metrics[tag->style.fontFamily].thickness * size))};
+        setColor(tag->style.color, opacityOf(tag));
+        SDL_RenderFillRect(renderer, &stroke);
+    }
 }
 
 static void renderInlineLines(const LayoutNode *node, Tab *tab)
@@ -84,8 +145,11 @@ static void renderInlineLines(const LayoutNode *node, Tab *tab)
     for (const LineNode *line = node->lines; line; line = line->next)
     {
         hoverLinks(line, tab);
+        renderUnderlines(line, tab);
         for (const PositionedWord *item = line->text; item; item = item->next)
         {
+            if (item->node->tag->style.hidden)
+                continue;
             if (item->node->type == LAYOUT_MARKER)
                 renderMarker(item, tab);
             Text *word = item->word;
@@ -99,10 +163,13 @@ static void renderInlineLines(const LayoutNode *node, Tab *tab)
                 word->s = nullptr;
             }
 
-            SDL_Rect r = {(int)lround(item->layout.x), (int)item->layout.y - tab->scrollY + 2 * BORDER_HEIGHT,
+            SDL_Rect r = {(int)lround(item->layout.x), (int)round(line->baseline) - word->ascent - tab->scrollY + 2 * BORDER_HEIGHT,
                           word->width, word->height};
             if (word->t && r.x + r.w >= 0 && r.x <= WINDOW_W && r.y <= WINDOW_H && r.y + r.h >= 0)
+            {
+                SDL_SetTextureAlphaMod(word->t, (Uint8)lround(255 * opacityOf(item->node->tag)));
                 SDL_RenderCopy(renderer, word->t, nullptr, &r);
+            }
         }
     }
 }
@@ -219,8 +286,8 @@ static void renderPicture(const LayoutNode *node, SDL_Rect r)
     if (!dbj_config.render_images || (!isSvg && html->enum_ != HTML_ELEMENT_IMG))
         return;
 
-    int right = (int)lround(BOXPX(node, paddingright)), bottom = (int)lround(BOXPX(node, paddingbottom));
-    int left = (int)lround(BOXPX(node, paddingleft)), top = (int)lround(BOXPX(node, paddingtop));
+    int right = (int)lround(boxInset(node, SIDE_RIGHT)), bottom = (int)lround(boxInset(node, SIDE_BOTTOM));
+    int left = (int)lround(boxInset(node, SIDE_LEFT)), top = (int)lround(boxInset(node, SIDE_TOP));
     r = (SDL_Rect){r.x + left, r.y + top, r.w - left - right, r.h - top - bottom};
     if (r.w <= 0 || r.h <= 0)
         return;
@@ -235,13 +302,76 @@ static void renderPicture(const LayoutNode *node, SDL_Rect r)
     if (!isSvg && html->img.surface)
     {
         html->img.texture = SDL_CreateTextureFromSurface(renderer, html->img.surface);
+        SDL_SetTextureScaleMode(html->img.texture, SDL_ScaleModeLinear);
         SDL_FreeSurface(html->img.surface);
         html->img.surface = nullptr;
     }
 
     SDL_Texture *texture = isSvg ? html->svg.texture : html->img.texture;
     if (texture)
+    {
+        SDL_SetTextureAlphaMod(texture, (Uint8)lround(255 * opacityOf(node->tag)));
         SDL_RenderCopy(renderer, texture, nullptr, &r);
+    }
+}
+
+/* All four sides are drawn solid. They do not overlap, since a colour may be see-through. */
+static void renderBorders(const dom_node *tag, SDL_Rect r, double opacity)
+{
+    int top = (int)borderPx(tag, SIDE_TOP), bottom = (int)borderPx(tag, SIDE_BOTTOM);
+    int left = (int)borderPx(tag, SIDE_LEFT), right = (int)borderPx(tag, SIDE_RIGHT);
+    const SDL_Rect sides[boxSides] = {
+        [SIDE_TOP] = {r.x, r.y, r.w, top},
+        [SIDE_RIGHT] = {r.x + r.w - right, r.y + top, right, r.h - top - bottom},
+        [SIDE_BOTTOM] = {r.x, r.y + r.h - bottom, r.w, bottom},
+        [SIDE_LEFT] = {r.x, r.y + top, left, r.h - top - bottom}};
+
+    for (int side = 0; side < boxSides; side++)
+    {
+        const Border *border = &tag->style.border[side];
+        if (sides[side].w <= 0 || sides[side].h <= 0)
+            continue;
+        setColor(border->colored ? border->color : tag->style.color, opacity);
+        SDL_RenderFillRect(renderer, &sides[side]);
+    }
+}
+
+static void renderBox(const LayoutNode *node, SDL_Rect r)
+{
+    double opacity = opacityOf(node->tag);
+
+    setColor(node->tag->style.background, opacity);
+    SDL_RenderFillRect(renderer, &r);
+    renderPicture(node, r);
+    renderBorders(node->tag, r, opacity);
+    if (node->tag->style.framed)
+    {
+        setColor((SDL_Color){100, 100, 100, 100}, opacity);
+        SDL_RenderDrawRect(renderer, &r);
+    }
+}
+
+static const dom_node *childOfKind(const dom_node *parent, HtmlElementEnum kind)
+{
+    for (const dom_node *tag = parent ? parent->first : nullptr; tag; tag = tag->next)
+        if (tag->kind == DOM_ELEMENT && tag->element.html.enum_ == kind)
+            return tag;
+    return nullptr;
+}
+
+void renderPageBackground(const Tab *tab)
+{
+    const dom_node *html = tab->DOM;
+    if (html && html->element.html.enum_ != HTML_ELEMENT_HTML)
+        html = childOfKind(html, HTML_ELEMENT_HTML);
+    const dom_node *body = childOfKind(html, HTML_ELEMENT_BODY);
+    const dom_node *from = html && !html->style.background.a && body ? body : html;
+    if (!from)
+        return;
+
+    SDL_Rect page = {0, 2 * BORDER_HEIGHT, WINDOW_W, WINDOW_H - 2 * BORDER_HEIGHT};
+    setColor(from->style.background, 1);
+    SDL_RenderFillRect(renderer, &page);
 }
 
 void renderLayout(LayoutNode *root, Tab *tab)
@@ -284,40 +414,14 @@ void renderLayout(LayoutNode *root, Tab *tab)
                 continue;
             }
 
-            if (isMouseIn(r))
+            if (isMouseIn(r) && !ptr->tag->style.hidden)
             {
                 tab->hoveredLink = linkAround(ptr->tag);
                 tab->hoveredRect = r;
             }
 
-            SDL_SetRenderDrawColor(renderer, ptr->tag->style.background.r, ptr->tag->style.background.g, ptr->tag->style.background.b, ptr->tag->style.background.a);
-
-            SDL_RenderFillRect(renderer, &r);
-
-            renderPicture(ptr, r);
-
-            SDL_SetRenderDrawColor(renderer, 100, 100, 100, 100);
-
-            if (CSSPX(ptr->tag, border))
-            {
-                SDL_RenderDrawRect(renderer, &r);
-            }
-            if (CSSPX(ptr->tag, bordertop))
-            {
-                SDL_RenderDrawLine(renderer, r.x, r.y, r.x + r.w, r.y);
-            }
-            if (CSSPX(ptr->tag, borderright))
-            {
-                SDL_RenderDrawLine(renderer, r.x + r.w - 1, r.y, r.x + r.w - 1, r.y + r.h);
-            }
-            if (CSSPX(ptr->tag, borderbottom))
-            {
-                SDL_RenderDrawLine(renderer, r.x, r.y + r.h - 1, r.x + r.w, r.y + r.h - 1);
-            }
-            if (CSSPX(ptr->tag, borderleft))
-            {
-                SDL_RenderDrawLine(renderer, r.x, r.y, r.x, r.y + r.h);
-            }
+            if (!ptr->tag->style.hidden)
+                renderBox(ptr, r);
         }
 
         if (ptr->child)

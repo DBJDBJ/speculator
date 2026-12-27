@@ -33,6 +33,7 @@ void renderPage(Tab *tab)
         return;
 
     tab->hoveredLink = nullptr;
+    renderPageBackground(tab);
     renderLayout(tab->LAYOUT, tab);
     drawVerticalScrollbar(tab);
 

@@ -51,10 +51,10 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 9 | div | <b class="dbj_done"></b> | generic block container |
 | 10 | p | <b class="dbj_done"></b> | 1em top/bottom margin by default |
 | 11 | span | <b class="dbj_done"></b> | inline |
-| 12 | a | <b class="dbj_done"></b> | inline; with an `href` it is blue by default and a click navigates; the default underline is stored but not drawn yet |
+| 12 | a | <b class="dbj_done"></b> | inline; with an `href` it is blue and underlined by default, and a click navigates |
 | 13 | b, strong | <b class="dbj_done"></b> | bold (weight 700), inline |
 | 14 | i, em | <b class="dbj_doing"></b> | inline only; no italic is applied -- there is no `font-style` property yet |
-| 15 | u | <b class="dbj_doing"></b> | inline only; `text-decoration` is read and stored, but no underline is drawn yet |
+| 15 | u | <b class="dbj_done"></b> | inline, underlined; the line runs below the spaces between its words too |
 | 16 | h1..h6 | <b class="dbj_done"></b> | Firefox's default size and margins for each level, all bold |
 | 17 | br | <b class="dbj_done"></b> | ends the line; on a line of its own it leaves one empty line |
 | 18 | hr | <b class="dbj_done"></b> | void block box: 1px background-coloured rule, 8px top/bottom margin |
