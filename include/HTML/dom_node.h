@@ -1,4 +1,5 @@
 #pragma once
+#include <ctype.h>
 #include <stddef.h>
 #include <string.h>
 #include <strings.h>            /* strncasecmp */
@@ -28,6 +29,19 @@ static inline size_t        slice_len(dbj_str_slice s) { return s.len; }
 static inline bool slice_is(dbj_str_slice s, const char *what) {
     size_t len = strlen(what);
     return slice_len(s) == len && strncasecmp(slice_ptr(s), what, len) == 0;
+}
+
+/* Case-insensitive: is word one of the space-separated words in s? For attributes
+   that hold a list, e.g. class="menu active" or rel="preload stylesheet". */
+static inline bool slice_has_word(dbj_str_slice s, const char *word) {
+    const char *ptr = slice_ptr(s), *end = ptr + slice_len(s);
+    while (ptr < end) {
+        while (ptr < end && isspace((unsigned char)*ptr)) ptr++;
+        const char *start = ptr;
+        while (ptr < end && !isspace((unsigned char)*ptr)) ptr++;
+        if (slice_is(slice_make((size_t)(ptr - start), start), word)) return true;
+    }
+    return false;
 }
 
 /* Called when the tag name is known but its attributes are not: only pick the tag here,

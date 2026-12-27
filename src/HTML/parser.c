@@ -67,17 +67,32 @@ static bool attachTextChild(dom_node *parent, const char *text)
     return true;
 }
 
+static bool insideNoscript(const dom_node *tag)
+{
+    for (const dom_node *node = tag->parent; node; node = node->parent)
+    {
+        if (slice_is(node->element.name, "noscript"))
+            return true;
+    }
+    return false;
+}
+
 /* <link rel=stylesheet>: fetches "href" synchronously and attaches the fetched CSS
    as a text child, same shape as a <style> tag's own parsed text child, so
    applyStyles() below and serialize.c's reserialization can treat both alike.
    <style>: no fetch, just records a StyleNode pointing at the tag that dom_parse()
-   already gave a text child to. Any other tag: not a stylesheet, nothing to do. */
+   already gave a text child to. Any other tag: not a stylesheet, nothing to do.
+   Two kinds are skipped, as a browser with scripting on skips them: anything inside
+   <noscript>, and an "alternate" stylesheet, which only applies if the user picks it. */
 static bool collectStylesheet(Tab *tab, dom_node *tag, const atomic_bool *cancelled)
 {
+    if (insideNoscript(tag))
+        return true;
+
     if (tag->element.html.enum_ == HTML_ELEMENT_LINK)
     {
         const dom_attr *rel = dom_attr_find(tag->element.attrs, "rel");
-        if (!rel || !slice_is(rel->value, "stylesheet"))
+        if (!rel || !slice_has_word(rel->value, "stylesheet") || slice_has_word(rel->value, "alternate"))
             return true;
 
         const dom_attr *href = dom_attr_find(tag->element.attrs, "href");

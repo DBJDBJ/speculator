@@ -3,7 +3,6 @@
 
 #include <dbj_alloc.h>
 
-#include <ctype.h>
 #include <stdlib.h>
 #include <strings.h>
 
@@ -33,28 +32,6 @@ static void addRule(dom_node *tag, const CSSBlockNode *rule, ContentNode **tail,
     }
 }
 
-/* classes is a "class" attribute's raw, space-separated value; name is one
-   token to look for in it (a selector's ".foo" with the leading '.' already
-   stripped by the caller). Replaces the old TagNode.classes precomputed list:
-   this POC's dom_attr has no equivalent, so the split happens here instead,
-   at match time, directly over the attribute's own slice. */
-static int hasClass(dbj_str_slice classes, const char *name)
-{
-    size_t len = strlen(name);
-    const char *ptr = slice_ptr(classes), *end = ptr + slice_len(classes);
-    while (ptr < end)
-    {
-        while (ptr < end && isspace((unsigned char)*ptr))
-            ptr++;
-        const char *start = ptr;
-        while (ptr < end && !isspace((unsigned char)*ptr))
-            ptr++;
-        if ((size_t)(ptr - start) == len && strncasecmp(start, name, len) == 0)
-            return 1;
-    }
-    return 0;
-}
-
 void applyCSOMtoDOM(dom_node *DOM, CSSBlockNode *CSSOM)
 {
     if (!CSSOM)
@@ -79,7 +56,7 @@ void applyCSOMtoDOM(dom_node *DOM, CSSBlockNode *CSSOM)
                     addRule(node, rule, &tail, &level);
 
                 if (classAttr && rule->name && rule->name[0] == '.' &&
-                    hasClass(classAttr->value, rule->name + 1))
+                    slice_has_word(classAttr->value, rule->name + 1))
                     addRule(node, rule, &tail, &level);
 
                 if (idAttr && rule->name && rule->name[0] == '#' &&
