@@ -16,22 +16,25 @@ uid: 2026-12-27-reference-page-target
 
 # Reference page target
 
-- [The Requirement](#the-requirement)
-- [The Plan](#the-plan)
+- [Reference page target](#reference-page-target)
+  - [The Requirement](#the-requirement)
+  - [The Plan](#the-plan)
 
 ## The Requirement
 
-Requirement: speculator to render the reference page the same as Firefox does.
+Requirement: `speculator` browser, to render the reference page the same as Firefox does.
 
 - Reference page: https://method.dbj.org/
 - Reference browser: Firefox, latest release as of 2026-12-27, which is 162.0.2
 - Reference rendering: the screenshot below, 1280 x 1109 pixels
 
-![method.dbj.org](reference_page_target.png)
+<p align="center">
+  <img src="reference_page_target.png" width="50%" alt="method.dbj.org">
+</p>
 
 ## The Plan
 
-Each step builds on the ones before it. The gaps listed come from comparing the page's HTML and CSS, as served on 2026-12-27, with speculator's source.
+Each step builds on the steps before it. The gaps listed come from comparing the reference page's HTML and CSS, as served on 2026-12-27, with `speculator` source.
 
 "Pipeline stage" is the stage number defined in [the_pipeline.md](../the_pipeline/the_pipeline.md#stages): the top-level steps by which `speculator` produces pixels on screen, starting from bytes coming from a remote place "over a wire".
 
