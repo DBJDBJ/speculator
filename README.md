@@ -1,3 +1,7 @@
+
+<h1 style="font-size:64px;">W.I.P.</h1>
+<br/>
+
 # Speculator
 
 DBJ "browser from scratch" experiment. The Latin *speculator* means "scout" — one who observes and reports back. 
