@@ -189,6 +189,11 @@ static const css_keyword justifyNames[] = {
     {"right", JUSTIFY_END}, {"space-between", JUSTIFY_SPACE_BETWEEN},
     {"space-around", JUSTIFY_SPACE_AROUND}, {"space-evenly", JUSTIFY_SPACE_EVENLY}};
 
+static const css_keyword alignNames[] = {
+    {"flex-start", ALIGN_START}, {"start", ALIGN_START}, {"self-start", ALIGN_START},
+    {"baseline", ALIGN_START}, {"center", ALIGN_CENTER}, {"flex-end", ALIGN_END},
+    {"end", ALIGN_END}, {"self-end", ALIGN_END}};
+
 static const css_keyword positionNames[] = {
     {"relative", POSITION_RELATIVE}, {"absolute", POSITION_ABSOLUTE},
     {"fixed", POSITION_FIXED}, {"sticky", POSITION_STICKY}};
@@ -243,6 +248,44 @@ static bool readFontWeight(const dom_node *tag, const char *value, double *weigh
         return end != value && !*end;
     }
     return true;
+}
+
+/* flex: <grow> <shrink> <basis>. Left out, they are not the initial values: "flex: 1"
+   shares out all the space, whatever the content. */
+static void applyFlex(Styles *style, const char *value)
+{
+    style->flexGrow = style->flexShrink = 1;
+    style->flexBasis = makeCSSLength(0, CSS_AUTO);
+    if (!strcasecmp(value, "auto"))
+        return;
+    if (!strcasecmp(value, "none") || !strcasecmp(value, "initial"))
+    {
+        style->flexGrow = 0;
+        style->flexShrink = strcasecmp(value, "none") ? 1 : 0;
+        return;
+    }
+
+    style->flexBasis = makeCSSLength(0, CSS_PERCENT);
+    int numbers = 0;
+    while (*(value += strspn(value, " \t\r\n")))
+    {
+        const char *partEnd = css_value_part_end(value);
+        char *end;
+        double number = strtod(value, &end);
+        if (end == partEnd && end != value && numbers < 2)
+            *(numbers++ ? &style->flexShrink : &style->flexGrow) = number;
+        else
+        {
+            char part[cssValueSize];
+            size_t len = (size_t)(partEnd - value);
+            memcpy(part, value, len); /* value is itself shorter than cssValueSize */
+            part[len] = '\0';
+            CSSLength basis;
+            if (css_length_read(part, &basis))
+                style->flexBasis = basis;
+        }
+        value = partEnd;
+    }
 }
 
 static void applyDeclaration(dom_node *tag, const char *key, char *value)
@@ -401,8 +444,15 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
     else if (!strcasecmp(key, "flex-wrap"))
         tag->style.flexWrap = !strcasecmp(value, "wrap");
     else if (!strcasecmp(key, "align-items"))
-        tag->style.alignItems = !strcasecmp(value, "center") ? 2 :
-                                !strcasecmp(value, "flex-start") ? 1 : 0;
+        tag->style.alignItems = readKeyword(value, sizeof(alignNames) / sizeof(*alignNames), alignNames);
+    else if (!strcasecmp(key, "flex"))
+        applyFlex(&tag->style, value);
+    else if (!strcasecmp(key, "flex-grow"))
+        tag->style.flexGrow = strtod(value, nullptr);
+    else if (!strcasecmp(key, "flex-shrink"))
+        tag->style.flexShrink = strtod(value, nullptr);
+    else if (!strcasecmp(key, "flex-basis"))
+        tag->style.flexBasis = length;
     else if (!strcasecmp(key, "color"))
         readColor(value, &tag->style.color);
     else if (!strcasecmp(key, "background-color"))

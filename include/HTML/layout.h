@@ -65,6 +65,14 @@ struct LayoutNode{
     Layout layout;
     dom_node* tag;       /* nullptr for LAYOUT_RUN */
     LayoutType type;
+    double measuredWidth; /* as wide as its content, in a flex box this wide inside: */
+    double measuredIn;
+    bool measured;       /* the two above hold for this layout of the page */
+    double settledWidth; /* given this width by a flex box, it is this tall by itself: */
+    double settledHeight;
+    bool settled;        /* the two above hold for this layout of the page */
+    bool outdated;       /* its size is known, but what is in it is not in place yet */
+    bool startsLine;     /* first of its line in a flex box that wraps */
     struct LineNode* lines;
     struct LineNode* lastLine;
     struct LayoutNode* next;
@@ -75,6 +83,8 @@ struct LayoutNode{
 };
 
 void buildLayout(Tab *tab);
+/* Lays out the page again, for instance after the window changed size. */
+void layoutPage(Tab *tab);
 void freeLayout(LayoutNode *nodes);
 void clearLayoutLines(LayoutNode *node);
 void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent, int onlyOne);

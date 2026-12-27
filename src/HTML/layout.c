@@ -3,6 +3,8 @@
 #include "renderer/renderer.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 static double tagFontSizePx(const dom_node *tag)
 {
@@ -77,7 +79,7 @@ static double containingWidth(const LayoutNode *node)
     return box ? boxContentWidth(box) : WINDOW_W;
 }
 
-static bool hasPercent(CSSLength length)
+bool hasPercent(CSSLength length)
 {
     return length.unit == CSS_PERCENT || (length.unit == CSS_CALC && length.calc.percent != 0);
 }
@@ -140,31 +142,81 @@ bool boxHeight(const LayoutNode *node, double *height)
     return true;
 }
 
-/* An image's decoded size, or the usual placeholder size when there is none. */
-static bool imageNaturalSize(const dom_node *tag, double *width, double *height)
+/* The number an attribute starts with, or fallback when there is none above 0. */
+static double numberAttr(const dom_node *tag, const char *name, double fallback)
 {
-    if (tag->kind != DOM_ELEMENT || tag->element.html.enum_ != HTML_ELEMENT_IMG)
+    const dom_attr *attr = dom_attr_find(tag->element.attrs, name);
+    char text[16] = {0};
+    if (attr)
+        memcpy(text, slice_ptr(attr->value), SDL_min(slice_len(attr->value), sizeof(text) - 1));
+    double number = strtod(text, nullptr);
+    return number > 0 ? number : fallback;
+}
+
+/* Width divided by height of an svg's viewBox="left top width height"; 0 without one. */
+static double viewBoxRatio(const dom_node *tag)
+{
+    const dom_attr *attr = dom_attr_find(tag->element.attrs, "viewBox");
+    char text[64] = {0};
+    double left, top, width, height;
+    if (attr)
+        memcpy(text, slice_ptr(attr->value), SDL_min(slice_len(attr->value), sizeof(text) - 1));
+    for (char *at = text; *at; at++)
+        if (*at == ',')
+            *at = ' ';
+    if (sscanf(text, "%lf %lf %lf %lf", &left, &top, &width, &height) != 4 || width <= 0 || height <= 0)
+        return 0;
+    return width / height;
+}
+
+/* The size of something that is drawn from more than its children, when CSS sets none. */
+typedef struct
+{
+    double width, height;
+    double ratio; /* width / height, kept when CSS sets only one of them; 0 for none */
+} NaturalSize;
+
+static bool naturalSize(const dom_node *tag, NaturalSize *size)
+{
+    if (tag->kind != DOM_ELEMENT)
         return false;
-    bool decoded = tag->element.html.img.pixelWidth > 0 && tag->element.html.img.pixelHeight > 0;
-    *width = decoded ? tag->element.html.img.pixelWidth : 300;
-    *height = decoded ? tag->element.html.img.pixelHeight : 150;
-    return true;
+    *size = (NaturalSize){300, 150, 0}; /* what HTML gives to those that do not say */
+    const HtmlElement *html = &tag->element.html;
+    if (html->enum_ == HTML_ELEMENT_IMG)
+    {
+        if (html->img.pixelWidth > 0 && html->img.pixelHeight > 0)
+            *size = (NaturalSize){html->img.pixelWidth, html->img.pixelHeight, 0};
+        size->ratio = size->width / size->height;
+        return true;
+    }
+    if (html->enum_ == HTML_ELEMENT_SVG || html->enum_ == HTML_ELEMENT_CANVAS)
+    {
+        double ratio = html->enum_ == HTML_ELEMENT_SVG ? viewBoxRatio(tag) : 0;
+        double width = numberAttr(tag, "width", 0), height = numberAttr(tag, "height", 0);
+        size->width = width > 0 ? width : ratio > 0 && height > 0 ? height * ratio : 300;
+        size->height = height > 0 ? height : ratio > 0 ? size->width / ratio : 150;
+        size->ratio = ratio > 0 ? ratio : size->width / size->height;
+        return true;
+    }
+    return html->enum_ == HTML_ELEMENT_IFRAME || html->enum_ == HTML_ELEMENT_VIDEO ||
+           html->enum_ == HTML_ELEMENT_AUDIO;
 }
 
 /* The width this box has whatever its content and surroundings, before max-width. */
 static bool boxWidth(const LayoutNode *node, double *width)
 {
     double padding = horizontalPadding(node);
-    double naturalWidth, naturalHeight, height;
+    double height;
+    NaturalSize natural;
 
     if (!node->tag->style.fitContent && widthIsKnown(node, node->tag->style.width))
         *width = wholeBox(node, BOXPX(node, width), padding);
-    else if (!imageNaturalSize(node->tag, &naturalWidth, &naturalHeight))
+    else if (!naturalSize(node->tag, &natural))
         return false;
-    else if (boxHeight(node, &height))
-        *width = (height - verticalPadding(node)) * naturalWidth / naturalHeight + padding;
+    else if (natural.ratio > 0 && boxHeight(node, &height))
+        *width = (height - verticalPadding(node)) * natural.ratio + padding;
     else
-        *width = naturalWidth + padding;
+        *width = natural.width + padding;
     return true;
 }
 
@@ -172,6 +224,32 @@ bool boxHasOwnWidth(const LayoutNode *node)
 {
     double ignored;
     return boxWidth(node, &ignored);
+}
+
+static double wholeHeight(const LayoutNode *node, double contentHeight)
+{
+    double height;
+    NaturalSize natural;
+    if (!boxHeight(node, &height))
+    {
+        height = verticalPadding(node);
+        if (naturalSize(node->tag, &natural))
+            height += natural.ratio > 0 ? boxContentWidth(node) / natural.ratio : natural.height;
+        else
+            height += contentHeight;
+    }
+    if (!hasPercent(node->tag->style.minHeight))
+    {
+        double least = wholeBox(node, BOXPX(node, minHeight), verticalPadding(node));
+        if (height < least)
+            height = least;
+    }
+    return height;
+}
+
+double boxContentHeight(const LayoutNode *node, double contentHeight)
+{
+    return wholeHeight(node, contentHeight) - verticalPadding(node);
 }
 
 static bool isInLine(const LayoutNode *node)
@@ -251,22 +329,7 @@ static void layoutBlock(LayoutNode *node, double x, double borderBoxY, int fitCo
         }
     }
 
-    double height, naturalWidth, naturalHeight;
-    if (!boxHeight(node, &height))
-    {
-        height = verticalPadding(node);
-        if (imageNaturalSize(node->tag, &naturalWidth, &naturalHeight))
-            height += boxContentWidth(node) * naturalHeight / naturalWidth;
-        else
-            height += contentHeight;
-    }
-    if (!hasPercent(node->tag->style.minHeight))
-    {
-        double least = wholeBox(node, BOXPX(node, minHeight), verticalPadding(node));
-        if (height < least)
-            height = least;
-    }
-    node->layout.h = height;
+    node->layout.h = wholeHeight(node, contentHeight);
 }
 
 static void setPixels(Layout *layout)
@@ -275,6 +338,12 @@ static void setPixels(Layout *layout)
     layout->r.y = (int)lround(layout->y);
     layout->r.w = (int)lround(layout->x + layout->w) - layout->r.x;
     layout->r.h = (int)lround(layout->y + layout->h) - layout->r.y;
+}
+
+void setBoxHeight(LayoutNode *node, double height)
+{
+    node->layout.h = height;
+    setPixels(&node->layout);
 }
 
 void layoutInlineBox(LayoutNode *node)
@@ -323,14 +392,12 @@ static void applyTextAlign(LayoutNode *run)
     }
 }
 
-static void layoutRun(LayoutNode *run, double x, double y, int fitContent)
+void layoutRun(LayoutNode *run, double x, double y, double available)
 {
     run->layout.x = x;
     run->layout.y = y;
-    run->layout.w = containingWidth(run);
-    double widest = IFCLayout(run, fitContent ? INFINITY : run->layout.w);
-    if (fitContent)
-        run->layout.w = widest;
+    double widest = IFCLayout(run, available);
+    run->layout.w = isinf(available) ? widest : available;
     applyTextAlign(run);
 }
 
@@ -368,7 +435,7 @@ void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int f
         }
         else
         {
-            layoutRun(node, x, offY + pendingMarginBottom, fitContent);
+            layoutRun(node, x, offY + pendingMarginBottom, fitContent ? INFINITY : containingWidth(node));
             pendingMarginBottom = 0;
 
             if (node->layout.w > *w)

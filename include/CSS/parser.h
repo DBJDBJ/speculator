@@ -112,6 +112,14 @@ typedef enum
 
 typedef enum
 {
+    ALIGN_STRETCH,
+    ALIGN_START, /* baseline too, for now */
+    ALIGN_CENTER,
+    ALIGN_END
+} AlignItems;
+
+typedef enum
+{
     POSITION_STATIC,
     POSITION_RELATIVE,
     POSITION_ABSOLUTE,
@@ -126,7 +134,7 @@ typedef enum
     FONT_UBUNTU
 } FontFamily;
 
-/* maxHeight, justifyContent, position, hidden, opacity, letterSpacing and underline are
+/* maxHeight, position, hidden, opacity, letterSpacing and underline are
    read from the stylesheet but not used by layout or painting yet: see the later steps in
    architecture/feasible/reference_page_target/reference_page_target.md. */
 typedef struct Styles
@@ -167,7 +175,10 @@ typedef struct Styles
     JustifyContent justifyContent;
     int flexDirection;
     int flexWrap;
-    int alignItems;
+    AlignItems alignItems;
+    double flexGrow;
+    double flexShrink;
+    CSSLength flexBasis;
     FontFamily fontFamily;
     Position position;
     bool hidden;

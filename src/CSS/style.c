@@ -5,27 +5,6 @@
 
 #include <stdlib.h>
 
-/* A plain HTML sizing attribute (svg/canvas's own "width"/"height",
-   not CSS): the leading run of digits, or fallback when the
-   attribute is absent or has no leading digits. A width/height is
-   always short, so truncating a longer value still leaves no leading
-   digits to parse -- same graceful-degradation shape as
-   html_element_make()'s own tag-name buffer. */
-static int intrinsicSizeAttr(const dom_node *tag, const char *name, int fallback)
-{
-    const dom_attr *attr = dom_attr_find(tag->element.attrs, name);
-    if (!attr)
-        return fallback;
-
-    char buf[16] = {0};
-    size_t copyLen = slice_len(attr->value) < sizeof(buf) - 1 ? slice_len(attr->value) : sizeof(buf) - 1;
-    memcpy(buf, slice_ptr(attr->value), copyLen);
-
-    char *end = nullptr;
-    long parsed = strtol(buf, &end, 10);
-    return (end != buf && parsed > 0) ? (int)parsed : fallback;
-}
-
 static double computedFontSize(const dom_node *tag)
 {
     if (!tag)
@@ -115,6 +94,7 @@ void parseStyle(dom_node *tag)
     tag->style.columnGap = makeCSSLength(0, CSS_PX);
     tag->style.flexDirection = 0;
     tag->style.flexWrap = 0;
+    tag->style.flexShrink = 1;
     tag->style.marginleft = makeCSSLength(0, CSS_PX);
     tag->style.marginright = makeCSSLength(0, CSS_PX);
     tag->style.margintop = makeCSSLength(0, CSS_PX);
@@ -287,24 +267,16 @@ void parseStyle(dom_node *tag)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
+    /* These keep width and height auto: layout knows their own size, see naturalSize() in
+       src/HTML/layout.c. */
     case HTML_ELEMENT_IMG:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
-        // width and height stay auto: layout takes them from imageNaturalSize(),
-        // src/HTML/layout.c, so an image keeps its proportions when only one is set.
         tag->style.border = makeCSSLength(1, CSS_PX);
         tag->style.background = (SDL_Color){240, 240, 240, 255};
         break;
     case HTML_ELEMENT_SVG:
     case HTML_ELEMENT_CANVAS:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
-        // No embedded-content rendering of any kind (architecture/feasible/supported_markup/supported_markup.md,
-        // uid 29), but unlike img's fetched content, both elements declare their
-        // own size right on the tag: their "width"/"height" HTML attributes give
-        // the box its real intrinsic dimensions, falling back to the generic
-        // replaced-element default (300x150, also both elements' own spec
-        // default) when either attribute is missing.
-        tag->style.width = makeCSSLength(intrinsicSizeAttr(tag, "width", 300), CSS_PX);
-        tag->style.height = makeCSSLength(intrinsicSizeAttr(tag, "height", 150), CSS_PX);
         tag->style.border = makeCSSLength(1, CSS_PX);
         tag->style.background = (SDL_Color){240, 240, 240, 255};
         break;
@@ -312,11 +284,6 @@ void parseStyle(dom_node *tag)
     case HTML_ELEMENT_VIDEO:
     case HTML_ELEMENT_AUDIO:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
-        // No embedded-content rendering of any kind (architecture/feasible/supported_markup/supported_markup.md,
-        // uid 29): the CSS default-replaced-element size (300x150) stands in for
-        // whatever content would normally size the box, so it still shows as a box.
-        tag->style.width = makeCSSLength(300, CSS_PX);
-        tag->style.height = makeCSSLength(150, CSS_PX);
         tag->style.border = makeCSSLength(1, CSS_PX);
         tag->style.background = (SDL_Color){240, 240, 240, 255};
         break;

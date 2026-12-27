@@ -93,9 +93,18 @@ static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, Layout
     }
 }
 
+void layoutPage(Tab *tab)
+{
+    for (LayoutNode *node = tab->layoutAllocations; node; node = node->nextAllocation)
+        node->measured = node->settled = false;
+
+    double width = 0, height = 0;
+    BFCLayout(tab->LAYOUT, 0, 0, &width, &height, 0, 0);
+    tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
+}
+
 void buildLayout(Tab *tab)
 {
-    double width = 0, height = 0;
     tab->LAYOUT = nullptr;
     if (tab->DOM && tab->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
     {
@@ -103,8 +112,7 @@ void buildLayout(Tab *tab)
         tab->LAYOUT = appendLayoutNode(tab, nullptr, LAYOUT_BOX, tab->DOM);
         addContent(tab, tab->DOM, tab->LAYOUT, &run);
     }
-    BFCLayout(tab->LAYOUT, 0, 0, &width, &height, 0, 0);
-    tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
+    layoutPage(tab);
 }
 
 void freeLayout(LayoutNode *nodes)

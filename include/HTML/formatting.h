@@ -11,9 +11,16 @@ double tagLengthPx(const dom_node *tag, CSSLength length, const char *property);
 double boxLengthPx(const LayoutNode *node, CSSLength length);
 /* The whole box, padding included. False when it depends on the content instead. */
 bool boxHeight(const LayoutNode *node, double *height);
+/* The height for the content of node, when what is in it comes to contentHeight: that,
+   unless height or min-height say otherwise. */
+double boxContentHeight(const LayoutNode *node, double contentHeight);
+void setBoxHeight(LayoutNode *node, double height);
+/* A run on lines no wider than available; INFINITY makes run as wide as its content. */
+void layoutRun(LayoutNode *run, double x, double y, double available);
 bool boxHasOwnWidth(const LayoutNode *node);
 double boxContentWidth(const LayoutNode *node);
 double boxClampWidth(const LayoutNode *node, double width);
+bool hasPercent(CSSLength length);
 int cssLengthHasNumericValue(CSSLength length);
 /* Puts the content of run on lines no wider than available, starting at run's layout.x and
    .y. Sets its layout.h and returns the width of the widest line. */
