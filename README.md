@@ -14,4 +14,4 @@ Application [`architecture/`](architecture/) is where design happens before code
 
 ## Licenses
 
-(c) 2026 by [dbj@dbj.org](https://dbj.org/) & [Claude](https://claude.ai/) as apprentice| [MIT license](LICENSE) | The bundled [Poppins](https://www.1001fonts.com/poppins-font.html) and [Montserrat](https://www.1001fonts.com/montserrat-font.html) fonts use the SIL Open Font License.
+(c) 2026 by [dbj@dbj.org](https://dbj.org/) & [Claude](https://claude.ai/) as apprentice| [MIT license](LICENSE) | The bundled [Poppins](https://www.1001fonts.com/poppins-font.html) and [Montserrat](https://www.1001fonts.com/montserrat-font.html) fonts use the SIL Open Font License. The bundled [Ubuntu](https://design.ubuntu.com/font) font uses the [Ubuntu Font Licence](assets/Ubuntu/LICENCE.txt).

@@ -119,6 +119,13 @@ typedef enum
     POSITION_STICKY
 } Position;
 
+/* The bundled fonts page text can use. */
+typedef enum
+{
+    FONT_POPPINS, /* also when a page names no font, or none of these */
+    FONT_UBUNTU
+} FontFamily;
+
 /* maxHeight, justifyContent, position, hidden, opacity, letterSpacing and underline are
    read from the stylesheet but not used by layout or painting yet: see the later steps in
    architecture/feasible/reference_page_target/reference_page_target.md. */
@@ -161,7 +168,7 @@ typedef struct Styles
     int flexDirection;
     int flexWrap;
     int alignItems;
-    char* fontfamily;
+    FontFamily fontFamily;
     Position position;
     bool hidden;
     bool underline;

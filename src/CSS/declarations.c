@@ -78,12 +78,15 @@ static void applyInherit(dom_node *tag, const char *key)
         style->fontsize = inherited.fontsize;
     else if (!strcasecmp(key, "font-weight"))
         style->fontweight = inherited.fontweight;
+    else if (!strcasecmp(key, "font-family"))
+        style->fontFamily = inherited.fontFamily;
     else if (!strcasecmp(key, "line-height"))
         style->lineheight = inherited.lineheight;
     else if (!strcasecmp(key, "font"))
     {
         style->fontsize = inherited.fontsize;
         style->fontweight = inherited.fontweight;
+        style->fontFamily = inherited.fontFamily;
         style->lineheight = inherited.lineheight;
     }
     else if (!strcasecmp(key, "text-align"))
@@ -199,6 +202,49 @@ static int readKeyword(const char *value, size_t count, const css_keyword names[
     return 0;
 }
 
+/* The first bundled font in a list such as: "Segoe UI", Ubuntu, sans-serif */
+static FontFamily readFontFamily(const char *value)
+{
+    static const css_keyword bundled[] = {{"Poppins", FONT_POPPINS}, {"Ubuntu", FONT_UBUNTU}};
+    static const char around[] = " \t\r\n\"'";
+
+    while (*value)
+    {
+        const char *name = value + strspn(value, around);
+        const char *end = name + strcspn(name, ",");
+        value = *end ? end + 1 : end;
+        while (end > name && strchr(around, end[-1]))
+            end--;
+        size_t len = (size_t)(end - name);
+        for (size_t i = 0; i < sizeof(bundled) / sizeof(*bundled); i++)
+            if (strlen(bundled[i].name) == len && !strncasecmp(name, bundled[i].name, len))
+                return bundled[i].value;
+    }
+    return FONT_POPPINS;
+}
+
+/* False for a word that is no weight. */
+static bool readFontWeight(const dom_node *tag, const char *value, double *weight)
+{
+    double inherited = css_inherited_style(tag).fontweight.value;
+    char *end;
+
+    if (!strcasecmp(value, "bold"))
+        *weight = 700;
+    else if (!strcasecmp(value, "normal"))
+        *weight = 400;
+    else if (!strcasecmp(value, "bolder"))
+        *weight = inherited < 350 ? 400 : inherited < 550 ? 700 : 900;
+    else if (!strcasecmp(value, "lighter"))
+        *weight = inherited < 550 ? 100 : inherited < 750 ? 400 : 700;
+    else
+    {
+        *weight = strtod(value, &end);
+        return end != value && !*end;
+    }
+    return true;
+}
+
 static void applyDeclaration(dom_node *tag, const char *key, char *value)
 {
     key = physicalName(key);
@@ -260,10 +306,12 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
         tag->style.letterSpacing = cssLengthIsAuto(length) ? makeCSSLength(0, CSS_PX) : length;
     else if (!strcasecmp(key, "font-weight"))
     {
-        double weight = !strcasecmp(value, "bold") ? 700 :
-                        !strcasecmp(value, "normal") ? 400 : strtod(value, nullptr);
-        tag->style.fontweight = makeCSSLength(weight, CSS_PX);
+        double weight;
+        if (readFontWeight(tag, value, &weight))
+            tag->style.fontweight = makeCSSLength(weight, CSS_PX);
     }
+    else if (!strcasecmp(key, "font-family"))
+        tag->style.fontFamily = readFontFamily(value);
     else if (!strcasecmp(key, "text-align"))
     {
         double alignment = !strcasecmp(value, "center") ? 1 :

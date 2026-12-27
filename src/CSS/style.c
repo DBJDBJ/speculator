@@ -74,6 +74,7 @@ Styles css_inherited_style(const dom_node *tag)
         .color = parent->style.color,
         .fontsize = makeCSSLength(computedFontSize(parent), CSS_PX),
         .fontweight = parent->style.fontweight,
+        .fontFamily = parent->style.fontFamily,
         .lineheight = computedLineHeight(parent),
         .letterSpacing = computedLetterSpacing(parent),
         .textalign = parent->style.textalign,

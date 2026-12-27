@@ -5,6 +5,7 @@
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
 
+#include <math.h>
 #include <string.h>
 
 static Text *parseText(char *content, TTF_Font *font, SDL_Color fg)
@@ -119,23 +120,38 @@ void clearLayoutLines(LayoutNode *node)
     node->lastLine = nullptr;
 }
 
+/* The font for a run of page text, closed by the caller. Call with the SDL_ttf lock held. */
+static TTF_Font *openPageFont(const dom_node *tag)
+{
+    double weight = tag->style.fontweight.value;
+    int size = (int)lround(CSSPX(tag, fontsize));
+    TTF_Font *font = nullptr;
+
+    switch (tag->style.fontFamily)
+    {
+    case FONT_POPPINS:
+        font = TTF_OpenFont(weight < 450   ? "assets/Poppins/Poppins-Regular.ttf"
+                            : weight < 600 ? "assets/Poppins/Poppins-Medium.ttf"
+                                           : "assets/Poppins/Poppins-Bold.ttf", size);
+        break;
+    case FONT_UBUNTU:
+    {
+        /* One variable font file. Its named weights are chosen by the upper 16 bits of the
+           face index: 3 is Regular, 4 Medium, 5 Bold. */
+        long instance = weight < 450 ? 3 : weight < 600 ? 4 : 5;
+        font = TTF_OpenFontIndex("assets/Ubuntu/Ubuntu[wdth,wght].ttf", size, instance << 16);
+        break;
+    }
+    }
+    if (font)
+        TTF_SetFontHinting(font, TTF_HINTING_LIGHT); /* as Firefox: letters keep their widths */
+    return font;
+}
+
 static void loadText(dom_node *tag)
 {
-    TTF_Font *font;
-
     dbj_ttf_lock();
-    if (tag->style.fontweight.value >= 500)
-    {
-        font = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", CSSPX(tag, fontsize));
-    }
-    else if (tag->style.fontweight.value >= 400)
-    {
-        font = TTF_OpenFont("assets/Poppins/Poppins-Medium.ttf", CSSPX(tag, fontsize));
-    }
-    else
-    {
-        font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", CSSPX(tag, fontsize));
-    }
+    TTF_Font *font = openPageFont(tag);
     dbj_ttf_unlock();
 
     if (!font)
