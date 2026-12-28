@@ -12,7 +12,7 @@ statuses:
 status: none
 ---
 
-# System font matching
+## System font matching
 
 - [System font matching](#system-font-matching)
   - [Decision and reason](#decision-and-reason)
@@ -29,7 +29,7 @@ status: none
 some of its steps (the system-font-matching ones). Read it for the reasoning, not for a
 status or a roadmap of its own.
 
-## Decision and reason
+### Decision and reason
 
 Proposed: add `fontconfig` as a build dependency, and resolve a `font-family` value against
 the machine's actually-installed fonts through it -- both the CSS generic keywords
@@ -51,7 +51,7 @@ Unlike [font_face_support.md](font_face_support.md), this is local disk lookup o
 cost per page is much smaller -- an open question below is whether that changes the
 off-by-default convention the rest of `speculator.ini` uses.
 
-## Context
+### Context
 
 A plain `font-family: Arial, sans-serif` -- with no `@font-face` in sight -- is far more
 common on real pages than an actual custom web font. Today it hits the exact same closed
@@ -66,7 +66,7 @@ does not bundle body-text fonts either -- it asks the OS, through fontconfig on 
 and that gap, not only the `@font-face` one, is part of why Speculator's rendering of a
 real page drifts from Firefox's.
 
-## Architecture
+### Architecture
 
 Not yet drawn. When this moves to `doing`, add a drawio diagram here (same convention as
 [../allocator_choice.md](../allocator_choice.md)'s) showing: a `font-family` value going through fontconfig
@@ -84,7 +84,7 @@ fontconfig is unavailable or returns no match.
   file failing to open through `TTF_OpenFont()`, all fall through to today's exact bundled
   match -- this path must never be allowed to crash or leave text unrendered.
 
-## Relation to @font-face support
+### Relation to @font-face support
 
 This and [font_face_support.md](font_face_support.md) both change the same lookup site
 (`readFontFamily()`/`FontFamily`), so they cannot be decided independently of each other --
@@ -99,7 +99,7 @@ matching defaults to on, given its cost is CPU/disk only, no network, unlike `@f
 fetch -- or whether it stays behind an opt-in `speculator.ini` key for consistency with
 `render_images`/the proposed `render_fonts`. See that table's step 7.
 
-## Consequences
+### Consequences
 
 - The same page can render in a visibly different font depending on what is actually
   installed on the machine running Speculator -- this is real browsers' own behavior, not a

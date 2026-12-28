@@ -12,7 +12,7 @@ statuses:
 status: none
 ---
 
-# @font-face support
+## @font-face support
 
 - [@font-face support](#font-face-support)
   - [Decision and reason](#decision-and-reason)
@@ -31,7 +31,7 @@ This is not an AADR. The decision and the step-by-step roadmap for fonts live in
 some of its steps (the `@font-face`-specific ones). Read it for the reasoning, not for a
 status or a roadmap of its own.
 
-## Decision and reason
+### Decision and reason
 
 Proposed: a page's own `@font-face` rule is parsed into a family name and a `src` list, the
 referenced font file is fetched the same way an `<img>`'s `src` already is, and the decoded
@@ -54,7 +54,7 @@ purely visual fidelity, never functional -- the page renders and reads fine toda
 bundled substitute. Off by default keeps that cost opt-in, same reasoning as
 `render_images`.
 
-## Context
+### Context
 
 `include/CSS/parser.h`'s `FontFamily` enum has exactly two members, `FONT_POPPINS` and
 `FONT_UBUNTU` -- "the bundled fonts page text can use". `src/CSS/declarations.c`'s
@@ -68,7 +68,7 @@ the visual gap (line wraps, heading sizes, card heights all drifting from Firefo
 over a long page) traces back to every page silently getting Poppins metrics instead of its
 own declared typeface, compounding across a long page.
 
-## Architecture
+### Architecture
 
 Not yet drawn. When this moves to `doing`, add a drawio diagram here (same convention as
 [../allocator_choice.md](../allocator_choice.md)'s) showing: a page's style sheet parsed for `@font-face`
@@ -89,7 +89,7 @@ Three pieces, each an extension of a mechanism this codebase already has:
   table first, then the bundled two names, then `FONT_POPPINS`" -- the bundled fallback
   path stays exactly as it is now.
 
-## Font formats this can actually load
+### Font formats this can actually load
 
 **Resolved 2026-12-28, verified directly rather than assumed:** SDL_ttf wraps FreeType2,
 and FreeType gained native WOFF2 decoding (via Brotli) some releases back. This machine's
@@ -101,7 +101,7 @@ that offers `.woff2` first) already works, with no decoder of our own. This is a
 not have it, which is why step 3 still just tries to open whatever it fetched and falls
 back gracefully (system match, then bundled) rather than assuming success.
 
-## Consequences
+### Consequences
 
 - A page with several distinct custom families costs one fetch and one decode per family,
   the same shape `render_images` already costs per distinct picture, including the same
