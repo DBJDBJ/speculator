@@ -18,7 +18,9 @@ uid: 2026-12-28-fonts-solution
 
 This is the one AADR for fonts in this folder. [font_face_support.md](font_face_support.md)
 and [system_font_matching.md](system_font_matching.md) are background reading for it, not
-AADRs of their own — the decision and the steps live here, in this one table.
+AADRs of their own — the decision and the steps live here, in this one table. Both are now
+`status: none`, since this AADR is done and they served their purpose as background reading
+for it.
 
 | # | Step | Why | Status |
 |---|------|-----|--------|
