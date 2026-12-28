@@ -59,8 +59,9 @@ Diagram source: [the_pipeline.drawio](the_pipeline.drawio)
 ### Rules
 
 - On a page load, the stages run in order, 1 to 6.
-- Linked resources, such as stylesheets and images, are found only once the page is parsed. Stage 1 fetches them then, before stage 3 starts.
-- Flow runs again on its own when the window is resized. Stages 1 to 4 do not.
+- Linked resources, such as stylesheets and pictures, are found only once the page is parsed. Stage 1 fetches the stylesheets then, before stage 3 starts.
+- Pictures are fetched after the page is first painted, see [pictures_after_page.md](../pictures_after_page/pictures_after_page.md).
+- Flow runs again on its own when the window is resized or pictures arrive. Stages 1 to 4 do not.
 - Paint runs again on its own every frame. It changes neither the DOM tree nor the layout tree's geometry.
 - A failure to fetch or parse becomes a small error page, which goes through this same pipeline. There is no separate path for showing errors.
 - A page load can be cancelled part-way, when its tab navigates away or closes.

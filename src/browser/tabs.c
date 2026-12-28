@@ -1,4 +1,5 @@
 #include "browser/tabs.h"
+#include "browser/pictures.h"
 #include "HTML/parser.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
@@ -34,6 +35,7 @@ constexpr Uint32 slowLoadWarnMs = 5000;
 
 static void cancelTabLoad(Tab *tab)
 {
+    cancelPictures(tab);
     TabLoad *load = tab->load;
     if (load)
     {
@@ -61,6 +63,7 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
         tab->MAXHEIGHT = load->page.MAXHEIGHT;
         tab->load = nullptr;
         tab->state = TAB_READY;
+        startPictures(tab);
     }
     else
     {
@@ -91,6 +94,7 @@ void updateTabLoads(void)
     bool slowLoad = false;
     for (Tab *tab = tabHead; tab; tab = tab->next)
     {
+        updatePictures(tab);
         if (!tab->load)
             continue;
         if (atomic_load(&tab->load->finished))
@@ -99,6 +103,7 @@ void updateTabLoads(void)
             slowLoad = true;
     }
     collectCancelledLoads(0);
+    collectCancelledPictures(false);
     setStatusMessage(slowLoad ? "This page is taking longer than usual to load..." : nullptr, slowLoad);
 }
 
@@ -383,5 +388,6 @@ void clearTabs(void)
     while (tabHead)
         closeTab(tabHead);
     collectCancelledLoads(1);
+    collectCancelledPictures(true);
     tabOffset = 0;
 }

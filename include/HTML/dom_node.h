@@ -63,8 +63,8 @@ static inline HtmlElement html_element_make(dbj_str_slice name) {
     Html_element_return_t result = htmlElementFromName(buf);
     return DBJ_RESULT_IS_OK(result) ? result.ok.my_value : (HtmlElement){ .enum_ = HTML_ELEMENT_UNKNOWN };
 }
-/* img and svg are the only kinds dom_parse.c's post-parse image pass ever fills
-   in (see its own "AFTER THE PARSE, IN THIS ORDER" note); canvas's payload is two
+/* img and svg are the only kinds that come to hold a picture: src/browser/pictures.c and
+   src/renderer/layout.c; canvas's payload is two
    plain ints, nothing to free. */
 static inline void html_element_free(HtmlElement *e) {
     if (e->enum_ == HTML_ELEMENT_IMG) {

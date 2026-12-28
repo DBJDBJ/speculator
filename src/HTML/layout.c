@@ -1,6 +1,7 @@
 #include "HTML/formatting.h"
 #include "HTML/dom_node.h"
 #include "renderer/renderer.h"
+#include "utils/dbj_config.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -214,6 +215,14 @@ static bool naturalSize(const dom_node *tag, NaturalSize *size)
     {
         if (html->img.pixelWidth > 0 && html->img.pixelHeight > 0)
             *size = (NaturalSize){html->img.pixelWidth, html->img.pixelHeight, 0};
+        else if (html->img.pixelWidth == 0 && dbj_config.render_images)
+        {
+            /* Not here yet: only room the page itself asks for. */
+            double width = numberAttr(tag, "width", 0), height = numberAttr(tag, "height", 0);
+            bool known = width > 0 && height > 0;
+            *size = known ? (NaturalSize){width, height, width / height} : (NaturalSize){};
+            return true;
+        }
         size->ratio = size->width / size->height;
         return true;
     }

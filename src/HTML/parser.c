@@ -144,65 +144,6 @@ static bool collectStylesheet(Tab *tab, dom_node *tag, const atomic_bool *cancel
     return true;
 }
 
-/* speculator.ini's render_images, off by default: fetches an <img>'s "src" and
-   decodes it, both for its real pixel size (so style.c can size the placeholder
-   box to it instead of the generic replaced-element default) and, now, to
-   actually paint it -- renderLayout() (src/renderer/layout.c) lazily turns the
-   decoded surface into a texture and blits it into that same box on first paint.
-   Any failure along the way (no "src", resolveURL failing, the fetch failing, or
-   the bytes not decoding as an image SDL_image recognizes) leaves
-   element.html.img at its zero-init, which is style.c's signal to fall back to
-   the placeholder size, and renderLayout's to paint nothing but the placeholder
-   box. */
-static void collectImageSize(Tab *tab, dom_node *tag, const atomic_bool *cancelled)
-{
-    if (!dbj_config.render_images)
-        return;
-
-    const dom_attr *srcAttr = dom_attr_find(tag->element.attrs, "src");
-    if (!srcAttr)
-        return;
-
-    size_t srcLen = slice_len(srcAttr->value);
-    char *src = DBJ_MALLOC(srcLen + 1);
-    if (!src)
-        return;
-    memcpy(src, slice_ptr(srcAttr->value), srcLen);
-    src[srcLen] = '\0';
-    defer { DBJ_FREE(src); }
-
-    ResolvedUrlPtrResult resolved = resolveURL(tab->src, src);
-    if (DBJ_RESULT_IS_FATAL(resolved))
-    {
-        DBJ_FATAL_LOG("Out of memory: collectImageSize: resolveURL failed: %s", resolved.err.message);
-        exit(1);
-    }
-    if (!DBJ_RESULT_IS_OK(resolved))
-    {
-        DBJ_WARN_LOG("collectImageSize: resolveURL failed: %s", resolved.err.message);
-        return;
-    }
-    char *url = resolved.ok.my_value;
-    defer { DBJ_FREE(url); }
-
-    BinaryFetch fetched = fetchUrlSyncBinary(url, cancelled);
-    if (!fetched.data)
-        return;
-    defer { DBJ_FREE(fetched.data); }
-
-    SDL_RWops *stream = SDL_RWFromConstMem(fetched.data, (int)fetched.size);
-    if (!stream)
-        return;
-
-    SDL_Surface *decoded = IMG_Load_RW(stream, 1);
-    if (!decoded)
-        return;
-
-    tag->element.html.img.pixelWidth = decoded->w;
-    tag->element.html.img.pixelHeight = decoded->h;
-    tag->element.html.img.surface = decoded;
-}
-
 /* dom_raw() gives a <title> at most one child, a single text node holding
    everything between its open and close tag -- no embedded markup is possible,
    so unlike a general child walk this needs no DOM_ELEMENT/DOM_TEXT check.
@@ -239,8 +180,8 @@ static bool updateTitle(Tab *tab, dom_node *titleTag)
     return true;
 }
 
-/* The old buildDOM() did this same work -- fetching stylesheets and images,
-   decoding inline svg, rendering the title -- tag by tag as it tokenized, since
+/* The old buildDOM() did this same work -- fetching stylesheets,
+   rendering the title -- tag by tag as it tokenized, since
    token and tree were built together. dom_parse() builds the whole tree in one
    strict pass with no such hook, so this is a second pass straight after,
    visiting every element in the same document order collectStylesheet's
@@ -264,8 +205,9 @@ static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancel
             if (!collectStylesheet(tab, node, cancelled))
                 return false;
             break;
-        case HTML_ELEMENT_IMG:
-            collectImageSize(tab, node, cancelled);
+        case HTML_ELEMENT_IMG: /* arrives once the page is shown, src/browser/pictures.c */
+            if (!dom_attr_find(node->element.attrs, "src")) /* or never */
+                node->element.html.img.pixelWidth = node->element.html.img.pixelHeight = pictureFailed;
             break;
         case HTML_ELEMENT_TITLE:
             if (!updateTitle(tab, node))

@@ -307,7 +307,7 @@ void parseStyle(dom_node *tag)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.width = sizeAttr(tag, "width");
         tag->style.height = sizeAttr(tag, "height");
-        if (tag->element.html.img.pixelWidth == 0)
+        if (!dbj_config.render_images || tag->element.html.img.pixelWidth == pictureFailed)
             setPlaceholder(tag);
         break;
     case HTML_ELEMENT_SVG:

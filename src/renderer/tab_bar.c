@@ -141,7 +141,7 @@ void drawBorder(Tab *tabHead, int tabOffset)
             FAVICON_WIDTH,
             FAVICON_WIDTH};
 
-        if (temp->state == TAB_LOADING)
+        if (temp->state == TAB_LOADING || temp->pictures)
         {
             drawLoadingIndicator(faviconRect);
         }

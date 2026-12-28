@@ -22,9 +22,8 @@
    UTF-8 only. Comments and <!DOCTYPE> are skipped, they make no nodes.
    For HTML from the wild use a full HTML5 parser, for example lexbor.
 
- AFTER THE PARSE, IN THIS ORDER
-   1. images: read 'src', 'width'... from the attributes and load
-   2. styles: 'style' is zeroed here. dom_next() visits a parent before its
+ AFTER THE PARSE
+   1. styles: 'style' is zeroed here. dom_next() visits a parent before its
       children, so one pass is enough for inheritance.
 */
 #include "HTML/dom_node.h"

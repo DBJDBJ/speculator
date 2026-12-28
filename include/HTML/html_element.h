@@ -92,10 +92,12 @@ static_assert(sizeof(HtmlElementEnum) == sizeof(unsigned short),
               "HtmlElementEnum's underlying size changed -- "
               "architecture/feasible/html_element/html_element.md assumes unsigned short");
 
+/* The pixel size of an img whose picture could not be loaded. */
+constexpr int pictureFailed = -1;
+
 /* kind plus a payload arm only for kinds that carry data beyond their
-   identity: img (the real decoded content and pixel size, filled in by
-   dom_node.h's own post-parse image pass -- see dom_parse.c's "AFTER THE
-   PARSE, IN THIS ORDER" note), svg (its picture, drawn when it is first
+   identity: img (the real decoded content and pixel size, filled in when
+   it arrives, src/browser/pictures.c), svg (its picture, drawn when it is first
    painted), canvas (its own width/height attributes) and details (whether a
    click changed it).
    Every other kind carries no payload -- UNKNOWN and the rest are pure
@@ -107,7 +109,7 @@ typedef struct HtmlElement
     {
         struct
         {
-            int pixelWidth;
+            int pixelWidth; /* 0 until it has arrived, then maybe pictureFailed */
             int pixelHeight;
             SDL_Surface *surface;
             SDL_Texture *texture;

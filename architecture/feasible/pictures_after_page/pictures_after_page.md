@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: tbd
+status: doing
 uid: 2026-12-28-pictures-after-page
 ---
 
@@ -46,7 +46,7 @@ The tab keeps its loading mark until the last picture is in. The "taking longer 
 
 ## Context
 
-Today one thread per tab does everything up to the first layout, pictures included, and the window stays blank until it is done. The page's HTML is a small part of that wait. For https://iceberg.dbj.org/, measured on 2026-12-28:
+Before this, one thread per tab did everything up to the first layout, pictures included, and the window stayed blank until it was done. The page's HTML is a small part of that wait. For https://iceberg.dbj.org/, measured on 2026-12-28:
 
 | What | Size | Time |
 |---|---|---|
@@ -55,7 +55,7 @@ Today one thread per tab does everything up to the first layout, pictures includ
 
 Decoding the pictures comes on top of that.
 
-In [the pipeline](../the_pipeline/the_pipeline.md#rules), stage 1 fetches all linked resources before stage 3 starts. This decision keeps that rule for stylesheets and drops it for pictures.
+In [the pipeline](../the_pipeline/the_pipeline.md#rules), stage 1 fetched all linked resources before stage 3 started. This decision keeps that rule for stylesheets and drops it for pictures; the rules there now say so.
 
 ## Architecture
 
@@ -90,7 +90,6 @@ An arriving picture changes one box's size, not which boxes there are. So the la
 
 - Text can move while it is being read, when a picture above it arrives without a known size. Firefox corrects the scroll position for this; here that is left for later.
 - A page with many pictures is laid out many times while loading. If that turns out to be slow on large pages, several pictures can share one layout.
-- The rule in [the pipeline](../the_pipeline/the_pipeline.md#rules) about linked resources has to be reworded once this is built.
 - Stylesheets are still waited for: without them the page would show unstyled, then jump.
 - Pictures a stylesheet asks for, such as `background-image`, are not loaded today, and this does not change that.
 

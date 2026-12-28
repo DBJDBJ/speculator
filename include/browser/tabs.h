@@ -8,6 +8,7 @@ typedef struct css_rule css_rule;
 
 typedef struct StyleNode StyleNode;
 typedef struct TabLoad TabLoad;
+typedef struct PictureLoad PictureLoad;
 
 typedef enum{
     TAB_UNINITIALIZED,
@@ -18,6 +19,7 @@ typedef enum{
 typedef struct Tab{
     TAB_STATE state;
     TabLoad *load;
+    PictureLoad *pictures; /* those still to come; nullptr when none are */
     int scrollY;
     int MAXHEIGHT;
     char* src;
