@@ -3,6 +3,7 @@
 #include "HTML/utils.h"
 #include "CSS/parser.h"
 #include "CSS/selectors.h"
+#include "CSS/system_fonts.h"
 #include "browser/tabs.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
@@ -141,6 +142,41 @@ static bool collectStylesheet(Tab *tab, dom_node *tag, const atomic_bool *cancel
    so unlike a general child walk this needs no DOM_ELEMENT/DOM_TEXT check.
    A missing or empty title is treated as a failure, same as the inherited
    behavior this replaces: a page whose title can't be rendered doesn't load. */
+
+/* true if font has a glyph for every codepoint in text (UTF-8); caller already
+   holds dbj_ttf_lock(). A title in a script the bundled Poppins font doesn't
+   cover (Cyrillic, CJK, ...) would otherwise render as tofu boxes in the tab
+   strip -- real browsers fall back to a system font for exactly this case. */
+static bool fontCoversText(TTF_Font *font, const char *text)
+{
+    const unsigned char *scan = (const unsigned char *)text;
+    while (*scan)
+    {
+        Uint32 codepoint = *scan;
+        int length = 1;
+        if ((*scan & 0xE0) == 0xC0) { codepoint = *scan & 0x1F; length = 2; }
+        else if ((*scan & 0xF0) == 0xE0) { codepoint = *scan & 0x0F; length = 3; }
+        else if ((*scan & 0xF8) == 0xF0) { codepoint = *scan & 0x07; length = 4; }
+
+        for (int index = 1; index < length; index++)
+        {
+            if ((scan[index] & 0xC0) != 0x80)
+            {
+                codepoint = scan[0]; /* truncated/invalid sequence: treat lead byte alone */
+                length = 1;
+                break;
+            }
+            codepoint = (codepoint << 6) | (scan[index] & 0x3F);
+        }
+
+        if (codepoint >= 0x20 && !TTF_GlyphIsProvided32(font, codepoint))
+            return false;
+
+        scan += length;
+    }
+    return true;
+}
+
 static bool updateTitle(Tab *tab, dom_node *titleTag)
 {
     if (!titleTag->first)
@@ -162,7 +198,25 @@ static bool updateTitle(Tab *tab, dom_node *titleTag)
     defer { dbj_ttf_lock(); TTF_CloseFont(font); dbj_ttf_unlock(); }
 
     dbj_ttf_lock();
-    SDL_Surface *title = TTF_RenderUTF8_Blended(font, text, (SDL_Color){255, 255, 255, 255});
+    bool covered = fontCoversText(font, text);
+    dbj_ttf_unlock();
+
+    TTF_Font *fallback = nullptr;
+    if (!covered)
+    {
+        char path[256];
+        if (systemGenericFontPath("sans-serif", path, sizeof path))
+        {
+            dbj_ttf_lock();
+            fallback = TTF_OpenFont(path, BORDER_ICON_H + 1);
+            dbj_ttf_unlock();
+        }
+    }
+    defer { if (fallback) { dbj_ttf_lock(); TTF_CloseFont(fallback); dbj_ttf_unlock(); } }
+
+    dbj_ttf_lock();
+    SDL_Surface *title = TTF_RenderUTF8_Blended(fallback ? fallback : font, text,
+                                                 (SDL_Color){255, 255, 255, 255});
     dbj_ttf_unlock();
     if (!title)
         return false;

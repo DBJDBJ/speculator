@@ -22,4 +22,12 @@ void logSystemFontProbe(void);
    is no safer across this project's per-tab loading threads than SDL_ttf's own is. */
 const char *systemFontMatch(FontCache *fontCache, const char *name, size_t nameLen);
 
+/* Resolves one CSS generic family name (e.g. "sans-serif") to a file fontconfig
+   considers the best match -- the same mechanism systemFontMatch() uses for a
+   page's own font-family lookups, for a caller with no per-tab FontCache of its
+   own (chrome UI text, not page content). Returns path, or nullptr on the same
+   conditions as systemFontMatch(). Takes dbj_ttf_lock() itself; not recursive,
+   same discipline as every other SDL_ttf/fontconfig call in this codebase. */
+const char *systemGenericFontPath(const char *generic, char *path, size_t pathSize);
+
 #endif // SYSTEM_FONTS_H

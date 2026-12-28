@@ -89,3 +89,14 @@ const char *systemFontMatch(FontCache *fontCache, const char *name, size_t nameL
 
     return resolveViaFontconfig(entry->family, entry->path, sizeof entry->path);
 }
+
+const char *systemGenericFontPath(const char *generic, char *path, size_t pathSize)
+{
+    dbj_ttf_lock();
+    defer { dbj_ttf_unlock(); }
+
+    if (!FcInit())
+        return nullptr;
+
+    return resolveViaFontconfig(generic, path, pathSize);
+}
