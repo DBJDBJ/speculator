@@ -31,6 +31,12 @@ AADRs of their own — the decision and the steps live here, in this one table.
 | 7 | Decide: is this on by default, or behind a `render_fonts` switch in `speculator.ini`? | Network/CPU cost per page, same shape as `render_images` — needs the same off-by-default-or-not call. | **Decided: off by default**, same shape as `render_images`. A new `render_fonts` key in `speculator.ini` (see step 2-3 below). |
 | 8 | Multiple weights/styles per family. | Lower value than getting one weight working end to end first. | Out of scope for now |
 
+> Diagramming tool to be used: drawio
+
+![Stylesheet text parses into Tab.fontFaces. A page's own thread fetches the first loadable url() in it and writes the bytes back; once that happens the whole page is restyled. Looking a font-family up checks Tab.fontFaces first, falling through to a fontconfig match (cached in Tab.fontCache) and then to the bundled Poppins/Ubuntu, giving each element a FontFamily tagged union that render time opens a TTF_Font from, a file for the bundled and system fonts or memory for a fetched one.](fonts_solution.drawio.png)
+
+Diagram source: [fonts_solution.drawio](fonts_solution.drawio)
+
 ## How steps 4-5 actually store the result
 
 Plain text, since this is the part that was not written down anywhere before. Done, as of
