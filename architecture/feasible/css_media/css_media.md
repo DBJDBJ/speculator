@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: doing
+status: done
 uid: 2026-12-28-css-media
 ---
 
@@ -53,7 +53,7 @@ A rule's condition does not make it stronger: specificity and page order decide,
 
 ## Context
 
-Every `@media` block is skipped today, by the [selector design](../css_selectors/css_selectors.md#decision-and-reason). Measured on 2026-12-28:
+Before this, every `@media` block was skipped, by the [selector design](../css_selectors/css_selectors.md#decision-and-reason). Measured on 2026-12-28:
 
 | Page | `@media` blocks | What they test |
 |---|---|---|
