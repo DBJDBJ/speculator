@@ -74,7 +74,7 @@ int initRenderer(void)
         }
     }
 
-    window = SDL_CreateWindow("DBJ Speculator", SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), WINDOW_W, WINDOW_H, SDL_WINDOW_RESIZABLE);
+    window = SDL_CreateWindow("Speculator", SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), WINDOW_W, WINDOW_H, SDL_WINDOW_RESIZABLE);
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
     if (!window || !renderer)
