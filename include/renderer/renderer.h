@@ -107,8 +107,8 @@ void drawBorder(Tab* tabHead, int tabOffset);
 void drawSearchBar(void);
 void drawStatusBar(void);
 /* Sets the message drawn in the status bar's wider, right-hand region.
-   message nullptr or "" clears it back to the default: speculator.ini's
-   speculator_copyright. isWarning picks the text colour (the same red
+   message nullptr or "" clears it back to the default:
+   SPECULATOR_COPYRIGHT. isWarning picks the text colour (the same red
    used for low heap headroom) over the normal foreground. */
 void setStatusMessage(const char *message, bool isWarning);
 void renderPage(Tab* tab);

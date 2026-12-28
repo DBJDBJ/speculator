@@ -73,7 +73,7 @@ int main(int argc, char *argv[static argc + 1])
 
     size_t availableRamMegabytes = dbj_alloc_available_ram_bytes() / (1024 * 1024);
     DBJ_LOG("speculator %s (%s) starting, %zu MB RAM available, %zu MB %s heap",
-            SPECULATOR_SEMVER_STR, dbj_config.copyright, availableRamMegabytes, heapMegabytes,
+            SPECULATOR_SEMVER_STR, SPECULATOR_COPYRIGHT, availableRamMegabytes, heapMegabytes,
             dbj_alloc_name());
 
     srand(1000);

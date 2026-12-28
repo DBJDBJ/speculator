@@ -14,7 +14,6 @@
 
 DbjConfig dbj_config = {
     .reset_log_on_start = 1,
-    .copyright = "",
     .load_local_tests = 0,
     .home_url = "",
     .speculator_arena_megabytes = 0,
@@ -81,8 +80,6 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
 #endif
     else if (strcmp(name, "speculator_home") == 0)
         snprintf(dbj_config.home_url, sizeof dbj_config.home_url, "%.*s", (int)sizeof dbj_config.home_url - 1, unquoted);
-    else if (strcmp(name, "speculator_copyright") == 0)
-        snprintf(dbj_config.copyright, sizeof dbj_config.copyright, "%.*s", (int)sizeof dbj_config.copyright - 1, unquoted);
     else if (strcmp(name, "speculator_arena") == 0)
         dbj_config.speculator_arena_megabytes = dbj_config_megabytes_or_exit(name, unquoted);
     else if (strcmp(name, "speculator_memory") == 0)

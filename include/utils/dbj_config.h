@@ -19,7 +19,6 @@ typedef struct
     /* Nonzero: speculator.log is truncated at startup. Zero: appended
        to, across runs. */
     int reset_log_on_start;
-    char copyright[128];
     /* Debug builds only (see DBJ_DEBUG_BUILD) -- ignored otherwise, as
        an unrecognized key would be. Must sit under speculator.ini's
        [DEBUG] section; one outside it is logged as ignored and left
@@ -81,6 +80,10 @@ constexpr int semverStrSize = 32;
    runs. Not read from speculator.ini: a build-time constant, not a
    runtime setting. */
 extern char SPECULATOR_SEMVER_STR[semverStrSize];
+
+/* Not read from speculator.ini: a build-time constant, same reasoning
+   as SPECULATOR_SEMVER_STR. */
+constexpr char SPECULATOR_COPYRIGHT[] = "dbj@dbj.org";
 
 /* Call once, before anything logs -- the very first statement of
    main(), so every DBJ_LOG/DBJ_ERR_LOG call anywhere in the program,

@@ -10,10 +10,10 @@
 
 /* Status bar: a narrow left column (1/5 of the width) for heap use vs.
    capacity, a divider, then a wide right column (the remaining 4/5) for
-   one message -- speculator.ini's speculator_copyright until something
-   calls setStatusMessage, e.g. tabs.c warning that a page is slow to
-   load. Red text once heap headroom (capacity - in use) drops under
-   1 MB, same red setStatusMessage uses for isWarning. */
+   one message -- SPECULATOR_COPYRIGHT until something calls
+   setStatusMessage, e.g. tabs.c warning that a page is slow to load.
+   Red text once heap headroom (capacity - in use) drops under 1 MB,
+   same red setStatusMessage uses for isWarning. */
 
 static char statusMessage[160];
 static bool statusMessageIsWarning;
@@ -92,7 +92,7 @@ void drawStatusBar(void)
     SDL_RenderFillRect(renderer, &dividerRect);
 
     char copyrightMessage[160];
-    snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s", dbj_config.copyright);
+    snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s", SPECULATOR_COPYRIGHT);
     const char *message = statusMessage[0] ? statusMessage : copyrightMessage;
     SDL_Color messageFg = statusMessage[0] && statusMessageIsWarning ? warnFg : tab_fg;
     SDL_Rect messageClip = {
