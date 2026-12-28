@@ -130,8 +130,11 @@ above:
   case-insensitively, the same family not yet fetched correctly falls through instead of
   matching, and a longer or different name does not match at all. The debug build (`make`)
   compiles clean, including with `-Wswitch-enum -Werror` on the files whose `switch` is
-  over `FontFamilyTag` -- launching the real binary to see an actual fetched font render
-  is still blocked by this session's sandbox (see steps 4-5's note on this above).
+  over `FontFamilyTag`. The sandbox block on launching the real binary noted above for
+  steps 4-5 turned out to be intermittent: `bin/speculator_dbg` launched clean this time
+  and rendered `bbc.com` -- a real, font-heavy page -- correctly through several screens
+  of scrolling, with `speculator.log` free of errors and a clean shutdown. Full results in
+  [font_solution_test_results.md](font_solution_test_results.md).
 
 ---
 
