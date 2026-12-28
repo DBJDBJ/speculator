@@ -157,6 +157,22 @@ static double baseWidth(const LayoutNode *item, double available)
     return item->layout.w;
 }
 
+/* A floor under flex-shrink, so a row of items wider than it has room for settles into
+   each one narrower rather than crushing some toward zero width. measureWidth() has
+   already measured every item with nothing constraining it, which is exactly right
+   as a floor for content that cannot itself get narrower -- an explicit width, an
+   image, anything replaced: that measurement already reflects the most it can be
+   squeezed, since nothing in it will shrink to begin with. For wrappable text it is
+   conservative (that measurement is its full unwrapped width, wider than the
+   narrowest word-by-word wrap the real CSS automatic minimum size allows), which
+   only means such text does not shrink as far as it correctly could -- never that it
+   is crushed, the bug this exists to stop. The narrower, spec-exact figure needs a
+   dedicated min-content pass through the layout tree, deferred to the C23 refactor. */
+static double shrinkFloor(const LayoutNode *item)
+{
+    return item->tag ? item->measuredWidth : 0;
+}
+
 /* The same for its height, which is never less than its content takes. */
 static double baseHeight(const LayoutNode *root, const LayoutNode *item)
 {
@@ -237,7 +253,10 @@ static void flexLine(LayoutNode *first, const LayoutNode *end, double available,
         shrinks += shrink(item) * width;
     }
     for (LayoutNode *item = first; item != end; item = item->next)
-        settleItem(item, flexedSize(item, baseWidth(item, available), available - used, grows, shrinks));
+    {
+        double size = flexedSize(item, baseWidth(item, available), available - used, grows, shrinks);
+        settleItem(item, fmax(size, shrinkFloor(item)));
+    }
 }
 
 /* Places the items from first up to end side by side. They share a line this tall. */
