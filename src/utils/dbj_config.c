@@ -16,6 +16,7 @@ DbjConfig dbj_config = {
     .reset_log_on_start = 1,
     .load_local_tests = 0,
     .home_url = "",
+    .search_url = "https://duckduckgo.com/html/?q=%s",
     .speculator_arena_megabytes = 0,
     .speculator_memory_megabytes = 0,
     .show_statusbar = 0,
@@ -81,6 +82,8 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
 #endif
     else if (strcmp(name, "speculator_home") == 0)
         snprintf(dbj_config.home_url, sizeof dbj_config.home_url, "%.*s", (int)sizeof dbj_config.home_url - 1, unquoted);
+    else if (strcmp(name, "speculator_search") == 0)
+        snprintf(dbj_config.search_url, sizeof dbj_config.search_url, "%.*s", (int)sizeof dbj_config.search_url - 1, unquoted);
     else if (strcmp(name, "speculator_arena") == 0)
         dbj_config.speculator_arena_megabytes = dbj_config_megabytes_or_exit(name, unquoted);
     else if (strcmp(name, "speculator_memory") == 0)

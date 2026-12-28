@@ -2,6 +2,7 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 #include "browser/tabs.h"
+#include "browser/address_resolve.h"
 #include "HTML/parser.h"
 #include "HTML/dom_node.h"
 #include "network/network.h"
@@ -367,7 +368,7 @@ static void keyDown(SDL_Event event, int *running)
         {
             char *url = selectedSuggestion >= 0 ? suggestionTextAt(selectedSuggestion) : nullptr;
             if (!url)
-                url = DBJ_STRDUP(searchBar.text);
+                url = resolveAddressBarInput(searchBar.text);
             if (url)
                 navigateTab(currentTab, url);
         }

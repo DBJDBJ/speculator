@@ -36,6 +36,14 @@ typedef struct
        title becomes the loaded page's own title, same as any other
        tab once a page replaces its titleSurface. */
     char home_url[512];
+    /* speculator_search: a %s-templated URL used to build a search request out of address
+       bar text that does not look like a URL -- see
+       architecture/feasible/application/search_from_address_bar/search_from_address_bar.md.
+       Defaults to DuckDuckGo's own no-JavaScript results page, since Speculator runs no
+       JavaScript and a typical search homepage would render blank here. %s is replaced
+       with the typed text, percent-encoded by resolveAddressBarInput()
+       (src/browser/address_resolve.c) -- never left as literal text in the request. */
+    char search_url[512];
     /* speculator_arena: present and nonzero selects the ARENA
        allocator, sized to this many MB -- dbj_config_load validates
        it to [5, RAM/2] and exits the process if it is out of range or
