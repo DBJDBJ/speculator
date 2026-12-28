@@ -25,6 +25,9 @@ void createDOM(char *source, Tab *tab, const atomic_bool *cancelled);
 /* Lays out the page again if the window has another size than it was laid out for, and
    first styles it again if that changes the condition of an @media block. */
 void fitPage(Tab *tab);
+/* Styles and lays out tab's whole page again from scratch -- what fitPage() does when an
+   @media condition changes, also needed when an @font-face file arrives. */
+void restylePage(Tab *tab);
 SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab);
 
 #endif

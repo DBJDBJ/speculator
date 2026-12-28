@@ -272,6 +272,70 @@ static const char *mediaCondition(const char *cur, const char *end)
     return cur < end && (isalnum((unsigned char)*cur) || *cur == '-') ? nullptr : cur;
 }
 
+/* True if the @ rule from cur to end (exclusive, no trailing space trimmed) is @font-face. */
+static bool isFontFaceRule(const char *cur, const char *end)
+{
+    constexpr size_t wordLength = sizeof("@font-face") - 1;
+    if ((size_t)(end - cur) < wordLength || strncasecmp(cur, "@font-face", wordLength))
+        return false;
+    const char *after = cur + wordLength;
+    return after >= end || !(isalnum((unsigned char)*after) || *after == '-');
+}
+
+/* value with one matching pair of surrounding quotes stripped, if it has one -- so a quoted
+   font-family, such as "Lato", compares equal to the same name read off a font-family value
+   list, which strips quotes as it tokenizes. */
+static dbj_str_slice unquote(dbj_str_slice value)
+{
+    const char *cur = slice_ptr(value);
+    size_t len = slice_len(value);
+    if (len >= 2 && (cur[0] == '"' || cur[0] == '\'') && cur[len - 1] == cur[0])
+        return slice_make(len - 2, cur + 1);
+    return value;
+}
+
+/* Pulls font-family and src out of an @font-face block's declarations (the same slice an
+   ordinary rule's own declarations already are). Either slice stays empty (len 0) if that
+   property is missing -- the caller decides whether that still counts as a usable rule. */
+static void readFontFaceDeclarations(dbj_str_slice declarations, dbj_str_slice *family, dbj_str_slice *src)
+{
+    const char *cur = slice_ptr(declarations);
+    const char *end = cur + slice_len(declarations);
+    *family = slice_make(0, cur);
+    *src = slice_make(0, cur);
+
+    while (cur < end)
+    {
+        cur = skipSpace(cur, end);
+        if (cur < end && *cur == ';')
+        {
+            cur++;
+            continue;
+        }
+        const char *colon = findOutside(cur, end, ":");
+        if (colon >= end)
+            break;
+        const char *keyEnd = colon;
+        while (keyEnd > cur && isspace((unsigned char)keyEnd[-1]))
+            keyEnd--;
+        dbj_str_slice key = slice_make((size_t)(keyEnd - cur), cur);
+
+        const char *valueStart = skipSpace(colon + 1, end);
+        const char *semi = findOutside(valueStart, end, ";");
+        const char *valueEnd = semi;
+        while (valueEnd > valueStart && isspace((unsigned char)valueEnd[-1]))
+            valueEnd--;
+        dbj_str_slice value = slice_make((size_t)(valueEnd - valueStart), valueStart);
+
+        if (slice_is(key, "font-family"))
+            *family = unquote(value);
+        else if (slice_is(key, "src"))
+            *src = value;
+
+        cur = semi < end ? semi + 1 : end;
+    }
+}
+
 /* Adds the rules from cur up to end to list. False when out of memory. */
 static bool readRules(const char *cur, const char *end, const css_media *media, int depth, css_rule_list *list)
 {
@@ -304,6 +368,13 @@ static bool readRules(const char *cur, const char *end, const css_media *media, 
         }
 
         dbj_str_slice declarations = slice_make((size_t)(close - open - 1), open + 1);
+        if (atRule && !condition && isFontFaceRule(cur, open))
+        {
+            dbj_str_slice family, src;
+            readFontFaceDeclarations(declarations, &family, &src);
+            if (slice_len(family) && slice_len(src) && !css_font_face_add(&list->fontFaces, family, src))
+                return false;
+        }
         while (!atRule && cur < open)
         {
             const char *comma = findOutside(cur, open, ",");
@@ -326,6 +397,7 @@ CssRulesResult css_rules_parse(size_t len, const char text[static len], dbj_str_
     {
         css_rules_free(list.first);
         css_media_free(list.media.first);
+        css_font_face_free(list.fontFaces.first);
         return DBJ_RESULT_FATAL(CssRules, CSS_RULES_ERR_ALLOC_FAILED, __func__,
                                 "failed to allocate a CSS rule");
     }

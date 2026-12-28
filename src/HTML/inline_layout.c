@@ -1,3 +1,4 @@
+#include "CSS/font_face.h"
 #include "HTML/formatting.h"
 #include "HTML/dom_node.h"
 #include "renderer/renderer.h"
@@ -195,6 +196,17 @@ static TTF_Font *openPageFont(const dom_node *tag, int scale)
            for synthetic bold instead of ignoring weight outright. */
         font = TTF_OpenFontDPI(tag->style.fontFamily.systemFontPath, point, dpi, dpi);
         break;
+    case FONT_FACE:
+    {
+        /* Opened fresh from the fetched bytes every time, same as the bundled files above --
+           those bytes stay owned by the page's Tab.fontFaces, so freesrc here only lets
+           TTF_CloseFont() let go of the short-lived SDL_RWops wrapping them, not the bytes
+           themselves. */
+        const css_font_face *face = tag->style.fontFamily.face;
+        SDL_RWops *stream = SDL_RWFromConstMem(face->bytes, (int)face->size);
+        font = stream ? TTF_OpenFontDPIRW(stream, 1, point, dpi, dpi) : nullptr;
+        break;
+    }
     }
     return font;
 }
@@ -208,6 +220,23 @@ static TextLook lookOf(const dom_node *tag)
                       .color = tag->style.color};
 }
 
+static bool sameFontFamily(FontFamily was, FontFamily now)
+{
+    if (was.tag != now.tag)
+        return false;
+    switch (was.tag)
+    {
+    case FONT_POPPINS:
+    case FONT_UBUNTU:
+        return true; /* nothing else varies between two of the same bundled font */
+    case FONT_SYSTEM:
+        return was.systemFontPath == now.systemFontPath;
+    case FONT_FACE:
+        return was.face == now.face;
+    }
+    return false;
+}
+
 void dropStaleTexts(dom_node *root)
 {
     int depth = 0;
@@ -216,7 +245,7 @@ void dropStaleTexts(dom_node *root)
         if (node->kind != DOM_TEXT || !node->text.rendered)
             continue;
         TextLook was = node->text.look, now = lookOf(node);
-        if (was.family.tag == now.family.tag && was.family.systemFontPath == now.family.systemFontPath &&
+        if (sameFontFamily(was.family, now.family) &&
             was.weight == now.weight && was.size == now.size && was.spacing == now.spacing &&
             was.color.r == now.color.r && was.color.g == now.color.g &&
             was.color.b == now.color.b && was.color.a == now.color.a)
@@ -253,14 +282,16 @@ typedef struct { double above, below; } Extent;
    half above them and half below. */
 static Extent textExtent(const dom_node *tag)
 {
-    /* From the font files, as parts of the font size. FONT_SYSTEM borrows Poppins' own
-       numbers as a placeholder: the real ones are not known until the matched file is
-       actually opened -- reading them from it (TTF_FontAscent()/TTF_FontDescent()) is
-       later work, not this step's; see fonts_solution.md. */
+    /* From the font files, as parts of the font size. FONT_SYSTEM and FONT_FACE borrow
+       Poppins' own numbers as a placeholder: the real ones are not known until the matched
+       or fetched file is actually opened -- reading them from it
+       (TTF_FontAscent()/TTF_FontDescent()) is later work, not this step's; see
+       fonts_solution.md. */
     static const struct { double ascent, descent, gap; } metrics[] = {
         [FONT_POPPINS] = {1.05, 0.35, 0.1},
         [FONT_UBUNTU] = {0.932, 0.189, 0},
-        [FONT_SYSTEM] = {1.05, 0.35, 0.1}};
+        [FONT_SYSTEM] = {1.05, 0.35, 0.1},
+        [FONT_FACE] = {1.05, 0.35, 0.1}};
 
     FontFamilyTag family = tag->style.fontFamily.tag;
     double size = CSSPX(tag, fontsize);

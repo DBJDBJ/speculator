@@ -31,6 +31,8 @@ void freePage(Tab *tab)
     tab->CSOM = nullptr;
     css_media_free(tab->media);
     tab->media = nullptr;
+    css_font_face_free(tab->fontFaces);
+    tab->fontFaces = nullptr;
     while (tab->stylenodes)
     {
         StyleNode *style = tab->stylenodes;
@@ -292,6 +294,7 @@ static void matchStyles(Tab *tab)
         DBJ_FATAL_LOG("Out of memory: matchStyles: css_rules_match failed");
         exit(1);
     }
+    tab->fontCache.fontFaces = tab->fontFaces;
     parseCSS(tab->DOM, &tab->fontCache);
 }
 
@@ -340,9 +343,28 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
             rules.media.last->next = tab->media;
             tab->media = rules.media.first;
         }
+        if (rules.fontFaces.last)
+        {
+            rules.fontFaces.last->next = tab->fontFaces;
+            tab->fontFaces = rules.fontFaces.first;
+        }
     }
     updateMedia(tab);
     matchStyles(tab);
+}
+
+/* Styles and lays out tab's whole page again: for when something that changes a style
+   decision -- a resize that flips an @media condition, an @font-face file arriving --
+   needs every element re-evaluated, not just relaid-out. */
+void restylePage(Tab *tab)
+{
+    /* The layout tree goes first: it points at what is cleared. */
+    freeLayout(tab->layoutAllocations);
+    tab->layoutAllocations = nullptr;
+    dom_clear_styles(tab->DOM);
+    matchStyles(tab);
+    dropStaleTexts(tab->DOM);
+    buildLayout(tab);
 }
 
 void fitPage(Tab *tab)
@@ -354,13 +376,7 @@ void fitPage(Tab *tab)
         layoutPage(tab);
         return;
     }
-    /* The layout tree goes first: it points at what is cleared. */
-    freeLayout(tab->layoutAllocations);
-    tab->layoutAllocations = nullptr;
-    dom_clear_styles(tab->DOM);
-    matchStyles(tab);
-    dropStaleTexts(tab->DOM);
-    buildLayout(tab);
+    restylePage(tab);
 }
 
 void createDOM(char *source, Tab *tab, const atomic_bool *cancelled)

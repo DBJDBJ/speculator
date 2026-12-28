@@ -10,6 +10,7 @@
     from: that text must outlive the rules (StyleNode's normalizedCSS does).
 */
 
+#include "CSS/font_face.h"
 #include "CSS/media.h"
 #include "HTML/dom_node.h"
 #include <dbj_result.h>
@@ -75,6 +76,7 @@ typedef struct css_rule_list
 {
     css_rule *first, *last;
     css_media_list media;
+    css_font_face_list fontFaces;
 } css_rule_list;
 
 DBJ_MAKERESULT_DECL(CssRules, css_rule_list);

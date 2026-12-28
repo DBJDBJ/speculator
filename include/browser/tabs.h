@@ -6,10 +6,12 @@
 typedef struct dom_node dom_node;
 typedef struct css_rule css_rule;
 typedef struct css_media css_media;
+typedef struct css_font_face css_font_face;
 
 typedef struct StyleNode StyleNode;
 typedef struct TabLoad TabLoad;
 typedef struct PictureLoad PictureLoad;
+typedef struct FontFaceLoad FontFaceLoad;
 
 typedef enum{
     TAB_UNINITIALIZED,
@@ -21,6 +23,7 @@ typedef struct Tab{
     TAB_STATE state;
     TabLoad *load;
     PictureLoad *pictures; /* those still to come; nullptr when none are */
+    FontFaceLoad *fontFaceLoad; /* the @font-face fetch still in flight; nullptr when none is */
     int scrollY;
     int MAXHEIGHT;
     char* src;
@@ -37,6 +40,7 @@ typedef struct Tab{
     dom_node* DOM;
     css_rule* CSOM;
     css_media* media;  /* the conditions of rules in CSOM */
+    css_font_face* fontFaces; /* this page's own @font-face rules */
     int fittedWidth;   /* the window size the page is styled and laid out for */
     int fittedHeight;
     LayoutNode* LAYOUT;

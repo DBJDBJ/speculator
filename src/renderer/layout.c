@@ -113,12 +113,14 @@ static const dom_node *underlineAround(const LayoutNode *node)
 /* One stroke below all the words of the same element, and below the spaces between them. */
 static void renderUnderlines(const LineNode *line, const Tab *tab)
 {
-    /* From the font files, as parts of the font size. FONT_SYSTEM borrows Poppins' own
-       numbers as a placeholder, same reasoning as textExtent() in HTML/inline_layout.c. */
+    /* From the font files, as parts of the font size. FONT_SYSTEM and FONT_FACE borrow
+       Poppins' own numbers as a placeholder, same reasoning as textExtent() in
+       HTML/inline_layout.c. */
     static const struct { double offset, thickness; } metrics[] = {
         [FONT_POPPINS] = {0.075, 0.05},
         [FONT_UBUNTU] = {0.138, 0.079},
-        [FONT_SYSTEM] = {0.075, 0.05}};
+        [FONT_SYSTEM] = {0.075, 0.05},
+        [FONT_FACE] = {0.075, 0.05}};
 
     for (const PositionedWord *item = line->text, *next; item; item = next)
     {

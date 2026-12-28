@@ -70,6 +70,13 @@ typedef struct
        of its own to decode, only a scripting API nothing here
        executes. */
     int render_images;
+    /* render_fonts: zero (the default) -- an @font-face rule is still parsed (cheap, no
+       network), but never fetched: font-family falls through to a system or bundled font
+       exactly as it does when the page has no @font-face at all. Nonzero: the first
+       loadable src in each @font-face rule is fetched and decoded, and font-family can
+       match it by name -- see
+       architecture/feasible/application/fonts_solution/fonts_solution.md. */
+    int render_fonts;
 } DbjConfig;
 
 extern DbjConfig dbj_config;

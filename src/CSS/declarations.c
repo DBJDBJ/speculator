@@ -1,3 +1,4 @@
+#include "CSS/font_face.h"
 #include "CSS/grid.h"
 #include "CSS/style.h"
 #include "CSS/system_fonts.h"
@@ -228,10 +229,22 @@ static void applyPlaceItems(Styles *style, const char *value)
     style->justifyItems = *second ? readAlign(second) : style->alignItems;
 }
 
-/* The first bundled font in a list such as: "Segoe UI", Ubuntu, sans-serif -- or, if none
-   of the list is bundled, the list's own first choice matched against this machine's
-   installed fonts (see architecture/feasible/application/fonts_solution/fonts_solution.md),
-   falling back to Poppins if fontconfig has no match either. */
+/* The @font-face rule of list, if any, whose family is name, already fetched; nullptr
+   while that fetch is still pending or failed, so the caller falls through instead. */
+static const css_font_face *matchFontFace(const css_font_face *list, const char *name, size_t len)
+{
+    for (; list; list = list->next)
+        if (list->bytes && slice_len(list->family) == len &&
+            !strncasecmp(slice_ptr(list->family), name, len))
+            return list;
+    return nullptr;
+}
+
+/* The list's own @font-face match if one of its names was fetched, else its first bundled
+   font in a list such as: "Segoe UI", Ubuntu, sans-serif -- or, if none of the list is
+   bundled either, the list's own first choice matched against this machine's installed
+   fonts (see architecture/feasible/application/fonts_solution/fonts_solution.md), falling
+   back to Poppins if fontconfig has no match either. */
 static FontFamily readFontFamily(const char *value, FontCache *fontCache)
 {
     static const css_keyword bundled[] = {{"Poppins", FONT_POPPINS}, {"Ubuntu", FONT_UBUNTU}};
@@ -253,6 +266,9 @@ static FontFamily readFontFamily(const char *value, FontCache *fontCache)
             firstName = name;
             firstLen = len;
         }
+        const css_font_face *face = fontCache ? matchFontFace(fontCache->fontFaces, name, len) : nullptr;
+        if (face)
+            return (FontFamily){.tag = FONT_FACE, .face = face};
         for (size_t i = 0; i < sizeof(bundled) / sizeof(*bundled); i++)
             if (strlen(bundled[i].name) == len && !strncasecmp(name, bundled[i].name, len))
                 return (FontFamily){.tag = bundled[i].value};

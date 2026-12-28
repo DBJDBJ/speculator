@@ -83,16 +83,15 @@ Three pieces, each an extension of a mechanism this codebase already has:
 
 ## Font formats this can actually load
 
-SDL_ttf wraps FreeType2, which reads TrueType and OpenType (`.ttf`/`.otf`) directly. A real
-`@font-face` rule's `src` list on the modern web lists `.woff2` (Brotli-compressed) first,
-sometimes `.woff` after it, with a `.ttf`/`.otf` fallback last or absent entirely. FreeType
-has no WOFF2 support at all, and only decodes plain WOFF on newer builds. A first
-implementation that only tries the first `src` entry will miss almost every real page's
-font; it has to walk the list for a `format()` hint it can actually load, which may be the
-last entry or may not exist. Deciding whether to add a WOFF2 decoding step (so the common
-case works) or accept the bundled fallback for any page offering only WOFF2 is an open
-question this AADR does not resolve -- note it before implementation starts, do not guess at
-it mid-change.
+**Resolved 2026-12-28, verified directly rather than assumed:** SDL_ttf wraps FreeType2,
+and FreeType gained native WOFF2 decoding (via Brotli) some releases back. This machine's
+FreeType (2.14.2) links `libbrotlidec` and opens a real `.woff2` file correctly, both from
+a file path (`TTF_OpenFont`) and from an in-memory buffer (`TTF_OpenFontDPIRW`) -- the exact
+call [fonts_solution.md](fonts_solution.md)'s step 3 uses. So the common case (a `src` list
+that offers `.woff2` first) already works, with no decoder of our own. This is a property of
+*this build* of FreeType, not a guarantee -- a FreeType built without Brotli support would
+not have it, which is why step 3 still just tries to open whatever it fetched and falls
+back gracefully (system match, then bundled) rather than assuming success.
 
 ## Consequences
 
@@ -102,9 +101,9 @@ it mid-change.
 - Each loaded `TTF_Font` and the font-file bytes behind it live in the same TLSF pool as
   everything else on the page -- see [../allocator_choice.md](../allocator_choice.md) -- so a page with many
   heavy font files competes with DOM/layout/pictures for the same small heap.
-- Until the WOFF2 question (above) is settled and acted on, any page whose loadable `src`
-  entries are all WOFF2 still falls back to today's bundled Poppins/Ubuntu match --
-  `render_fonts = true` buys nothing on such a page yet.
+- On a FreeType build without Brotli support, a page whose loadable `src` entries are all
+  WOFF2 still falls back to today's system/bundled match -- `render_fonts = true` buys
+  nothing on such a page there, same as before this was resolved.
 - No existing `src/` call site changes until this is implemented: today's bundled-only
   behavior, described in Context, stays exactly as it is until [fonts_solution.md](fonts_solution.md)'s steps
   for this actually run.

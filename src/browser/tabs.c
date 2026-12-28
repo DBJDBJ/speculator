@@ -1,4 +1,5 @@
 #include "browser/tabs.h"
+#include "browser/font_faces.h"
 #include "browser/pictures.h"
 #include "HTML/parser.h"
 #include "network/network.h"
@@ -36,6 +37,7 @@ constexpr Uint32 slowLoadWarnMs = 5000;
 static void cancelTabLoad(Tab *tab)
 {
     cancelPictures(tab);
+    cancelFontFaces(tab);
     TabLoad *load = tab->load;
     if (load)
     {
@@ -67,9 +69,12 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
         /* DOM nodes above point their FontFamily.systemFontPath straight into this --
            load->page is about to be freed, so it has to move, not just be read from. */
         tab->fontCache = load->page.fontCache;
+        /* Same reason: these are the page's own @font-face rules, not yet fetched. */
+        tab->fontFaces = load->page.fontFaces;
         tab->load = nullptr;
         tab->state = TAB_READY;
         startPictures(tab);
+        startFontFaces(tab);
     }
     else
     {
@@ -101,6 +106,7 @@ void updateTabLoads(void)
     for (Tab *tab = tabHead; tab; tab = tab->next)
     {
         updatePictures(tab);
+        updateFontFaces(tab);
         if (!tab->load)
             continue;
         if (atomic_load(&tab->load->finished))
@@ -110,6 +116,7 @@ void updateTabLoads(void)
     }
     collectCancelledLoads(0);
     collectCancelledPictures(false);
+    collectCancelledFontFaces(false);
     setStatusMessage(slowLoad ? "This page is taking longer than usual to load..." : nullptr, slowLoad);
 }
 
@@ -395,5 +402,6 @@ void clearTabs(void)
         closeTab(tabHead);
     collectCancelledLoads(1);
     collectCancelledPictures(true);
+    collectCancelledFontFaces(true);
     tabOffset = 0;
 }

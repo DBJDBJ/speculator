@@ -155,19 +155,27 @@ typedef enum
     POSITION_STICKY
 } Position;
 
-/* The bundled fonts page text can use, or a font fontconfig matched on this machine --
-   see architecture/feasible/application/fonts_solution/fonts_solution.md. */
+typedef struct css_font_face css_font_face;
+
+/* The bundled fonts page text can use, a font fontconfig matched on this machine, or one the
+   page fetched itself with @font-face -- see
+   architecture/feasible/application/fonts_solution/fonts_solution.md. */
 typedef enum
 {
     FONT_POPPINS, /* also when a page names no font, or none of these, and no system match */
     FONT_UBUNTU,
-    FONT_SYSTEM   /* systemFontPath below points into the page's Tab.fontCache */
+    FONT_SYSTEM,  /* systemFontPath below points into the page's Tab.fontCache */
+    FONT_FACE     /* face below points into the page's Tab.fontFaces, bytes already fetched */
 } FontFamilyTag;
 
 typedef struct
 {
     FontFamilyTag tag;
-    const char *systemFontPath; /* valid, and non-null, only when tag == FONT_SYSTEM */
+    union
+    {
+        const char *systemFontPath;  /* tag == FONT_SYSTEM */
+        const css_font_face *face;   /* tag == FONT_FACE */
+    };
 } FontFamily;
 
 /* One font-family value fontconfig has resolved for this page, and the file it resolved to
@@ -185,6 +193,10 @@ typedef struct
 {
     SystemFontMatch entries[systemFontCacheMax];
     int count;
+    /* This page's own @font-face rules, set fresh before every parseCSS() call -- checked
+       before a fontconfig match, so an author's declared font outranks a system guess. Not
+       owned here: Tab.fontFaces owns the list. */
+    css_font_face *fontFaces;
 } FontCache;
 
 typedef enum
