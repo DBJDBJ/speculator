@@ -48,7 +48,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | # | Step | Status | Pipeline stage | Notes |
 |---|---|---|---|---|
 | 1 | Load the page's resources as Firefox does | <b class="dbj_done"></b> | 1, 2 | `rel` is now read as a list of words, so `preload stylesheet` loads. Stylesheets inside `<noscript>`, and `alternate` ones, are skipped. `render_images = true` is set in `bin/speculator.ini`. |
-| 2 | Complete selector matching | <b class="dbj_done"></b> | 3 | Design: [css_selectors.md](../css_selectors/css_selectors.md). Unsupported selectors and all `@media` blocks are skipped. |
+| 2 | Complete selector matching | <b class="dbj_done"></b> | 3 | Design: [css_selectors.md](../css_selectors/css_selectors.md). Unsupported selectors are skipped. `@media` came later: [css_media.md](../css_media/css_media.md). |
 | 3 | Correct the cascade | <b class="dbj_done"></b> | 3 | Specificity and `!important` work, see [css_selectors.md](../css_selectors/css_selectors.md#architecture). Repeated selectors and stylesheet order were fixed by step 2. |
 | 4 | Custom properties and `calc()` | <b class="dbj_done"></b> | 3 | Design: [css_values.md](../css_values/css_values.md). The page now has its own text colours, background grey and padding. `min()`, `max()` and `clamp()` are not supported. |
 | 5 | Missing properties and Firefox's default styles | <b class="dbj_done"></b> | 3 | Headings, paragraphs, lists, links and `body` start from Firefox's defaults. `::before` and `::after` text is generated from `content`. A unitless `line-height` and `em` lengths follow the element's own font size. Read and stored, but used only by step 12: `visibility`, `position`, `opacity`, `letter-spacing` and `text-decoration`. |

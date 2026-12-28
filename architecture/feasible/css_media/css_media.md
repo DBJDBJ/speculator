@@ -73,9 +73,9 @@ Diagram source: [css_media.drawio](css_media.drawio)
 
 A test is a tagged union of two kinds. One compares the window's width or height with a number of pixels. The other is an answer already known when the stylesheet is read, because nothing changes it while Speculator runs.
 
-Every condition remembers whether it held when the page was last styled. After a resize this is compared with the new size. If nothing changed, the page is only laid out again, as today. The same check is made once when a page has finished loading, in case the window was resized meanwhile.
+Every condition remembers whether it held when the page was last styled. Before a page is drawn, its window size is compared with the present one. If that differs the conditions are worked out again, and if none changed the page is only laid out again, as before. This also covers pages in other tabs, and pages that were still loading during the resize.
 
-Styling a page again starts from its DOM tree. Matched rules, custom properties, `::before` and `::after` are made anew. Pictures, opened sections, and the scroll position are kept.
+Styling a page again starts from its DOM tree. Matched rules, custom properties, `::before` and `::after` are made anew. Pictures, opened sections, and the scroll position are kept. So are the drawn words, unless their font, size, weight, colour or letter spacing changed: drawing them all again took most of the time.
 
 ## Options weighed
 
@@ -91,7 +91,7 @@ Styling a page again starts from its DOM tree. Matched rules, custom properties,
 - Some of what bbc.com sets there still has no effect, such as `max-width: min(...)`, which Speculator does not read.
 - Iceberg shows two articles to a row at 900 pixels or less, and one at 600 or less.
 - The reference page looks the same at 1200 pixels, and adapts below 900.
-- A resize that crosses one of a page's widths takes longer than one that does not, since every rule is matched again. How long this takes on bbc.com is to be measured before this is marked `done`.
+- A resize that crosses one of a page's widths takes longer than one that does not, since every rule is matched again. Measured in the debug build: about 0.4 seconds for bbc.com, against 0.08 for a plain resize, and 0.05 seconds for Iceberg.
 - The dark theme is never chosen: Speculator always answers `light`.
 
 ---

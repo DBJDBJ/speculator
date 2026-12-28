@@ -10,6 +10,7 @@
     from: that text must outlive the rules (StyleNode's normalizedCSS does).
 */
 
+#include "CSS/media.h"
 #include "HTML/dom_node.h"
 #include <dbj_result.h>
 
@@ -58,6 +59,7 @@ typedef struct css_rule css_rule;
 struct css_rule
 {
     css_rule *next;
+    const css_media *media;       /* used only while this holds; nullptr: always */
     dbj_str_slice declarations;   /* between the braces, braces excluded */
     css_target target;
     /* Which rule wins when two set the same property: the higher number, or the
@@ -67,8 +69,13 @@ struct css_rule
     css_part parts[];             /* one allocation holds the rule and its parts */
 };
 
-/* In stylesheet order. Both nullptr when there are no rules. */
-typedef struct css_rule_list { css_rule *first, *last; } css_rule_list;
+/* In stylesheet order, with the conditions the rules point to. first and last are nullptr
+   when there are no rules. */
+typedef struct css_rule_list
+{
+    css_rule *first, *last;
+    css_media_list media;
+} css_rule_list;
 
 DBJ_MAKERESULT_DECL(CssRules, css_rule_list);
 
@@ -78,12 +85,13 @@ typedef enum : unsigned short
     CSS_RULES_ERR_ALLOC_FAILED,
 } css_rules_error;
 
-/* text must have no comments. FATAL when out of memory; nothing else fails:
+/* text must have no comments. media is the condition of the whole stylesheet; empty for
+   none. No condition holds until css_media_update(). FATAL when out of memory; nothing else fails:
    a selector or an @ block that is not supported is left out. */
-CssRulesResult css_rules_parse(size_t len, const char text[static len]);
+CssRulesResult css_rules_parse(size_t len, const char text[static len], dbj_str_slice media);
 void css_rules_free(css_rule *rules);
 
-/* Gives every element in root's tree its matching rules, weakest first: by
+/* Gives every element in root's tree the matching rules whose condition holds, weakest first: by
    specificity, then in list order. False when out of memory. */
 bool css_rules_match(dom_node *root, const css_rule *rules);
 

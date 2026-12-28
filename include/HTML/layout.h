@@ -109,6 +109,9 @@ bool isOpen(const dom_node *tag);
 dom_node *detailsOf(const dom_node *tag);
 void toggleDetails(Tab *tab, dom_node *details);
 void freeText(Text *text);
+/* After styling a page again: frees the texts in root's tree that now look different, so
+   that layout renders them again. */
+void dropStaleTexts(dom_node *root);
 void renderLayout(LayoutNode *root, Tab *tab);
 /* The background of html, or else of body, behind everything. */
 void renderPageBackground(const Tab *tab);

@@ -5,6 +5,7 @@
 
 typedef struct dom_node dom_node;
 typedef struct css_rule css_rule;
+typedef struct css_media css_media;
 
 typedef struct StyleNode StyleNode;
 typedef struct TabLoad TabLoad;
@@ -35,6 +36,9 @@ typedef struct Tab{
     char* source; /* the text of the page, which DOM points into */
     dom_node* DOM;
     css_rule* CSOM;
+    css_media* media;  /* the conditions of rules in CSOM */
+    int fittedWidth;   /* the window size the page is styled and laid out for */
+    int fittedHeight;
     LayoutNode* LAYOUT;
     LayoutNode* layoutAllocations;
     char** backStack;

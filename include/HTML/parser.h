@@ -22,6 +22,9 @@ void freePage(Tab *tab);
 /* Takes over source, allocated with DBJ_MALLOC: the tab keeps it as long as its DOM, whose
    text and attributes point into it. */
 void createDOM(char *source, Tab *tab, const atomic_bool *cancelled);
+/* Lays out the page again if the window has another size than it was laid out for, and
+   first styles it again if that changes the condition of an @media block. */
+void fitPage(Tab *tab);
 SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab);
 
 #endif

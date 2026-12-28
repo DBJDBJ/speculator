@@ -4,6 +4,7 @@
 
 #include <ctype.h>
 #include <string.h>
+#include <strings.h>
 
 /* Longer than any sane selector; one that is longer is dropped. */
 constexpr size_t maxSelectorParts = 32;
@@ -240,12 +241,13 @@ static unsigned specificityOf(size_t count, const css_part parts[static count], 
 }
 
 static bool appendRule(css_rule_list *list, size_t count, const css_part parts[static count],
-                       css_target target, dbj_str_slice declarations)
+                       css_target target, dbj_str_slice declarations, const css_media *media)
 {
     css_rule *rule = DBJ_MALLOC(sizeof(*rule) + count * sizeof(*parts));
     if (!rule)
         return false;
     rule->next = nullptr;
+    rule->media = media;
     rule->declarations = declarations;
     rule->target = target;
     rule->specificity = specificityOf(count, parts, target);
@@ -260,23 +262,32 @@ static bool appendRule(css_rule_list *list, size_t count, const css_part parts[s
     return true;
 }
 
-CssRulesResult css_rules_parse(size_t len, const char text[static len])
+/* Where the condition of an @media rule starts; nullptr if it is another @ rule. */
+static const char *mediaCondition(const char *cur, const char *end)
 {
-    css_rule_list list = {};
-    const char *cur = text;
-    const char *end = text + len;
+    constexpr size_t wordLength = sizeof("@media") - 1;
+    if ((size_t)(end - cur) < wordLength || strncasecmp(cur, "@media", wordLength))
+        return nullptr;
+    cur += wordLength;
+    return cur < end && (isalnum((unsigned char)*cur) || *cur == '-') ? nullptr : cur;
+}
+
+/* Adds the rules from cur up to end to list. False when out of memory. */
+static bool readRules(const char *cur, const char *end, const css_media *media, int depth, css_rule_list *list)
+{
+    constexpr int maxMediaDepth = 16; /* @media in @media; what is deeper is dropped */
 
     for (;;)
     {
         while (cur < end && (isspace((unsigned char)*cur) || *cur == '}' || *cur == ';'))
             cur++;
         if (cur >= end)
-            return DBJ_RESULT_OK(CssRules, list);
+            return true;
 
         bool atRule = *cur == '@';
         const char *open = findOutside(cur, end, atRule ? ";{" : "{");
         if (open >= end)
-            return DBJ_RESULT_OK(CssRules, list);
+            return true;
         if (*open == ';') /* an @ rule with no block, such as @import */
         {
             cur = open + 1;
@@ -284,6 +295,14 @@ CssRulesResult css_rules_parse(size_t len, const char text[static len])
         }
 
         const char *close = blockEnd(open + 1, end);
+        const char *condition = atRule ? mediaCondition(cur, open) : nullptr;
+        if (condition && depth < maxMediaDepth)
+        {
+            const css_media *inner = css_media_add(&list->media, slice_make((size_t)(open - condition), condition), media);
+            if (!inner || !readRules(open + 1, close, inner, depth + 1, list))
+                return false;
+        }
+
         dbj_str_slice declarations = slice_make((size_t)(close - open - 1), open + 1);
         while (!atRule && cur < open)
         {
@@ -291,16 +310,26 @@ CssRulesResult css_rules_parse(size_t len, const char text[static len])
             css_part parts[maxSelectorParts];
             css_target target;
             size_t count = readSelector(cur, comma, parts, &target);
-            if (count && !appendRule(&list, count, parts, target, declarations))
-            {
-                css_rules_free(list.first);
-                return DBJ_RESULT_FATAL(CssRules, CSS_RULES_ERR_ALLOC_FAILED, __func__,
-                                        "failed to allocate a CSS rule");
-            }
+            if (count && !appendRule(list, count, parts, target, declarations, media))
+                return false;
             cur = comma + 1;
         }
         cur = close < end ? close + 1 : end;
     }
+}
+
+CssRulesResult css_rules_parse(size_t len, const char text[static len], dbj_str_slice media)
+{
+    css_rule_list list = {};
+    const css_media *whole = slice_len(media) ? css_media_add(&list.media, media, nullptr) : nullptr;
+    if ((slice_len(media) && !whole) || !readRules(text, text + len, whole, 0, &list))
+    {
+        css_rules_free(list.first);
+        css_media_free(list.media.first);
+        return DBJ_RESULT_FATAL(CssRules, CSS_RULES_ERR_ALLOC_FAILED, __func__,
+                                "failed to allocate a CSS rule");
+    }
+    return DBJ_RESULT_OK(CssRules, list);
 }
 
 void css_rules_free(css_rule *rules)

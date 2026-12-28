@@ -243,6 +243,32 @@ static void free_matched_rules(ContentNode *list)
     }
 }
 
+void dom_clear_styles(dom_node *root)
+{
+    int depth = 0;
+    for (dom_node *n = root; n; n = (dom_node *)dom_next(n, root, &depth)) {
+        if (n->kind == DOM_TEXT)
+            continue;
+        /* ::before is the first child, ::after the last */
+        for (dom_node *end; (end = n->first) && end->kind == DOM_ELEMENT && end->element.generated;) {
+            dom_remove(end);
+            dom_free(end);
+        }
+        for (dom_node *end; (end = n->last) && end->kind == DOM_ELEMENT && end->element.generated;) {
+            dom_remove(end);
+            dom_free(end);
+        }
+        free_matched_rules(n->element.styleContentNodes);
+        free_matched_rules(n->element.beforeContentNodes);
+        free_matched_rules(n->element.afterContentNodes);
+        n->element.styleContentNodes = n->element.beforeContentNodes = n->element.afterContentNodes = nullptr;
+        css_custom_properties_free(n->element.customProperties);
+        n->element.customProperties = nullptr;
+        if (n->element.html.enum_ == HTML_ELEMENT_SVG)
+            n->element.html.svg.drawnWidth = 0; /* drawn again: it has the text colour in it */
+    }
+}
+
 /* Frees a whole tree, without recursion, so deep nesting is safe. root must not be
    linked into another tree: its parent would keep a dangling pointer. */
 void dom_free(dom_node *root)

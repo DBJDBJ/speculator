@@ -29,6 +29,8 @@ void freePage(Tab *tab)
     tab->source = nullptr;
     css_rules_free(tab->CSOM);
     tab->CSOM = nullptr;
+    css_media_free(tab->media);
+    tab->media = nullptr;
     while (tab->stylenodes)
     {
         StyleNode *style = tab->stylenodes;
@@ -287,6 +289,24 @@ static void blankComments(char *css)
     }
 }
 
+/* True if the condition of an @media block changed. */
+static bool updateMedia(Tab *tab)
+{
+    tab->fittedWidth = WINDOW_W;
+    tab->fittedHeight = WINDOW_H;
+    return css_media_update(tab->media, tab->fittedWidth, tab->fittedHeight - 2 * BORDER_HEIGHT);
+}
+
+static void matchStyles(Tab *tab)
+{
+    if (!css_rules_match(tab->DOM, tab->CSOM))
+    {
+        DBJ_FATAL_LOG("Out of memory: matchStyles: css_rules_match failed");
+        exit(1);
+    }
+    parseCSS(tab->DOM);
+}
+
 static void applyStyles(Tab *tab, const atomic_bool *cancelled)
 {
     for (StyleNode *style = tab->stylenodes; style; style = style->next)
@@ -311,7 +331,8 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
                 *p = ' ';
         }
 
-        CssRulesResult parsed = css_rules_parse(len, style->normalizedCSS);
+        const dom_attr *media = dom_attr_find(style->node->element.attrs, "media");
+        CssRulesResult parsed = css_rules_parse(len, style->normalizedCSS, media ? media->value : slice_make(0, ""));
         if (DBJ_RESULT_IS_FATAL(parsed))
         {
             DBJ_FATAL_LOG("Out of memory: applyStyles: css_rules_parse failed: %s", parsed.err.message);
@@ -326,13 +347,32 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
             rules.last->next = tab->CSOM;
             tab->CSOM = rules.first;
         }
+        if (rules.media.last)
+        {
+            rules.media.last->next = tab->media;
+            tab->media = rules.media.first;
+        }
     }
-    if (!css_rules_match(tab->DOM, tab->CSOM))
+    updateMedia(tab);
+    matchStyles(tab);
+}
+
+void fitPage(Tab *tab)
+{
+    if (tab->fittedWidth == WINDOW_W && tab->fittedHeight == WINDOW_H)
+        return;
+    if (!updateMedia(tab))
     {
-        DBJ_FATAL_LOG("Out of memory: applyStyles: css_rules_match failed");
-        exit(1);
+        layoutPage(tab);
+        return;
     }
-    parseCSS(tab->DOM);
+    /* The layout tree goes first: it points at what is cleared. */
+    freeLayout(tab->layoutAllocations);
+    tab->layoutAllocations = nullptr;
+    dom_clear_styles(tab->DOM);
+    matchStyles(tab);
+    dropStaleTexts(tab->DOM);
+    buildLayout(tab);
 }
 
 void createDOM(char *source, Tab *tab, const atomic_bool *cancelled)

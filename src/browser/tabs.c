@@ -56,6 +56,9 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
         tab->source = load->page.source;
         tab->DOM = load->page.DOM;
         tab->CSOM = load->page.CSOM;
+        tab->media = load->page.media;
+        tab->fittedWidth = load->page.fittedWidth;
+        tab->fittedHeight = load->page.fittedHeight;
         tab->LAYOUT = load->page.LAYOUT;
         tab->layoutAllocations = load->page.layoutAllocations;
         tab->stylenodes = load->page.stylenodes;

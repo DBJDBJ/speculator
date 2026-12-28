@@ -32,6 +32,7 @@ void renderPage(Tab *tab)
     if (tab->state != TAB_READY)
         return;
 
+    fitPage(tab);
     tab->hoveredLink = nullptr;
     tab->hoveredDetails = nullptr;
     renderPageBackground(tab);

@@ -47,7 +47,7 @@ A selector may end in `::before` or `::after`. Its rule is then stored for that 
 What is not supported is dropped, never guessed:
 
 - A selector with any other part, such as `:hover` or `:not()`, is dropped. The other selectors in the same comma-separated list still apply.
-- Every `@` block, `@media` included, is skipped whole.
+- Every `@` block is skipped whole, except `@media`: [css_media.md](../css_media/css_media.md).
 
 This is all the reference page needs. Its remaining selectors are for states it is not in, such as hover or the dark theme, and none of its `@media` conditions hold at the reference width.
 
@@ -73,7 +73,7 @@ Diagram source: [css_selectors.drawio](css_selectors.drawio)
 
 - Repeated selectors, such as `.footer`, and stylesheet order come out right as a side effect.
 - `::before` and `::after` become generated elements in the DOM tree, as first and last child, when their rules give a `content` text. "Copy HTML" leaves them out.
-- Pages that rely on `@media` to match look the same as today: those blocks are not applied now either.
+- `@media` blocks were left out of this step. They came later, with [css_media.md](../css_media/css_media.md).
 - Every rule is tried on every element. That is simple, and took 0.24 s for bbc.com on 2026-12-27 (566 rules, 2863 elements, debug build), on the page-loading thread. If that becomes a problem, rules can be grouped by their last part later, without changing this design.
 
 ---

@@ -1175,9 +1175,7 @@ void handleEvent(SDL_Event event, int *running)
             event.window.event == SDL_WINDOWEVENT_MAXIMIZED ||
             event.window.event == SDL_WINDOWEVENT_RESTORED)
         {
-            updateWindowSize();
-            if (currentTab && currentTab->state == TAB_READY)
-                layoutPage(currentTab);
+            updateWindowSize(); /* pages follow when they are drawn: fitPage() */
         }
         break;
     }

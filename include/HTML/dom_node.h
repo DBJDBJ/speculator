@@ -13,6 +13,14 @@
    itself, for freeText(). */
 typedef struct Text Text;
 
+/* What the pictures of a text's words depend on. */
+typedef struct
+{
+    FontFamily family;
+    double weight, size, spacing; /* the last two in pixels */
+    SDL_Color color;
+} TextLook;
+
 /* ---------- dbj_str_slice: still a placeholder ----------
    corelib/dbj_str_slice.h has the real one -- a different shape
    (char *data; ptrdiff_t len;) to every .ptr/.len use below, so
@@ -148,6 +156,7 @@ struct dom_node {
             /* The inline-layout stage's own glyph run, built from content/owned once
                styles are known; nullptr until that stage runs. */
             Text         *rendered;
+            TextLook      look;       /* that rendered was made with */
         } text;
     };
 };
@@ -155,6 +164,9 @@ struct dom_node {
 /* ---------- tree operations and parsing (src/HTML/dom_parse.c) ---------- */
 
 void dom_append(dom_node *parent, dom_node *child);
+/* Takes back what styling did to root's tree, so that it can be styled again. Rendered
+   texts stay: dropStaleTexts() then frees those that changed. */
+void dom_clear_styles(dom_node *root);
 void dom_remove(dom_node *n);
 const dom_node *dom_next(const dom_node *n, const dom_node *root, int *depth);
 void dom_free(dom_node *root);

@@ -193,6 +193,32 @@ static TTF_Font *openPageFont(const dom_node *tag, int scale)
     return font;
 }
 
+static TextLook lookOf(const dom_node *tag)
+{
+    return (TextLook){.family = tag->style.fontFamily,
+                      .weight = tag->style.fontweight.value,
+                      .size = CSSPX(tag, fontsize),
+                      .spacing = CSSPX(tag, letterSpacing),
+                      .color = tag->style.color};
+}
+
+void dropStaleTexts(dom_node *root)
+{
+    int depth = 0;
+    for (dom_node *node = root; node; node = (dom_node *)dom_next(node, root, &depth))
+    {
+        if (node->kind != DOM_TEXT || !node->text.rendered)
+            continue;
+        TextLook was = node->text.look, now = lookOf(node);
+        if (was.family == now.family && was.weight == now.weight && was.size == now.size && was.spacing == now.spacing &&
+            was.color.r == now.color.r && was.color.g == now.color.g &&
+            was.color.b == now.color.b && was.color.a == now.color.a)
+            continue;
+        freeText(node->text.rendered);
+        node->text.rendered = nullptr;
+    }
+}
+
 static void loadText(dom_node *tag)
 {
     dbj_ttf_lock();
@@ -208,6 +234,7 @@ static void loadText(dom_node *tag)
     if (!ruler)
         spacing = 0;
 
+    tag->text.look = lookOf(tag);
     tag->text.rendered = parseText(slice_len(tag->text.content), slice_ptr(tag->text.content),
                                    font, ruler, tag->style.color, spacing);
 }

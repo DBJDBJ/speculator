@@ -129,7 +129,7 @@ bool css_rules_match(dom_node *root, const css_rule *rules)
         };
         for (const css_rule *rule = rules; rule; rule = rule->next)
         {
-            if (!partsMatch(rule->part_count, rule->parts, node))
+            if ((rule->media && !rule->media->holds) || !partsMatch(rule->part_count, rule->parts, node))
                 continue;
 
             ContentNode *match = DBJ_MALLOC(sizeof(*match));
