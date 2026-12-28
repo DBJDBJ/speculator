@@ -1,3 +1,4 @@
+#include "CSS/grid.h"
 #include "CSS/style.h"
 #include "CSS/values.h"
 #include "HTML/dom_node.h"
@@ -130,6 +131,9 @@ void parseStyle(dom_node *tag)
     tag->style.flexDirection = 0;
     tag->style.flexWrap = 0;
     tag->style.flexShrink = 1;
+    tag->style.alignSelf = ALIGN_AUTO;
+    tag->style.justifySelf = ALIGN_AUTO;
+    tag->style.gridFlow = GRID_ROWS;
     tag->style.marginleft = makeCSSLength(0, CSS_PX);
     tag->style.marginright = makeCSSLength(0, CSS_PX);
     tag->style.margintop = makeCSSLength(0, CSS_PX);
@@ -150,6 +154,9 @@ void parseStyle(dom_node *tag)
        safely instead of by accident. */
     if (tag->kind != DOM_ELEMENT)
         return;
+
+    css_grid_tracks_free(tag->element.gridTracks);
+    tag->element.gridTracks = nullptr;
 
     if (tag->element.generated)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;

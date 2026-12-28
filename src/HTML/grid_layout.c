@@ -1,0 +1,429 @@
+#include "CSS/grid.h"
+#include "HTML/formatting.h"
+#include "utils/dbj_browser_log.h"
+
+#include <dbj_alloc.h>
+#include <dbj_defer.h>
+
+#include <math.h>
+#include <stdlib.h>
+
+/* The children of a grid box are its items, as in a flex box. "Track" stands for a column
+   or a row. See architecture/feasible/css_grid/css_grid.md. */
+
+/* ---------- 1. placing the items ---------- */
+
+/* Which columns or rows an item asks for. Its first is -1 when it leaves that open. */
+static GridSpan askedSpan(const LayoutNode *item, GridAxis axis)
+{
+    if (!item->tag)
+        return (GridSpan){-1, 1};
+    GridLine start = item->tag->style.gridLines[axis].start, end = item->tag->style.gridLines[axis].end;
+    int spanned = start.kind == GRID_LINE_SPAN ? start.number : end.kind == GRID_LINE_SPAN ? end.number : 1;
+
+    if (start.kind == GRID_LINE_NUMBER && end.kind == GRID_LINE_NUMBER)
+    {
+        int low = start.number < end.number ? start.number : end.number;
+        int high = start.number < end.number ? end.number : start.number;
+        return (GridSpan){low - 1, high > low ? high - low : 1};
+    }
+    if (start.kind == GRID_LINE_NUMBER)
+        return (GridSpan){start.number - 1, spanned};
+    if (end.kind == GRID_LINE_NUMBER)
+    {
+        int first = end.number - 1 - spanned; /* there is nothing before the first line */
+        return (GridSpan){first > 0 ? first : 0, spanned};
+    }
+    return (GridSpan){-1, spanned};
+}
+
+static bool overlap(GridSpan one, GridSpan other)
+{
+    return one.first < other.first + other.count && other.first < one.first + one.count;
+}
+
+/* An already placed item that stands where item is to go, or nullptr. */
+static const LayoutNode *inTheWay(const LayoutNode *root, const LayoutNode *item)
+{
+    for (const LayoutNode *other = root->child; other; other = other->next)
+        if (other != item && other->area[GRID_COLUMNS].first >= 0 && other->area[GRID_ROWS].first >= 0 &&
+            overlap(item->area[GRID_COLUMNS], other->area[GRID_COLUMNS]) &&
+            overlap(item->area[GRID_ROWS], other->area[GRID_ROWS]))
+            return other;
+    return nullptr;
+}
+
+static int spanEnd(GridSpan span)
+{
+    return span.first + span.count;
+}
+
+/* Gives every item its columns and rows, and root the number of them. This does not depend
+   on any size, so it is done once for a page. */
+static void placeItems(LayoutNode *root)
+{
+    /* Items follow each other along one axis; the grid grows along the other. */
+    GridAxis grows = root->tag->style.gridFlow;
+    GridAxis along = grows == GRID_ROWS ? GRID_COLUMNS : GRID_ROWS;
+
+    const GridTrackList *given = css_grid_tracks(root->tag, along, false);
+    int limit = given && given->count ? given->count : 1;
+    for (LayoutNode *item = root->child; item; item = item->next)
+    {
+        item->area[GRID_COLUMNS] = askedSpan(item, GRID_COLUMNS);
+        item->area[GRID_ROWS] = askedSpan(item, GRID_ROWS);
+        int needed = item->area[along].first < 0 ? item->area[along].count : spanEnd(item->area[along]);
+        limit = needed > limit ? needed : limit;
+    }
+
+    for (LayoutNode *item = root->child; item; item = item->next)
+    {
+        if (item->area[grows].first < 0 || item->area[along].first >= 0)
+            continue;
+        int first = 0;
+        const LayoutNode *other;
+        for (item->area[along].first = 0; (other = inTheWay(root, item)); item->area[along].first = first)
+            first = spanEnd(other->area[along]);
+        limit = spanEnd(item->area[along]) > limit ? spanEnd(item->area[along]) : limit;
+    }
+
+    int next = 0, line = 0; /* where the search for a free place goes on */
+    for (LayoutNode *item = root->child; item; item = item->next)
+    {
+        if (item->area[grows].first >= 0)
+            continue;
+        GridSpan *span = &item->area[along];
+        if (span->first >= 0)
+        {
+            line += span->first < next;
+            for (item->area[grows].first = line; inTheWay(root, item); item->area[grows].first = line)
+                line++;
+        }
+        else
+        {
+            const LayoutNode *other = nullptr;
+            do
+            {
+                span->first = other ? spanEnd(other->area[along]) : next;
+                if (spanEnd(*span) > limit)
+                {
+                    span->first = 0;
+                    line++;
+                }
+                item->area[grows].first = line;
+                next = span->first;
+            } while ((other = inTheWay(root, item)));
+        }
+        next = spanEnd(*span);
+    }
+
+    for (int axis = 0; axis < gridAxes; axis++)
+    {
+        given = css_grid_tracks(root->tag, (GridAxis)axis, false);
+        root->tracks[axis] = given ? given->count : 0;
+        for (const LayoutNode *item = root->child; item; item = item->next)
+            if (spanEnd(item->area[axis]) > root->tracks[axis])
+                root->tracks[axis] = spanEnd(item->area[axis]);
+    }
+}
+
+/* ---------- 2. and 3. the sizes of columns and rows ---------- */
+
+typedef struct
+{
+    double least;
+    double wanted; /* by its largest size, or by what is in it */
+    double share;  /* of the space left; 0 when it takes none */
+    bool fixed;    /* whatever is in it */
+    bool whole;    /* never less than what is in it */
+    bool fills;    /* takes space nothing else wants */
+    double size;
+    double start;  /* from the edge of the grid */
+} Track;
+
+/* False for a percentage of a size that is not known. */
+static bool trackLength(const LayoutNode *root, TrackSize size, double available, double *length)
+{
+    if (size.kind != TRACK_LENGTH || (hasPercent(size.length) && isinf(available)))
+        return false;
+    *length = fmax(0, tagLengthOf(root->tag, size.length, available));
+    return true;
+}
+
+static void startTracks(const LayoutNode *root, GridAxis axis, double available, int count,
+                        Track tracks[static count])
+{
+    static const GridTrack content = {{.kind = TRACK_CONTENT}, {.kind = TRACK_CONTENT}};
+    const GridTrackList *given = css_grid_tracks(root->tag, axis, false);
+    const GridTrackList *automatic = css_grid_tracks(root->tag, axis, true);
+    int named = given ? given->count : 0;
+
+    for (int i = 0; i < count; i++)
+    {
+        const GridTrack *track = i < named ? &given->tracks[i]
+                               : automatic ? &automatic->tracks[(i - named) % automatic->count] : &content;
+        double least = 0, most = 0;
+        trackLength(root, track->least, available, &least);
+        bool fixed = trackLength(root, track->most, available, &most);
+        tracks[i] = (Track){
+            .least = least,
+            .wanted = fmax(least, most),
+            .share = track->most.kind == TRACK_SHARE ? track->most.share : 0,
+            .fixed = fixed,
+            .whole = track->least.kind == TRACK_CONTENT && (axis == GRID_ROWS || track->least.content == CONTENT_MAX),
+            .fills = track->most.kind == TRACK_CONTENT && track->most.content == CONTENT_AUTO};
+    }
+}
+
+/* Raises what the tracks under one item want, until size fits in them. */
+static void makeRoom(GridSpan span, double size, double gap, int count, Track tracks[static count])
+{
+    double shares = 0;
+    int last = -1;
+    size -= gap * (span.count - 1);
+    for (int i = span.first; i < spanEnd(span); i++)
+    {
+        size -= tracks[i].wanted;
+        shares += tracks[i].share;
+        if (!tracks[i].fixed)
+            last = i;
+    }
+    if (size <= 0 || last < 0)
+        return;
+    if (shares <= 0)
+        tracks[last].wanted += size;
+    for (int i = span.first; shares > 0 && i < spanEnd(span); i++)
+        tracks[i].wanted += size * tracks[i].share / shares;
+}
+
+/* A column's width follows its content when nothing else decides it. */
+static bool contentMatters(GridSpan span, double available, int count, const Track tracks[static count])
+{
+    bool open = false;
+    for (int i = span.first; i < spanEnd(span); i++)
+    {
+        if (tracks[i].share > 0 && isfinite(available))
+            return false;
+        open = open || !tracks[i].fixed;
+    }
+    return open;
+}
+
+/* What one share comes to. A track whose least size is more than its share keeps that. */
+static double shareSize(double space, int count, const Track tracks[static count])
+{
+    double size = INFINITY;
+    for (bool settled = false; !settled;)
+    {
+        double left = space, shares = 0, before = size;
+        for (int i = 0; i < count; i++)
+        {
+            if (tracks[i].share > 0 && tracks[i].size <= tracks[i].share * before)
+                shares += tracks[i].share;
+            else
+                left -= tracks[i].size;
+        }
+        size = shares > 0 ? fmax(0, left) / fmax(shares, 1) : 0;
+        settled = shares <= 0 || size >= before;
+    }
+    return size;
+}
+
+/* Sets the size of each track, in space without the gaps; INFINITY when it is not known. */
+static void sizeTracks(double space, bool fill, int count, Track tracks[static count])
+{
+    double left = space, shares = 0, unit = 0;
+    int fillers = 0, growing = 0;
+    for (int i = 0; i < count; i++)
+    {
+        Track *track = &tracks[i];
+        track->size = track->least;
+        left -= track->size;
+        shares += track->share;
+        fillers += track->fills;
+        growing += track->share <= 0 && track->wanted > track->size;
+        if (track->share > 0)
+            unit = fmax(unit, track->wanted / fmax(track->share, 1));
+    }
+
+    /* Towards what they want, all by the same amount. */
+    while (growing && left > 0.01)
+    {
+        double part = left / growing;
+        growing = 0;
+        for (int i = 0; i < count; i++)
+        {
+            Track *track = &tracks[i];
+            if (track->share > 0 || track->wanted <= track->size)
+                continue;
+            double added = fmin(part, track->wanted - track->size);
+            track->size = added < part ? track->wanted : track->size + added;
+            left -= added;
+            growing += track->size < track->wanted;
+        }
+    }
+
+    if (shares > 0)
+    {
+        if (isfinite(space))
+            unit = shareSize(space, count, tracks);
+        for (int i = 0; i < count; i++)
+            tracks[i].size = fmax(tracks[i].size, unit * tracks[i].share);
+    }
+    else if (fill && fillers && isfinite(left) && left > 0)
+        for (int i = 0; i < count; i++)
+            tracks[i].size += tracks[i].fills ? left / fillers : 0;
+}
+
+/* Sizes the columns, or the rows once every item has its width. Returns what they take up,
+   gaps included. available is INFINITY when it is not known yet. */
+static double layoutTracks(LayoutNode *root, GridAxis axis, double available, int count,
+                           Track tracks[static count])
+{
+    bool columns = axis == GRID_COLUMNS;
+    double gap = columns ? BOXPX(root, columnGap) : BOXPX(root, rowGap);
+    startTracks(root, axis, available, count, tracks);
+
+    /* items in a single track first, so that wider ones ask only for what is missing */
+    for (int spanning = 0; spanning < 2; spanning++)
+    {
+        for (LayoutNode *item = root->child; item; item = item->next)
+        {
+            GridSpan span = item->area[axis];
+            if ((span.count > 1) != spanning || (columns && !contentMatters(span, available, count, tracks)))
+                continue;
+            if (columns)
+                measureWidth(item, boxContentWidth(root));
+            double size = columns ? item->layout.w + horizontalMargins(item)
+                                  : item->layout.h + verticalMargins(item);
+            makeRoom(span, size, gap, count, tracks);
+        }
+    }
+    /* Text can be put on more lines to fit a narrower column. A row cannot give way. */
+    for (int i = 0; i < count; i++)
+        if (tracks[i].whole && !tracks[i].fixed)
+            tracks[i].least = tracks[i].wanted;
+
+    double gaps = count ? gap * (count - 1) : 0, total = gaps;
+    bool fill = !columns || root->tag->style.justifyContent == JUSTIFY_START;
+    sizeTracks(available - gaps, fill, count, tracks);
+    for (int i = 0; i < count; i++)
+        total += tracks[i].size;
+    return total;
+}
+
+static void startAt(double start, double gap, int count, Track tracks[static count])
+{
+    for (int i = 0; i < count; i++)
+    {
+        tracks[i].start = start;
+        start += tracks[i].size + gap;
+    }
+}
+
+/* From the start of an item's first track to the end of its last. */
+static double areaSize(GridSpan span, int count, const Track tracks[static count])
+{
+    const Track *last = &tracks[spanEnd(span) - 1];
+    return last->start + last->size - tracks[span.first].start;
+}
+
+/* ---------- 4. the items in their places ---------- */
+
+static AlignItems ownAlign(AlignItems own, AlignItems box)
+{
+    return own == ALIGN_AUTO ? box : own;
+}
+
+static void setItemWidth(const LayoutNode *root, LayoutNode *item)
+{
+    const Styles *style = item->tag ? &item->tag->style : nullptr;
+    double room = fmax(0, item->areaWidth - horizontalMargins(item));
+    AlignItems justify = ownAlign(style ? style->justifySelf : ALIGN_AUTO, root->tag->style.justifyItems);
+    bool ownWidth = style && (boxHasOwnWidth(item) || style->fitContent);
+    bool autoMargin = style && (cssLengthIsAuto(style->marginleft) || cssLengthIsAuto(style->marginright));
+
+    if (justify == ALIGN_STRETCH && !ownWidth && !autoMargin)
+    {
+        settleItem(item, room);
+        return;
+    }
+    measureWidth(item, item->areaWidth);
+    settleItem(item, ownWidth ? item->layout.w : fmin(item->layout.w, room));
+}
+
+static void putItem(const LayoutNode *root, LayoutNode *item, double x, double y, double height)
+{
+    const Styles *style = item->tag ? &item->tag->style : nullptr;
+    const Styles *box = &root->tag->style;
+    AlignItems align = ownAlign(style ? style->alignSelf : ALIGN_AUTO, box->alignItems);
+    AlignItems justify = ownAlign(style ? style->justifySelf : ALIGN_AUTO, box->justifyItems);
+    bool autoTop = style && cssLengthIsAuto(style->margintop);
+    bool autoBottom = style && cssLengthIsAuto(style->marginbottom);
+    double room = fmax(0, height - verticalMargins(item));
+
+    /* what has a size of its own, such as a picture, is not stretched */
+    if (style && align == ALIGN_STRETCH && cssLengthIsAuto(style->height) && !boxHasNaturalSize(item) &&
+        !autoTop && !autoBottom && fabs(room - item->layout.h) > 0.01)
+        stretchItem(item, room);
+    finishItem(item);
+
+    double spareWidth = item->areaWidth - item->layout.w - horizontalMargins(item);
+    double spareHeight = height - item->layout.h - verticalMargins(item);
+    moveItem(item,
+             x + alignOffset(justify, spareWidth, style && cssLengthIsAuto(style->marginleft),
+                             style && cssLengthIsAuto(style->marginright)),
+             y + alignOffset(align, spareHeight, autoTop, autoBottom));
+}
+
+double GridLayout(LayoutNode *root, int fitContent)
+{
+    if (!root->tracks[GRID_COLUMNS] && !root->tracks[GRID_ROWS])
+        placeItems(root);
+    int columnCount = root->tracks[GRID_COLUMNS], rowCount = root->tracks[GRID_ROWS];
+    Track *columns = DBJ_CALLOC((size_t)columnCount + (size_t)rowCount + 1, sizeof(*columns));
+    if (!columns)
+    {
+        DBJ_FATAL_LOG("Out of memory: GridLayout");
+        exit(1);
+    }
+    defer { DBJ_FREE(columns); }
+    Track *rows = columns + columnCount;
+
+    if (fitContent)
+    {
+        for (LayoutNode *item = root->child; item; item = item->next)
+            item->areaWidth = boxContentWidth(root);
+        double wanted = layoutTracks(root, GRID_COLUMNS, INFINITY, columnCount, columns);
+        root->layout.w = boxClampWidth(root, wanted + boxInset(root, SIDE_LEFT) + boxInset(root, SIDE_RIGHT));
+    }
+
+    double width = boxContentWidth(root), between;
+    for (LayoutNode *item = root->child; item; item = item->next)
+        item->areaWidth = width;
+    double used = layoutTracks(root, GRID_COLUMNS, width, columnCount, columns);
+    double start = justifyStart(root->tag->style.justifyContent, width - used, columnCount, &between);
+    startAt(start, BOXPX(root, columnGap) + between, columnCount, columns);
+
+    for (LayoutNode *item = root->child; item; item = item->next)
+    {
+        item->areaWidth = areaSize(item->area[GRID_COLUMNS], columnCount, columns);
+        setItemWidth(root, item);
+    }
+
+    /* A box taller than its content by height or min-height has space for its rows to share. */
+    double ownHeight;
+    double height = layoutTracks(root, GRID_ROWS, INFINITY, rowCount, rows);
+    double space = boxContentHeight(root, height);
+    if (boxHeight(root, &ownHeight) || space > height + 0.01)
+        layoutTracks(root, GRID_ROWS, space, rowCount, rows);
+    startAt(0, BOXPX(root, rowGap), rowCount, rows);
+
+    double left = root->layout.x + boxInset(root, SIDE_LEFT);
+    double top = root->layout.y + boxInset(root, SIDE_TOP);
+    for (LayoutNode *item = root->child; item; item = item->next)
+        putItem(root, item, left + columns[item->area[GRID_COLUMNS].first].start,
+                top + rows[item->area[GRID_ROWS].first].start,
+                areaSize(item->area[GRID_ROWS], rowCount, rows));
+    return height;
+}

@@ -1,3 +1,4 @@
+#include "CSS/grid.h"
 #include "CSS/style.h"
 #include "CSS/values.h"
 #include "HTML/dom_node.h"
@@ -206,6 +207,24 @@ static int readKeyword(const char *value, size_t count, const css_keyword names[
         if (!strcasecmp(value, names[i].name))
             return names[i].value;
     return 0;
+}
+
+static AlignItems readAlign(const char *value)
+{
+    return readKeyword(value, sizeof(alignNames) / sizeof(*alignNames), alignNames);
+}
+
+/* place-items: <align-items> <justify-items>, or one value for both */
+static void applyPlaceItems(Styles *style, const char *value)
+{
+    const char *end = css_value_part_end(value);
+    const char *second = end + strspn(end, " \t\r\n");
+    char first[cssValueSize];
+    size_t len = (size_t)(end - value);
+    memcpy(first, value, len); /* value is itself shorter than cssValueSize */
+    first[len] = '\0';
+    style->alignItems = readAlign(first);
+    style->justifyItems = *second ? readAlign(second) : style->alignItems;
 }
 
 /* The first bundled font in a list such as: "Segoe UI", Ubuntu, sans-serif */
@@ -417,7 +436,7 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
         return;
     }
 
-    if (applyBorder(tag, key, value))
+    if (applyBorder(tag, key, value) || css_grid_apply(tag, key, value))
         return;
     if (!strcasecmp(key, "transform"))
     {
@@ -505,6 +524,11 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
             tag->style.displayInner = DISPLAY_INNER_FLEX;
             tag->style.displayOuter = !strcasecmp(value, "flex") ? DISPLAY_OUTER_BLOCK : DISPLAY_OUTER_INLINE;
         }
+        else if (!strcasecmp(value, "grid") || !strcasecmp(value, "inline-grid"))
+        {
+            tag->style.displayInner = DISPLAY_INNER_GRID;
+            tag->style.displayOuter = !strcasecmp(value, "grid") ? DISPLAY_OUTER_BLOCK : DISPLAY_OUTER_INLINE;
+        }
         else if (!strcasecmp(value, "inline-block"))
         {
             tag->style.displayInner = DISPLAY_INNER_FLOW_ROOT;
@@ -559,7 +583,15 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
     else if (!strcasecmp(key, "flex-wrap"))
         tag->style.flexWrap = !strcasecmp(value, "wrap");
     else if (!strcasecmp(key, "align-items"))
-        tag->style.alignItems = readKeyword(value, sizeof(alignNames) / sizeof(*alignNames), alignNames);
+        tag->style.alignItems = readAlign(value);
+    else if (!strcasecmp(key, "justify-items"))
+        tag->style.justifyItems = readAlign(value);
+    else if (!strcasecmp(key, "place-items"))
+        applyPlaceItems(&tag->style, value);
+    else if (!strcasecmp(key, "align-self"))
+        tag->style.alignSelf = !strcasecmp(value, "auto") ? ALIGN_AUTO : readAlign(value);
+    else if (!strcasecmp(key, "justify-self"))
+        tag->style.justifySelf = !strcasecmp(value, "auto") ? ALIGN_AUTO : readAlign(value);
     else if (!strcasecmp(key, "flex"))
         applyFlex(&tag->style, value);
     else if (!strcasecmp(key, "flex-grow"))

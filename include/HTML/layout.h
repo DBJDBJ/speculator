@@ -1,6 +1,8 @@
 #ifndef HTML_LAYOUT_H
 #define HTML_LAYOUT_H
 
+#include "CSS/parser.h"
+
 #include <SDL2/SDL.h>
 #include <SDL2/SDL2_gfxPrimitives.h>
 #include <SDL2/SDL_image.h>
@@ -63,6 +65,13 @@ typedef enum
     LAYOUT_MARKER /* the triangle of a summary, which is its tag */
 } LayoutType;
 
+/* The columns, or the rows, of a grid that an item takes up. */
+typedef struct
+{
+    int first; /* from 0 */
+    int count;
+} GridSpan;
+
 struct LayoutNode{
     Layout layout;
     dom_node* tag;       /* nullptr for LAYOUT_RUN */
@@ -75,6 +84,9 @@ struct LayoutNode{
     bool settled;        /* the two above hold for this layout of the page */
     bool outdated;       /* its size is known, but what is in it is not in place yet */
     bool startsLine;     /* first of its line in a flex box that wraps */
+    GridSpan area[gridAxes]; /* in a grid: its place, by GridAxis */
+    double areaWidth;
+    int tracks[gridAxes]; /* of a grid box: how many columns and rows; 0 until it is laid out */
     struct LineNode* lines;
     struct LineNode* lastLine;
     struct LayoutNode* next;

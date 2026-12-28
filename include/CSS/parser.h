@@ -115,8 +115,36 @@ typedef enum
     ALIGN_STRETCH,
     ALIGN_START, /* baseline too, for now */
     ALIGN_CENTER,
-    ALIGN_END
+    ALIGN_END,
+    ALIGN_AUTO /* for one item: as the box around it says */
 } AlignItems;
+
+typedef enum
+{
+    GRID_COLUMNS,
+    GRID_ROWS
+} GridAxis;
+
+constexpr int gridAxes = 2;
+
+typedef enum
+{
+    GRID_LINE_AUTO,
+    GRID_LINE_NUMBER, /* the first line is 1 */
+    GRID_LINE_SPAN    /* this many columns or rows */
+} GridLineKind;
+
+typedef struct
+{
+    GridLineKind kind;
+    int number;
+} GridLine;
+
+/* Where an item is asked to start and end, along one axis of the grid. */
+typedef struct
+{
+    GridLine start, end;
+} GridLines;
 
 typedef enum
 {
@@ -190,6 +218,11 @@ typedef struct Styles
     int flexDirection;
     int flexWrap;
     AlignItems alignItems;
+    AlignItems justifyItems; /* these three in a grid only */
+    AlignItems alignSelf;
+    AlignItems justifySelf;
+    GridLines gridLines[gridAxes]; /* by GridAxis */
+    GridAxis gridFlow; /* what is added when the grid is full */
     double flexGrow;
     double flexShrink;
     CSSLength flexBasis;

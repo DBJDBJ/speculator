@@ -85,6 +85,7 @@ Few elements are grids, so a list of sizes is stored once for each element that 
 - bbc.com improves only in part. It sets 45 of its 63 column lists inside `@media` blocks, and those are [skipped](../css_selectors/css_selectors.md#decision-and-reason). Reading `@media` is a step of its own, and the next one for that page.
 - Iceberg's pictures keep their own proportions, so the cards in a row differ in what fills them. Firefox crops them all to 16:9, which takes `aspect-ratio`, `object-fit` and placing by `position: absolute`. None of these are supported yet.
 - In Firefox an `fr` column is never narrower than its longest word. Here it can be, and the word then sticks out.
+- A list holds at most 200 sizes; a longer one is ignored. Line numbers and spans above 1000 count as 1000.
 - An item that spans several content-sized columns or rows and needs more room than they have gives all of the extra to the last of them. Firefox spreads it.
 
 ---

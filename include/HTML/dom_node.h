@@ -106,6 +106,8 @@ struct css_custom_property {
     css_custom_property *next;
 };
 
+typedef struct GridTrackList GridTrackList; /* CSS/grid.h */
+
 typedef struct dom_node dom_node;
 struct dom_node {
     dom_kind  kind;
@@ -134,6 +136,8 @@ struct dom_node {
             /* Set by this element's own rules only; its descendants look here too:
                architecture/feasible/css_values/css_values.md. */
             css_custom_property *customProperties;
+            /* The sizes of columns and rows, for the few elements that set them. */
+            GridTrackList *gridTracks;
             /* A ::before or ::after, not in the page source: made by the CSS stage
                when a rule gives it "content". Its text is its only child. */
             bool generated;

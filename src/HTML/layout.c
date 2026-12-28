@@ -34,6 +34,11 @@ double tagLengthPx(const dom_node *tag, CSSLength length, const char *property)
     return cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, fontSize, 16);
 }
 
+double tagLengthOf(const dom_node *tag, CSSLength length, double whole)
+{
+    return cssLengthToPixels(length, hasPercent(length) ? whole : 0, WINDOW_W, WINDOW_H, tagFontSizePx(tag), 16);
+}
+
 int cssLengthHasNumericValue(CSSLength length)
 {
     switch (length.unit)
@@ -77,6 +82,8 @@ double boxContentWidth(const LayoutNode *box)
 static double containingWidth(const LayoutNode *node)
 {
     const LayoutNode *box = containingBox(node);
+    if (box && box == node->parent && box->tag->style.displayInner == DISPLAY_INNER_GRID)
+        return node->areaWidth;
     return box ? boxContentWidth(box) : WINDOW_W;
 }
 
@@ -257,6 +264,12 @@ static bool boxWidth(const LayoutNode *node, double *width)
     return true;
 }
 
+bool boxHasNaturalSize(const LayoutNode *node)
+{
+    NaturalSize ignored;
+    return naturalSize(node->tag, &ignored);
+}
+
 bool boxHasOwnWidth(const LayoutNode *node)
 {
     double ignored;
@@ -295,12 +308,14 @@ static bool isInLine(const LayoutNode *node)
 }
 
 /* The left margin; auto ones share the space left over, which centres the box. Inside a
-   flex box or a line that space is not this box's to take. */
+   flex or grid box or a line that space is not this box's to take. */
 static double leftMargin(const LayoutNode *node)
 {
     const Styles *style = &node->tag->style;
     const LayoutNode *box = containingBox(node);
-    if (!cssLengthIsAuto(style->marginleft) || isInLine(node) || (box && box->tag->style.displayInner == DISPLAY_INNER_FLEX))
+    if (!cssLengthIsAuto(style->marginleft) || isInLine(node) ||
+        (box && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
+                 box->tag->style.displayInner == DISPLAY_INNER_GRID)))
         return BOXPX(node, marginleft);
 
     double space = containingWidth(node) - node->layout.w - BOXPX(node, marginright);
@@ -314,6 +329,8 @@ static double layoutContent(LayoutNode *node, int fitContent)
 {
     if (node->tag->style.displayInner == DISPLAY_INNER_FLEX)
         return FlexLayout(node, fitContent);
+    if (node->tag->style.displayInner == DISPLAY_INNER_GRID)
+        return GridLayout(node, fitContent);
 
     double width = 0, height = 0;
     BFCLayout(node->child, node->layout.x + boxInset(node, SIDE_LEFT),

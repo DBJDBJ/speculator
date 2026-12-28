@@ -82,7 +82,8 @@ static bool takesNoSpace(const dom_node *tag)
    through the DOM. */
 static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, LayoutNode **run)
 {
-    bool inFlex = parent == box->tag && box->tag->style.displayInner == DISPLAY_INNER_FLEX;
+    bool ofItems = parent == box->tag && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
+                                          box->tag->style.displayInner == DISPLAY_INNER_GRID);
     bool closed = isDetails(parent) && !isOpen(parent);
     const dom_node *summary = closed ? summaryOf(parent) : nullptr;
 
@@ -110,8 +111,8 @@ static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, Layout
             type = LAYOUT_BREAK;
         else
         {
-            /* every element directly in a flex box is laid out as a block */
-            inLine = tag->style.displayOuter == DISPLAY_OUTER_INLINE && !inFlex;
+            /* every element directly in a flex or grid box is laid out as a block */
+            inLine = tag->style.displayOuter == DISPLAY_OUTER_INLINE && !ofItems;
             ownBox = !inLine || isReplaced(tag) || tag->style.displayInner != DISPLAY_INNER_FLOW;
         }
 

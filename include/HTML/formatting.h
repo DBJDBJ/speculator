@@ -39,6 +39,31 @@ void translateBoxes(LayoutNode *node);
    layout.w is not known yet, and is set here. Returns the content's height. */
 double FlexLayout(LayoutNode *root, int fitContent);
 
+/* The same for a grid box. */
+double GridLayout(LayoutNode *root, int fitContent);
+/* A length of tag's, where a percentage is of whole. */
+double tagLengthOf(const dom_node *tag, CSSLength length, double whole);
+/* Something drawn from more than its children, such as a picture. */
+bool boxHasNaturalSize(const LayoutNode *node);
+
+/* The items of a flex or grid box, src/HTML/flex_layout.c: */
+double horizontalMargins(const LayoutNode *item);
+double verticalMargins(const LayoutNode *item);
+/* Sets item's layout.w to the width it has when nothing limits its content. */
+void measureWidth(LayoutNode *item, double available);
+/* Sets item's layout.w and .h for this width and no height asked for. What is in the item
+   may not be in place before finishItem(). */
+void settleItem(LayoutNode *item, double width);
+/* Gives a settled item another height. */
+void stretchItem(LayoutNode *item, double height);
+void finishItem(LayoutNode *item);
+/* x and y are for the corner of its margins. */
+void moveItem(LayoutNode *item, double x, double y);
+/* justify-content: where the first item starts, and how much more there is between two. */
+double justifyStart(JustifyContent justify, double spare, int items, double *between);
+/* Where an item goes in the space around it. Auto margins come first. */
+double alignOffset(AlignItems align, double spare, bool autoBefore, bool autoAfter);
+
 #define CSSPX(tag, property) tagLengthPx((tag), (tag)->style.property, #property)
 #define BOXPX(node, property) boxLengthPx((node), (node)->tag->style.property)
 #define CSS_SPECIFIED(tag, property) (!cssLengthIsAuto((tag)->style.property))

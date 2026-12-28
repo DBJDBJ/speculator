@@ -6,12 +6,12 @@
 /* The children of a flex box are its items: boxes, and runs of text that stand directly in
    it. A run has no style of its own, so it counts as having the initial values. */
 
-static double horizontalMargins(const LayoutNode *item)
+double horizontalMargins(const LayoutNode *item)
 {
     return item->tag ? BOXPX(item, marginleft) + BOXPX(item, marginright) : 0;
 }
 
-static double verticalMargins(const LayoutNode *item)
+double verticalMargins(const LayoutNode *item)
 {
     return item->tag ? BOXPX(item, margintop) + BOXPX(item, marginbottom) : 0;
 }
@@ -69,7 +69,7 @@ static void layoutItem(LayoutNode *item, double width, double height)
 /* Sets item's layout.w to the width it has when nothing limits its content. Every flex box
    around an item asks for this, so the answer is kept: without that, each level of nesting
    would double the work. Only an item's own percentages depend on the box around it. */
-static void measureWidth(LayoutNode *item, double available)
+void measureWidth(LayoutNode *item, double available)
 {
     const Styles *style = item->tag ? &item->tag->style : nullptr;
     bool depends = style && (hasPercent(style->width) || hasPercent(style->maxWidth) ||
@@ -87,7 +87,7 @@ static void measureWidth(LayoutNode *item, double available)
 /* Sets item's layout.w and .h for this width and no height asked for. If the answer is
    known already, what is in the item is left for finishItem(): it may well be laid out for
    another height first. This too keeps nested flex boxes from doubling the work. */
-static void settleItem(LayoutNode *item, double width)
+void settleItem(LayoutNode *item, double width)
 {
     const Styles *style = item->tag ? &item->tag->style : nullptr;
     bool depends = style && (hasPercent(style->height) || hasPercent(style->maxWidth) ||
@@ -106,15 +106,28 @@ static void settleItem(LayoutNode *item, double width)
     item->settledHeight = item->layout.h;
 }
 
-static void finishItem(LayoutNode *item)
+void finishItem(LayoutNode *item)
 {
     if (item->outdated)
         layoutItem(item, item->settledWidth, NAN);
     item->outdated = false;
 }
 
-/* x and y are for the corner of its margins. */
-static void moveItem(LayoutNode *item, double x, double y)
+void stretchItem(LayoutNode *item, double height)
+{
+    /* only these place their content by their own height */
+    DisplayInner inner = item->tag->style.displayInner;
+    if (inner == DISPLAY_INNER_FLEX || inner == DISPLAY_INNER_GRID || height < item->layout.h)
+    {
+        layoutItem(item, item->layout.w, height);
+        item->outdated = false;
+        return;
+    }
+    finishItem(item);
+    setBoxHeight(item, height);
+}
+
+void moveItem(LayoutNode *item, double x, double y)
 {
     if (item->tag)
     {
@@ -167,8 +180,7 @@ static double flexedSize(const LayoutNode *item, double size, double spare, doub
     return size;
 }
 
-/* justify-content: where the first item starts, and how much more there is between two. */
-static double justifyStart(JustifyContent justify, double spare, int items, double *between)
+double justifyStart(JustifyContent justify, double spare, int items, double *between)
 {
     *between = 0;
     switch (justify)
@@ -195,13 +207,13 @@ static double justifyStart(JustifyContent justify, double spare, int items, doub
     return 0;
 }
 
-/* Where an item goes across the direction of the flex box. Auto margins come first. */
-static double alignOffset(AlignItems align, double spare, bool autoBefore, bool autoAfter)
+double alignOffset(AlignItems align, double spare, bool autoBefore, bool autoAfter)
 {
     if (autoBefore || autoAfter)
         return spare <= 0 || !autoBefore ? 0 : autoAfter ? spare / 2 : spare;
     switch (align)
     {
+    case ALIGN_AUTO:
     case ALIGN_STRETCH:
     case ALIGN_START:
         return 0;
@@ -253,19 +265,7 @@ static void placeLine(const LayoutNode *root, LayoutNode *first, const LayoutNod
         double least = height - verticalMargins(item);
         if (style && root->tag->style.alignItems == ALIGN_STRETCH && cssLengthIsAuto(style->height) &&
             !autoTop && !autoBottom && least > item->layout.h)
-        {
-            /* only a flex box places its content by its own height */
-            if (style->displayInner == DISPLAY_INNER_FLEX)
-            {
-                layoutItem(item, item->layout.w, least);
-                item->outdated = false;
-            }
-            else
-            {
-                finishItem(item);
-                setBoxHeight(item, least);
-            }
-        }
+            stretchItem(item, least);
         finishItem(item);
 
         if (style && cssLengthIsAuto(style->marginleft))
