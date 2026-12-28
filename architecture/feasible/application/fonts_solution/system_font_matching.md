@@ -37,7 +37,13 @@ file path for whatever the system considers the best match (on a typical Linux b
 DejaVu Sans, Liberation Sans/Serif/Mono, Noto, the Ubuntu font, depending what is
 installed); that path is opened with `TTF_OpenFont()` exactly as the two bundled fonts are
 today. The two bundled fonts (Poppins, Ubuntu) stay as the last-resort fallback for a
-machine with no fontconfig, or no match at all.
+machine with no fontconfig, or no match at all -- and stay bundled regardless of this AADR,
+for two reasons unrelated to that fallback role: Speculator's own chrome (address bar, tab
+bar, status bar, settings, context menu) renders with `poppins_regular`/`poppins_bold`
+directly, a code path this AADR never touches; and a fontconfig match depends on what is
+installed on the machine running Speculator, so a deterministic test fixture -- one whose
+rendered output does not depend on the test machine's installed fonts -- needs a font that
+is never subject to that matching, which only a bundled one can guarantee.
 
 Unlike [font_face_support.md](font_face_support.md), this is local disk lookup only, no network fetch, so the
 cost per page is much smaller -- an open question below is whether that changes the
@@ -109,7 +115,9 @@ one in isolation.
 - The same page can render in a visibly different font depending on what is actually
   installed on the machine running Speculator -- this is real browsers' own behavior, not a
   bug, but it does mean a screenshot-based comparison against Firefox is only valid for
-  machines sharing a similar installed-font set.
+  machines sharing a similar installed-font set -- and is exactly why the bundled fonts in
+  `assets/` are not going away: they are the deterministic fixture this project's own tests
+  and comparisons render against instead.
 - One more external library the project depends on and the Quick-start install line must
   list; `libfontconfig1` is close to universal on a Linux desktop already, but this is still
   a dependency surface that did not exist before.

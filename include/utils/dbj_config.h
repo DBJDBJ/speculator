@@ -10,7 +10,7 @@
     missing key, or a value that fails to parse all
     leave dbj_config at the default already set below -- never a
     crash, never a magic/invalid value. The exceptions are
-    speculator_arena/speculator_memory (architecture/feasible/allocator_choice.md)
+    speculator_arena/speculator_memory (architecture/feasible/application/allocator_choice.md)
     and load_local_tests: see the field comments below.
 */
 
@@ -42,7 +42,7 @@ typedef struct
        does not parse, since running on a size nobody asked for is
        worse than not running. 0 means the key was absent: then
        speculator_memory decides. See
-       architecture/feasible/allocator_choice.md. */
+       architecture/feasible/application/allocator_choice.md. */
     int speculator_arena_megabytes;
     /* speculator_memory: sizes the TLSF pool in MB, same validation
        and exit-on-error as speculator_arena_megabytes. Ignored when

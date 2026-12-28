@@ -17,7 +17,7 @@
     Both work inside one region, obtained with a single malloc() at
     startup. The macros expand to the direct call of each allocator,
     and a flag set once by dbj_alloc_init selects between them.
-    See architecture/feasible/allocator_choice.md.
+    See architecture/feasible/application/allocator_choice.md.
 
     Compile and link dbj_alloc.c (startup and exit code) and
     third_party/tlsf/tlsf.c into the program. dbj_alloc_init must run

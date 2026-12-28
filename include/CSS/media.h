@@ -3,7 +3,7 @@
 
 /*
     The conditions of @media blocks and media attributes.
-    See architecture/feasible/css_media/css_media.md.
+    See architecture/feasible/application/css_media/css_media.md.
 */
 
 #include "HTML/dom_node.h" /* dbj_str_slice */

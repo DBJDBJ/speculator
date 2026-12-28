@@ -33,7 +33,7 @@ static int dbj_config_int_or_exit(const char *key, const char *value, long min, 
 
     if (value[0] == '\0' || *end != '\0' || parsed < min || parsed > max)
     {
-        // architecture/feasible/allocator_choice.md's "Decision and reason" requires
+        // architecture/feasible/application/allocator_choice.md's "Decision and reason" requires
         // this stderr line and the exit unconditionally, release builds included;
         // DBJ_FATAL_LOG only adds its own stderr print and exit in debug builds,
         // so both are repeated here explicitly for the release case.
@@ -44,7 +44,7 @@ static int dbj_config_int_or_exit(const char *key, const char *value, long min, 
     return (int)parsed;
 }
 
-/* speculator_arena/speculator_memory, architecture/feasible/allocator_choice.md:
+/* speculator_arena/speculator_memory, architecture/feasible/application/allocator_choice.md:
    min 5 MB, max RAM/2. */
 static int dbj_config_megabytes_or_exit(const char *key, const char *value)
 {

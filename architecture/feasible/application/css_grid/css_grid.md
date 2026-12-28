@@ -57,7 +57,7 @@ Without grid layout, the children of a grid box are stacked in one column. Measu
 - **Iceberg** has two kinds of grid: the pinned article, one column (`1fr`), and the articles below it, three (`repeat(3, 1fr)`).
 - **bbc.com** says `display: grid` 77 times. Most of these have equal columns, from 1 to 24 of them, with items that span several: `grid-column: 1/span 12`.
 
-This is in stages 3 to 5 of [the pipeline](../the_pipeline/the_pipeline.md#stages): styles are read in 3, a grid box's children become its items in 4, and the grid itself is laid out in 5.
+This is in stages 3 to 5 of [the pipeline](../../logic/the_pipeline/the_pipeline.md#stages): styles are read in 3, a grid box's children become its items in 4, and the grid itself is laid out in 5.
 
 ## Architecture
 

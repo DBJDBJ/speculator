@@ -33,7 +33,7 @@ Every tab, including the first, opens blank. Press **Ctrl+E**, enter `file://pag
 
 ## Rendering support
 
-Speculator covers a subset of HTML and CSS for static pages. It handles inline and linked stylesheets, tag, class, and ID selectors, text wrapping, block layout, flex layout, a [subset of CSS Grid](architecture/feasible/css_grid/css_grid.md), and web page images (`render_images` in `bin/speculator.ini`). JavaScript execution is outside the current implementation. The bundled pages are the most reliable starting point for exploring what renders today.
+Speculator covers a subset of HTML and CSS for static pages. It handles inline and linked stylesheets, tag, class, and ID selectors, text wrapping, block layout, flex layout, a [subset of CSS Grid](architecture/feasible/application/css_grid/css_grid.md), and web page images (`render_images` in `bin/speculator.ini`). JavaScript execution is outside the current implementation. The bundled pages are the most reliable starting point for exploring what renders today.
 
 ## Coding Development Principles
 

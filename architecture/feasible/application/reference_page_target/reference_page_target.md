@@ -37,7 +37,7 @@ Requirement: `speculator` browser, to render the reference page the same as Fire
 
 Each step builds on the steps before it. The gaps listed come from comparing the reference page's HTML and CSS, as served on 2026-12-27, with `speculator` source.
 
-"Pipeline stage" is the stage number defined in [the_pipeline.md](../the_pipeline/the_pipeline.md#stages): the top-level steps by which `speculator` produces pixels on screen, starting from bytes coming from a remote place "over a wire".
+"Pipeline stage" is the stage number defined in [the_pipeline.md](../../logic/the_pipeline/the_pipeline.md#stages): the top-level steps by which `speculator` produces pixels on screen, starting from bytes coming from a remote place "over a wire".
 
 <style>
 b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }

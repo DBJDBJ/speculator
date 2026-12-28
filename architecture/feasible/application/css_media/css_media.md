@@ -63,7 +63,7 @@ Before this, every `@media` block was skipped, by the [selector design](../css_s
 
 At Speculator's starting width, 1200 pixels, 40 of bbc.com's blocks hold: the 38 that test for 1279 or 8192 pixels, and the 2 for `hover`. None hold on the other two pages; theirs are for narrower windows.
 
-This is in stage 3 of [the pipeline](../the_pipeline/the_pipeline.md#stages), apply styles. New is that stages 3 to 5 can run again for a page that is already open.
+This is in stage 3 of [the pipeline](../../logic/the_pipeline/the_pipeline.md#stages), apply styles. New is that stages 3 to 5 can run again for a page that is already open.
 
 ## Architecture
 

@@ -16,7 +16,7 @@ Diagram source: [dom_node_future.drawio](dom_node_future.drawio)
 
 ## Current state
 
-[parser.h](../../../../include/HTML/parser.h#L19), 712 bytes per node, comments shortened and fields grouped:
+[parser.h](../../../../../include/HTML/parser.h#L19), 712 bytes per node, comments shortened and fields grouped:
 
 ```c
 typedef struct TagNode{
@@ -61,7 +61,7 @@ typedef struct TagNode{
 What is wrong with it:
 
 - **Dead fields:** `type`, `attr_class`, `attr_style` and `lastChild` are never used. `src/` compiles without each of them.
-- **A bug:** `layout` is read but never written. `tagLengthPx()` in [layout.c](../../../../src/HTML/layout.c#L18) wants the parent's size from it, always finds 0, and falls back to the window size. So a percentage width is a share of the window, not of the parent.
+- **A bug:** `layout` is read but never written. `tagLengthPx()` in [layout.c](../../../../../src/HTML/layout.c#L18) wants the parent's size from it, always finds 0, and falls back to the window size. So a percentage width is a share of the window, not of the parent.
 - **Slow append:** `appendChild()` walks all siblings to find the last one, while `lastChild` sits unused.
 - **Duplicates:** the four `image*` fields repeat the `img` and `svg` arms `HtmlElement` already has. `attr_href`, `attr_id` and `classes` repeat what is in `attributes`.
 - **No kind:** every text node carries the element fields, and every element the text fields.

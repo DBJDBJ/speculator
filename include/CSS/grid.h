@@ -2,7 +2,7 @@
 #define CSS_GRID_H
 
 /*
-    Reading the grid properties. See architecture/feasible/css_grid/css_grid.md.
+    Reading the grid properties. See architecture/feasible/application/css_grid/css_grid.md.
 */
 
 #include "HTML/dom_node.h"

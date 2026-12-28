@@ -2,7 +2,7 @@
 #define BROWSER_PICTURES_H
 
 /* The pictures of a page arrive after the page is shown.
-   See architecture/feasible/pictures_after_page/pictures_after_page.md. */
+   See architecture/feasible/application/pictures_after_page/pictures_after_page.md. */
 
 typedef struct Tab Tab;
 

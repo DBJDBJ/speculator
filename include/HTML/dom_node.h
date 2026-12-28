@@ -26,7 +26,7 @@ typedef struct
    (char *data; ptrdiff_t len;) to every .ptr/.len use below, so
    swapping it in touches this whole file, not just its declaration.
    That is its own step; see
-   architecture/feasible/to_dom_direct/the_plan.md. */
+   architecture/feasible/application/to_dom_direct/the_plan.md. */
 
 typedef struct { const char *ptr; size_t len; } dbj_str_slice;
 
@@ -139,10 +139,10 @@ struct dom_node {
                stylesheet's own storage -- dom_free() frees only the list cells. */
             ContentNode  *styleContentNodes;
             /* The same for ::before and ::after. Matched, but not drawn yet:
-               architecture/feasible/css_selectors/css_selectors.md. */
+               architecture/feasible/application/css_selectors/css_selectors.md. */
             ContentNode  *beforeContentNodes, *afterContentNodes;
             /* Set by this element's own rules only; its descendants look here too:
-               architecture/feasible/css_values/css_values.md. */
+               architecture/feasible/application/css_values/css_values.md. */
             css_custom_property *customProperties;
             /* The sizes of columns and rows, for the few elements that set them. */
             GridTrackList *gridTracks;

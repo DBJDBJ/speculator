@@ -30,7 +30,7 @@ Reference page: see [reference_page_target.md](../reference_page_target/referenc
 
 ## Tag table
 
-Status column uses the shared markup and colours from [dbj_statuses.md](../../dbj_statuses.md): `yes` → done, `no` → tbd, `partial` → doing.
+Status column uses the shared markup and colours from [dbj_statuses.md](../../../dbj_statuses.md): `yes` → done, `no` → tbd, `partial` → doing.
 
 <style>
 b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }

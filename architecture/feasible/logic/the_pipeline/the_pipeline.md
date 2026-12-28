@@ -60,7 +60,7 @@ Diagram source: [the_pipeline.drawio](the_pipeline.drawio)
 
 - On a page load, the stages run in order, 1 to 6.
 - Linked resources, such as stylesheets and pictures, are found only once the page is parsed. Stage 1 fetches the stylesheets then, before stage 3 starts.
-- Pictures are fetched after the page is first painted, see [pictures_after_page.md](../pictures_after_page/pictures_after_page.md).
+- Pictures are fetched after the page is first painted, see [pictures_after_page.md](../../application/pictures_after_page/pictures_after_page.md).
 - Flow runs again on its own when the window is resized or pictures arrive. Stages 1 to 4 do not.
 - Paint runs again on its own every frame. It changes neither the DOM tree nor the layout tree's geometry.
 - A failure to fetch or parse becomes a small error page, which goes through this same pipeline. There is no separate path for showing errors.
@@ -70,9 +70,9 @@ Diagram source: [the_pipeline.drawio](the_pipeline.drawio)
 
 | Implementation | Status | Described in |
 |---|---|---|
-| Separate tokenizer, then DOM build | replaced 2026-12-27 | [wire_to_pixels.md, Previous State](../to_dom_direct/wire_to_pixels/wire_to_pixels.md#previous-state) |
-| Parser builds the DOM tree directly | current | [wire_to_pixels.md](../to_dom_direct/wire_to_pixels/wire_to_pixels.md) |
-| Changes needed to render the reference page as Firefox does | current | [reference_page_target.md](../reference_page_target/reference_page_target.md) |
+| Separate tokenizer, then DOM build | replaced 2026-12-27 | [wire_to_pixels.md, Previous State](../../application/to_dom_direct/wire_to_pixels/wire_to_pixels.md#previous-state) |
+| Parser builds the DOM tree directly | current | [wire_to_pixels.md](../../application/to_dom_direct/wire_to_pixels/wire_to_pixels.md) |
+| Changes needed to render the reference page as Firefox does | current | [reference_page_target.md](../../application/reference_page_target/reference_page_target.md) |
 
 ---
 

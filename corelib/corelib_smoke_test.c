@@ -216,7 +216,7 @@ TEST(dbj_str, delete_zeroes_data) {
 // dbj_alloc.h: DBJ_MALLOC/DBJ_CALLOC/DBJ_REALLOC/DBJ_FREE/DBJ_STRDUP/
 // DBJ_STRNDUP. Both allocators, TLSF and ARENA, must honour the same
 // contract, so each test runs once per allocator on a fresh heap.
-// See architecture/feasible/allocator_choice.md.
+// See architecture/feasible/application/allocator_choice.md.
 static size_t g_heap_bytes; // set from the ini file before any test runs
 
 static void fresh_heap(bool use_arena) {

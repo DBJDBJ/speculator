@@ -9,7 +9,7 @@
 #include <stdlib.h>
 
 /* The children of a grid box are its items, as in a flex box. "Track" stands for a column
-   or a row. See architecture/feasible/css_grid/css_grid.md. */
+   or a row. See architecture/feasible/application/css_grid/css_grid.md. */
 
 /* ---------- 1. placing the items ---------- */
 

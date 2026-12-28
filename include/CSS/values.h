@@ -3,7 +3,7 @@
 
 /*
     Reading property values: var() replacement and lengths, calc() included.
-    See architecture/feasible/css_values/css_values.md.
+    See architecture/feasible/application/css_values/css_values.md.
 */
 
 #include "HTML/dom_node.h"

@@ -4,7 +4,7 @@
 /*
     Stylesheet rules: parsing them (src/CSS/parser.c) and matching them
     against the DOM (src/CSS/selectors.c).
-    See architecture/feasible/css_selectors/css_selectors.md.
+    See architecture/feasible/application/css_selectors/css_selectors.md.
 
     Every slice here points into the stylesheet text the rule was parsed
     from: that text must outlive the rules (StyleNode's normalizedCSS does).

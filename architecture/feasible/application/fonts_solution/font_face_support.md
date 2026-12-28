@@ -79,7 +79,7 @@ checking that table before the bundled Poppins/Ubuntu match.
 Three pieces, each an extension of a mechanism this codebase already has:
 
 - **Parsing**: `CSS/parser.c` gains an `@font-face` case alongside its existing `@media`
-  handling (see [../the_pipeline/the_pipeline.md](../the_pipeline/the_pipeline.md), [../css_media/css_media.md](../css_media/css_media.md)), producing a small per-page table of
+  handling (see [../../logic/the_pipeline/the_pipeline.md](../../logic/the_pipeline/the_pipeline.md), [../css_media/css_media.md](../css_media/css_media.md)), producing a small per-page table of
   `{family name, src list}` instead of a DOM/layout node.
 - **Fetching and decoding**: a loader shaped like `browser/pictures.c`'s `PictureLoad` --
   one thread, `fetchUrlSyncBinary()` per family (the same call `fetchPicture()` already

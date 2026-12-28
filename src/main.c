@@ -63,7 +63,7 @@ int main(int argc, char *argv[static argc + 1])
 
     dbj_config_load();
 
-    // TLSF or ARENA, chosen by speculator.ini -- architecture/feasible/allocator_choice.md.
+    // TLSF or ARENA, chosen by speculator.ini -- architecture/feasible/application/allocator_choice.md.
     constexpr size_t heapDefaultMegabytes = 5;
     bool useArena = dbj_config.speculator_arena_megabytes > 0;
     size_t heapMegabytes = useArena ? (size_t)dbj_config.speculator_arena_megabytes

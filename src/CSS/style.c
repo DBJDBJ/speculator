@@ -161,7 +161,7 @@ void parseStyle(dom_node *tag)
     if (tag->element.generated)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
 
-    // Roadmap step 3 of architecture/feasible/html_element/html_element.md: switches
+    // Roadmap step 3 of architecture/feasible/application/html_element/html_element.md: switches
     // on tag->element.html.enum_ (built once per dom_node, by dom_parse())
     // instead of repeating a tag->name strcasecmp
     // chain. No default case: -Wswitch-enum makes a kind nothing here

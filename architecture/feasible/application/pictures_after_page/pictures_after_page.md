@@ -55,7 +55,7 @@ Before this, one thread per tab did everything up to the first layout, pictures 
 
 Decoding the pictures comes on top of that.
 
-In [the pipeline](../the_pipeline/the_pipeline.md#rules), stage 1 fetched all linked resources before stage 3 started. This decision keeps that rule for stylesheets and drops it for pictures; the rules there now say so.
+In [the pipeline](../../logic/the_pipeline/the_pipeline.md#rules), stage 1 fetched all linked resources before stage 3 started. This decision keeps that rule for stylesheets and drops it for pictures; the rules there now say so.
 
 ## Architecture
 
