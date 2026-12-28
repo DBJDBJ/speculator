@@ -100,9 +100,13 @@ one in isolation.
 
 ## Roadmap
 
-1. Link `fontconfig`, confirm `FcInit()` succeeds, confirm `FcFontMatch()` returns a usable
-   file path for the CSS generic keywords first (`sans-serif`, `serif`, `monospace`) --
-   smallest possible slice, no enum change yet.
+1. **Done.** Link `fontconfig`, confirm `FcInit()` succeeds, confirm `FcFontMatch()` returns a
+   usable file path for the CSS generic keywords first (`sans-serif`, `serif`, `monospace`) --
+   smallest possible slice, no enum change yet. `libfontconfig-dev`/`-lfontconfig` added to the
+   Makefile and the Quick-start `apt install` line; `src/CSS/system_fonts.c` (new,
+   `include/CSS/system_fonts.h`) calls `FcInit()`/`FcFontMatch()` for the three generic
+   keywords and logs each resolved file path (or a warning) once at startup, from `main()`.
+   `FontFamily`/`readFontFamily()` untouched, as planned for this step.
 2. Extend `readFontFamily()`'s result type past the closed enum to carry either a bundled
    enum value or a resolved file path, and open the latter through `TTF_OpenFont()`, cached
    per distinct family per page.

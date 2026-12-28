@@ -1,3 +1,4 @@
+#include "CSS/system_fonts.h"
 #include "browser/events.h"
 #include "browser/tabs.h"
 #include "network/network.h"
@@ -75,6 +76,9 @@ int main(int argc, char *argv[static argc + 1])
     DBJ_LOG("speculator %s (%s) starting, %zu MB RAM available, %zu MB %s heap",
             SPECULATOR_SEMVER_STR, SPECULATOR_COPYRIGHT, availableRamMegabytes, heapMegabytes,
             dbj_alloc_name());
+
+    // architecture/feasible/application/fonts_solution/system_font_matching.md, roadmap step 1.
+    logSystemFontProbe();
 
     srand(1000);
     if (!initRenderer())

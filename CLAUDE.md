@@ -20,7 +20,7 @@ Right now, leave the inherited code exactly where it is — `src/`, `include/`, 
 On Debian or Ubuntu, install the build dependencies.
 
 ```sh
-sudo apt install build-essential libsdl2-dev libsdl2-gfx-dev libsdl2-image-dev libsdl2-ttf-dev libcurl4-openssl-dev
+sudo apt install build-essential libsdl2-dev libsdl2-gfx-dev libsdl2-image-dev libsdl2-ttf-dev libcurl4-openssl-dev libfontconfig-dev
 ```
 
 From the repository root, build and launch it.

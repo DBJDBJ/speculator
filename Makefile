@@ -19,7 +19,7 @@ else
 $(error BUILD must be debug or release, got '$(BUILD)')
 endif
 CFLAGS += -std=c23 -Wall -pthread
-LDLIBS += -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lm -lcurl -pthread
+LDLIBS += -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lm -lcurl -lfontconfig -pthread
 
 SRC_DIR := src
 OBJ_DIR ?= build/$(BUILD)
