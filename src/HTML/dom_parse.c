@@ -1,5 +1,5 @@
 /*
- dom_parse.c -- simple, well formed HTML straight into dom_node. C23.
+ dom_parse.c -- simple HTML straight into dom_node. C23.
  Built as an ordinary translation unit of this project; include HTML's dom_node.h
  header to call it, same as any other src/HTML .c file.
 
@@ -17,10 +17,12 @@
    changes can release a single node. An arena could not do that.
 
  WHAT IS ACCEPTED
-   HTML you control. Every non-void element must be closed: <li>a<li>b and
-   <b><i>x</b></i> are errors, not repaired as in a browser. One root element.
-   UTF-8 only. Comments and <!DOCTYPE> are skipped, they make no nodes.
-   For HTML from the wild use a full HTML5 parser, for example lexbor.
+   One root element, UTF-8 only. A malformed-but-recognisable structure (an
+   unclosed tag, a duplicate attribute, a mis-nested closing tag, ...) is
+   repaired the way a real browser's forgiving parser would, approximately --
+   see architecture/feasible/application/media_errors/malformed_html.md. Only
+   a document with no element at all, or a real allocation failure, still
+   fails outright (HTML_ERR_NO_ROOT / HTML_ERR_OUT_OF_MEMORY).
 
  AFTER THE PARSE
    1. styles: 'style' is zeroed here. dom_next() visits a parent before its
@@ -32,15 +34,77 @@
 #include "CSS/grid.h"            /* css_grid_tracks_free() */
 #include "CSS/values.h"          /* css_custom_properties_free() */
 #include <dbj_alloc.h>           /* DBJ_FREE: matched rules are allocated with DBJ_MALLOC, by src/CSS/selectors.c */
+#include "utils/dbj_browser_log.h" /* DBJ_WARN_LOG: every recovery below logs, visibly, never a silent patch */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* The parser reports one reason string per failure (see fail() below); that string,
+/* The parser reports one reason per failure (see fail() below); that reason's message,
    plus the line it happened on, is folded into err.message, so DOM_ERR_PARSE is the
    only code this result type ever carries. */
 enum : unsigned short { DOM_ERR_PARSE = DBJ_ERR_USER };
+
+/* One tag per distinct condition dom_parse() can meet -- the full list, and which of
+   these actually abort the parse (HTML_ERR_NO_ROOT, HTML_ERR_OUT_OF_MEMORY only) versus
+   which recover in place, is the table in malformed_html.md's "Per-error handling". */
+typedef enum
+{
+    HTML_ERR_NONE = 0,
+    HTML_ERR_NAME_EXPECTED,
+    HTML_ERR_TAG_UNCLOSED,
+    HTML_ERR_ATTR_NAME_EXPECTED,
+    HTML_ERR_DUPLICATE_ATTRIBUTE,
+    HTML_ERR_ATTR_VALUE_UNCLOSED,
+    HTML_ERR_ATTR_VALUE_EXPECTED,
+    HTML_ERR_RAWTEXT_UNCLOSED,
+    HTML_ERR_COMMENT_UNCLOSED,
+    HTML_ERR_PI_UNCLOSED,
+    HTML_ERR_BANG_UNCLOSED,
+    HTML_ERR_UNKNOWN_BANG,
+    HTML_ERR_CLOSE_WITHOUT_OPEN,
+    HTML_ERR_CLOSE_MISMATCH,
+    HTML_ERR_GT_EXPECTED,
+    HTML_ERR_SECOND_ROOT,
+    HTML_ERR_TEXT_OUTSIDE_ROOT,
+    HTML_ERR_ELEMENT_UNCLOSED,
+    HTML_ERR_NO_ROOT,
+    HTML_ERR_OUT_OF_MEMORY,
+} HtmlParseError;
+
+/* No default case: -Wswitch-enum catches a tag added here without a message added
+   below, the same discipline this repo's core principles ask for everywhere else. */
+static const char *errorMessage(HtmlParseError error)
+{
+    /* Assigned in the switch below, returned once after it -- same shape as
+       openPageFont()'s switch in src/HTML/inline_layout.c, so -Wreturn-type does not
+       need a default case added to this exhaustive switch to see every path return. */
+    const char *message = "";
+    switch (error)
+    {
+    case HTML_ERR_NONE:                message = ""; break;
+    case HTML_ERR_NAME_EXPECTED:       message = "name expected"; break;
+    case HTML_ERR_TAG_UNCLOSED:        message = "tag not closed"; break;
+    case HTML_ERR_ATTR_NAME_EXPECTED:  message = "attribute name expected"; break;
+    case HTML_ERR_DUPLICATE_ATTRIBUTE: message = "duplicate attribute"; break;
+    case HTML_ERR_ATTR_VALUE_UNCLOSED: message = "attribute value not closed"; break;
+    case HTML_ERR_ATTR_VALUE_EXPECTED: message = "attribute value expected"; break;
+    case HTML_ERR_RAWTEXT_UNCLOSED:    message = "script, style, title or textarea not closed"; break;
+    case HTML_ERR_COMMENT_UNCLOSED:    message = "comment not closed"; break;
+    case HTML_ERR_PI_UNCLOSED:         message = "'<?' not closed"; break;
+    case HTML_ERR_BANG_UNCLOSED:       message = "'<!' not closed"; break;
+    case HTML_ERR_UNKNOWN_BANG:        message = "only <!DOCTYPE> expected"; break;
+    case HTML_ERR_CLOSE_WITHOUT_OPEN:  message = "closing tag without opening tag"; break;
+    case HTML_ERR_CLOSE_MISMATCH:      message = "closing tag does not match"; break;
+    case HTML_ERR_GT_EXPECTED:         message = "'>' expected"; break;
+    case HTML_ERR_SECOND_ROOT:         message = "second root element"; break;
+    case HTML_ERR_TEXT_OUTSIDE_ROOT:   message = "text outside the root element"; break;
+    case HTML_ERR_ELEMENT_UNCLOSED:    message = "element not closed"; break;
+    case HTML_ERR_NO_ROOT:             message = "no root element"; break;
+    case HTML_ERR_OUT_OF_MEMORY:       message = "out of memory"; break;
+    }
+    return message;
+}
 
 /* ---------- scanner ---------- */
 
@@ -50,13 +114,29 @@ typedef struct { const char *ptr; size_t len; } view;
 static view          to_view(dbj_str_slice s) { return (view){ slice_ptr(s), slice_len(s) }; }
 static dbj_str_slice to_slice(view v)         { return slice_make(v.len, v.ptr); }
 
-typedef struct { const char *beg, *cur, *end; const char *error; } parser;
+typedef struct { const char *beg, *cur, *end; HtmlParseError error; } parser;
 
-/* the first error wins */
-static bool fail(parser *p, const char *why)
+static size_t lineAt(const parser *p)
 {
-    if (!p->error) p->error = why;
+    size_t line = 1;
+    for (const char *at = p->beg; at < p->cur; ++at) line += *at == '\n';
+    return line;
+}
+
+/* The first real failure wins: a parse that reaches HTML_ERR_NO_ROOT or
+   HTML_ERR_OUT_OF_MEMORY stays failed even if one happened first. */
+static bool fail(parser *p, HtmlParseError error)
+{
+    if (!p->error) p->error = error;
     return false;
+}
+
+/* Every recovery calls this instead of fail(): p->error stays HTML_ERR_NONE (the parse
+   is not failing), but the decision is still visible, in speculator.log, named by the
+   same tag malformed_html.md's table uses -- never a silent patch. */
+static void recover(const parser *p, HtmlParseError error)
+{
+    DBJ_WARN_LOG("recovered from malformed HTML, line %zu: %s", lineAt(p), errorMessage(error));
 }
 
 static bool view_eq(view a, view b)
@@ -103,10 +183,22 @@ static bool take_until(parser *p, const char *lit, view *out)
     return false;
 }
 
+/* Skips ahead to and past the next '>', or to EOF if none remains -- the shared
+   "keep whatever was parsed so far" recovery for a tag whose '>' never arrives, or
+   for a bogus tag to be ignored outright. Never touches 'v': callers that still need
+   the tag name just parsed (take_name()'s own *out) use this instead of reusing it. */
+static void skip_to_tag_end(parser *p)
+{
+    view discarded;
+    if (!take_until(p, ">", &discarded)) p->cur = p->end;
+}
+
+/* Does not call fail(): on failure the two call sites below decide for themselves
+   whether to recover or, in the one case that is unreachable in practice, abort. */
 static bool take_name(parser *p, view *out)
 {
     const char *from = p->cur;
-    if (p->cur == p->end || !is_name_start(*p->cur)) return fail(p, "name expected");
+    if (p->cur == p->end || !is_name_start(*p->cur)) return false;
     while (p->cur < p->end && is_name_char(*p->cur)) ++p->cur;
     *out = (view){ from, (size_t)(p->cur - from) };
     return true;
@@ -315,7 +407,7 @@ static bool at_markup(const parser *p)
 static dom_node *new_node(parser *p, dom_node *parent, dom_kind kind)
 {
     dom_node *n = calloc(1, sizeof *n);
-    if (!n) { fail(p, "out of memory"); return nullptr; }
+    if (!n) { fail(p, HTML_ERR_OUT_OF_MEMORY); return nullptr; }
     n->kind = kind;
     if (parent) dom_append(parent, n);
     return n;
@@ -331,7 +423,7 @@ static bool dom_decode(parser *p, view raw, dbj_str_slice *out, char **owned)
     if (raw.len == 0 || !memchr(raw.ptr, '&', raw.len)) return true;
 
     char *buf = malloc(raw.len);           /* decoded text is never longer than raw */
-    if (!buf) return fail(p, "out of memory");
+    if (!buf) return fail(p, HTML_ERR_OUT_OF_MEMORY);
 
     size_t n = 0;
     for (const char *s = raw.ptr, *end = raw.ptr + raw.len; s < end;) {
@@ -359,50 +451,62 @@ static bool dom_text(parser *p, dom_node *open, view raw, bool decoded)
 }
 
 /* Whitespace-only text is kept as a node: the space in <b>a</b> <i>b</i> is visible.
-   So the first child of <ul> is usually text, not <li>. Check 'kind'. */
+   So the first child of <ul> is usually text, not <li>. Check 'kind'.
+   Non-blank text with nothing open (before the root starts, or after it ends) is
+   folded away -- recovered, not an error, same as a real browser does. */
 static bool dom_take_text(parser *p, dom_node *open)
 {
     const char *from  = p->cur;
     bool        blank = true;
     for (; p->cur < p->end && !at_markup(p); ++p->cur) blank = blank && is_space(*p->cur);
-    if (open)  return dom_text(p, open, (view){ from, (size_t)(p->cur - from) }, true);
-    if (blank) return true;
-    p->cur = from;
-    return fail(p, "text outside the root element");
+    if (open) return dom_text(p, open, (view){ from, (size_t)(p->cur - from) }, true);
+    if (!blank) recover(p, HTML_ERR_TEXT_OUTSIDE_ROOT);
+    return true;
 }
 
 /* name | name=value | name='value' | name="value"
-   <input disabled> gives an empty value: test that the attribute exists, not its value. */
+   <input disabled> gives an empty value: test that the attribute exists, not its value.
+   A later duplicate of an already-seen name is parsed (to stay in sync with the source)
+   but then discarded -- the first occurrence wins, same as a real browser. */
 static bool dom_attrs(parser *p, dom_node *n)
 {
     for (dom_attr **tail = &n->element.attrs;;) {
         skip_space(p);
-        if (p->cur == p->end) return fail(p, "tag not closed");
+        if (p->cur == p->end) { recover(p, HTML_ERR_TAG_UNCLOSED); return true; }
         if (*p->cur == '>' || *p->cur == '/') return true;
 
         const char *from = p->cur;
         while (p->cur < p->end && !is_space(*p->cur) && !strchr("=/>\"'<", *p->cur)) ++p->cur;
         view name = { from, (size_t)(p->cur - from) }, raw = { "", 0 };
-        if (!name.len) return fail(p, "attribute name expected");
+        if (!name.len) { recover(p, HTML_ERR_ATTR_NAME_EXPECTED); ++p->cur; continue; }
+
+        bool duplicate = false;
         for (dom_attr *a = n->element.attrs; a; a = a->next)
-            if (same_name(to_view(a->name), name)) return fail(p, "duplicate attribute");
+            if (same_name(to_view(a->name), name)) { duplicate = true; break; }
+        if (duplicate) recover(p, HTML_ERR_DUPLICATE_ATTRIBUTE);
 
         skip_space(p);
         if (accept(p, "=")) {
             skip_space(p);
             const char *quote = accept(p, "\"") ? "\"" : accept(p, "'") ? "'" : nullptr;
             if (quote) {
-                if (!take_until(p, quote, &raw)) return fail(p, "attribute value not closed");
+                if (!take_until(p, quote, &raw)) {
+                    recover(p, HTML_ERR_ATTR_VALUE_UNCLOSED);
+                    raw = (view){ p->cur, (size_t)(p->end - p->cur) };
+                    p->cur = p->end;
+                }
             } else {
                 from = p->cur;
                 while (p->cur < p->end && !is_space(*p->cur) && *p->cur != '>') ++p->cur;
                 raw = (view){ from, (size_t)(p->cur - from) };
-                if (!raw.len) return fail(p, "attribute value expected");
+                if (!raw.len) recover(p, HTML_ERR_ATTR_VALUE_EXPECTED); /* raw stays "": attr="" */
             }
         }
 
+        if (duplicate) continue;
+
         dom_attr *a = calloc(1, sizeof *a);
-        if (!a) return fail(p, "out of memory");
+        if (!a) return fail(p, HTML_ERR_OUT_OF_MEMORY);
         *tail = a;                         /* linked first, so dom_free() always finds it */
         tail  = &a->next;
         a->name = to_slice(name);
@@ -410,11 +514,13 @@ static bool dom_attrs(parser *p, dom_node *n)
     }
 }
 
-/* script, style, title, textarea: only text up to their own closing tag */
+/* script, style, title, textarea: only text up to their own closing tag. EOF before
+   that closing tag arrives implicitly closes it there, same as a real browser. */
 static bool dom_raw(parser *p, dom_node *n, bool decoded)
 {
     view name = to_view(n->element.name);
-    for (const char *from = p->cur; p->cur < p->end; ++p->cur) {
+    const char *from = p->cur;
+    for (; p->cur < p->end; ++p->cur) {
         const char *at = p->cur;
         if (!accept(p, "</")) continue;
         if ((size_t)(p->end - p->cur) >= name.len && same_name((view){ p->cur, name.len }, name)) {
@@ -424,12 +530,13 @@ static bool dom_raw(parser *p, dom_node *n, bool decoded)
         }
         p->cur = at;
     }
-    return fail(p, "script, style, title or textarea not closed");
+    recover(p, HTML_ERR_RAWTEXT_UNCLOSED);
+    return dom_text(p, n, (view){ from, (size_t)(p->cur - from) }, decoded);
 }
 
 dom_result dom_parse(size_t len, const char src[static len])
 {
-    parser    p    = { src, src, src + len, nullptr };
+    parser    p    = { src, src, src + len, HTML_ERR_NONE };
     dom_node *root = nullptr, *open = nullptr;   /* open: innermost unclosed element */
     view      v;
 
@@ -439,21 +546,35 @@ dom_result dom_parse(size_t len, const char src[static len])
         if (!at_markup(&p)) { dom_take_text(&p, open); continue; }
 
         if (accept(&p, "<!--")) {
-            if (!take_until(&p, "-->", &v)) fail(&p, "comment not closed");
+            if (!take_until(&p, "-->", &v)) { recover(&p, HTML_ERR_COMMENT_UNCLOSED); p.cur = p.end; }
         }
         else if (accept(&p, "<?")) {
-            if (!take_until(&p, ">", &v)) fail(&p, "'<?' not closed");
+            if (!take_until(&p, ">", &v)) { recover(&p, HTML_ERR_PI_UNCLOSED); p.cur = p.end; }
         }
         else if (accept(&p, "<!")) {
-            if (!take_until(&p, ">", &v)) fail(&p, "'<!' not closed");
-            else if (v.len < 7 || !html_is((view){ v.ptr, 7 }, "doctype")) fail(&p, "only <!DOCTYPE> expected");
+            if (!take_until(&p, ">", &v)) { recover(&p, HTML_ERR_BANG_UNCLOSED); p.cur = p.end; }
+            else if (v.len < 7 || !html_is((view){ v.ptr, 7 }, "doctype")) recover(&p, HTML_ERR_UNKNOWN_BANG);
         }
         else if (accept(&p, "</")) {
-            if (!open) { fail(&p, "closing tag without opening tag"); break; }
-            if (!take_name(&p, &v)) break;
-            if (!same_name(v, to_view(open->element.name))) { fail(&p, "closing tag does not match"); break; }
+            if (!open) { recover(&p, HTML_ERR_CLOSE_WITHOUT_OPEN); skip_to_tag_end(&p); continue; }
+            if (!take_name(&p, &v)) { recover(&p, HTML_ERR_NAME_EXPECTED); skip_to_tag_end(&p); continue; }
+
+            if (!same_name(v, to_view(open->element.name))) {
+                recover(&p, HTML_ERR_CLOSE_MISMATCH);
+                /* 'open's own parent chain is already the stack of currently-open
+                   elements, innermost first -- no separate stack to maintain. */
+                dom_node *target = open->parent;
+                while (target && !same_name(to_view(target->element.name), v)) target = target->parent;
+                if (!target) { skip_to_tag_end(&p); continue; } /* matches nothing open: ignore it */
+
+                /* implicitly close every element from 'open' up to, but not
+                   including, 'target' -- the shared code below closes 'target' itself */
+                for (dom_node *node = open; node != target; node = node->parent)
+                    node->element.outer = slice_make((size_t)(p.cur - slice_ptr(node->element.outer)), slice_ptr(node->element.outer));
+                open = target;
+            }
             skip_space(&p);
-            if (!accept(&p, ">")) { fail(&p, "'>' expected"); break; }
+            if (!accept(&p, ">")) { recover(&p, HTML_ERR_GT_EXPECTED); skip_to_tag_end(&p); }
             /* open->element.outer.ptr still holds the opening '<' stashed below;
                now that the matching close has been consumed, its length is known too. */
             open->element.outer = slice_make((size_t)(p.cur - slice_ptr(open->element.outer)), slice_ptr(open->element.outer));
@@ -462,8 +583,8 @@ dom_result dom_parse(size_t len, const char src[static len])
         else {
             const char *tagStart = p.cur;  /* '<' */
             ++p.cur;
-            if (!open && root) { fail(&p, "second root element"); break; }
-            if (!take_name(&p, &v)) break;
+            if (!open && root) { recover(&p, HTML_ERR_SECOND_ROOT); p.cur = p.end; continue; }
+            if (!take_name(&p, &v)) { fail(&p, HTML_ERR_NAME_EXPECTED); break; } /* unreachable: at_markup() already checked */
             dom_node *n = new_node(&p, open, DOM_ELEMENT);
             if (!n) break;
             if (!root) root = n;
@@ -473,7 +594,7 @@ dom_result dom_parse(size_t len, const char src[static len])
             if (!dom_attrs(&p, n)) break;
             /* <br/>, and <path/> in inline SVG. A browser treats <div/> as open, here it is closed. */
             if (accept(&p, "/>")) { n->element.outer = slice_make((size_t)(p.cur - tagStart), tagStart); continue; }
-            if (!accept(&p, ">")) { fail(&p, "'>' expected"); break; }
+            if (!accept(&p, ">")) { recover(&p, HTML_ERR_GT_EXPECTED); skip_to_tag_end(&p); }
             if (is_void(v)) { n->element.outer = slice_make((size_t)(p.cur - tagStart), tagStart); continue; }
 
             /* HTML ignores one newline right after these two tags */
@@ -493,15 +614,17 @@ dom_result dom_parse(size_t len, const char src[static len])
             }
         }
     }
-    if (open)  fail(&p, "element not closed");
-    if (!root) fail(&p, "no root element");
+    if (open) {
+        recover(&p, HTML_ERR_ELEMENT_UNCLOSED);
+        for (dom_node *node = open; node; node = node->parent)
+            node->element.outer = slice_make((size_t)(p.cur - slice_ptr(node->element.outer)), slice_ptr(node->element.outer));
+    }
+    if (!root) fail(&p, HTML_ERR_NO_ROOT);
     if (!p.error) return DBJ_RESULT_OK(Dom, root);
 
     dom_free(root);
-    size_t line = 1;
-    for (const char *at = p.beg; at < p.cur; ++at) line += *at == '\n';
     char msg[96];
-    snprintf(msg, sizeof msg, "line %zu: %s", line, p.error);
+    snprintf(msg, sizeof msg, "line %zu: %s", lineAt(&p), errorMessage(p.error));
     const char *msg_text = msg;    /* decayed to a pointer: msg_ ? msg_ : "" in the macro below then tests a value, not an array address */
 
     dom_result result;
