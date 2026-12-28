@@ -71,7 +71,7 @@ own declared typeface, compounding across a long page.
 ## Architecture
 
 Not yet drawn. When this moves to `doing`, add a drawio diagram here (same convention as
-[allocator_choice.md](allocator_choice.md)'s) showing: a page's style sheet parsed for `@font-face`
+[../allocator_choice.md](../allocator_choice.md)'s) showing: a page's style sheet parsed for `@font-face`
 rules into a family-to-src table; a loader fetching and decoding the first loadable `src`
 per family, the same way `pictures.c` fetches and decodes images; `font-family` lookup
 checking that table before the bundled Poppins/Ubuntu match.
@@ -79,7 +79,7 @@ checking that table before the bundled Poppins/Ubuntu match.
 Three pieces, each an extension of a mechanism this codebase already has:
 
 - **Parsing**: `CSS/parser.c` gains an `@font-face` case alongside its existing `@media`
-  handling (see [the_pipeline/the_pipeline.md](the_pipeline/the_pipeline.md), [css_media/css_media.md](css_media/css_media.md)), producing a small per-page table of
+  handling (see [../the_pipeline/the_pipeline.md](../the_pipeline/the_pipeline.md), [../css_media/css_media.md](../css_media/css_media.md)), producing a small per-page table of
   `{family name, src list}` instead of a DOM/layout node.
 - **Fetching and decoding**: a loader shaped like `browser/pictures.c`'s `PictureLoad` --
   one thread, `fetchUrlSyncBinary()` per family (the same call `fetchPicture()` already
@@ -122,13 +122,16 @@ it mid-change.
   the same shape `render_images` already costs per distinct picture, including the same
   per-tab cancellation path `pictures.c` already has for in-flight loads.
 - Each loaded `TTF_Font` and the font-file bytes behind it live in the same TLSF pool as
-  everything else on the page -- see [allocator_choice.md](allocator_choice.md) -- so a page with many
+  everything else on the page -- see [../allocator_choice.md](../allocator_choice.md) -- so a page with many
   heavy font files competes with DOM/layout/pictures for the same small heap.
 - Until the WOFF2 question (above) is settled and acted on, any page whose loadable `src`
   entries are all WOFF2 still falls back to today's bundled Poppins/Ubuntu match --
   `render_fonts = true` buys nothing on such a page yet.
 - No existing `src/` call site changes until this is implemented: today's bundled-only
   behavior, described in Context, stays exactly as it is while this AADR's status is `tbd`.
+- [system_font_matching.md](system_font_matching.md) changes the same lookup site (a plain
+  `font-family: Arial, sans-serif` with no `@font-face` in sight) -- the two cannot be
+  decided independently; see that AADR's "Relation to @font-face support".
 
 ---
 
