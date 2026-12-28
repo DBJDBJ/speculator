@@ -64,6 +64,9 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
         tab->stylenodes = load->page.stylenodes;
         tab->titleSurface = load->page.titleSurface;
         tab->MAXHEIGHT = load->page.MAXHEIGHT;
+        /* DOM nodes above point their FontFamily.systemFontPath straight into this --
+           load->page is about to be freed, so it has to move, not just be read from. */
+        tab->fontCache = load->page.fontCache;
         tab->load = nullptr;
         tab->state = TAB_READY;
         startPictures(tab);
