@@ -2,6 +2,14 @@
 version: 0.1
 author: dbj@dbj.org
 description: Background reading for the fonts_solution.md AADR -- not an AADR of its own
+statuses:
+# tbd == To Be Decided
+  - tbd
+  - doing
+  - done
+# "not started", or "skip it for now"
+  - none
+status: none
 ---
 
 # @font-face support
