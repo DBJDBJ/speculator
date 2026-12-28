@@ -3,7 +3,9 @@
 A single portable file combining every memory note from this project's
 memory folder (`/home/dbjdbj/.claude/projects/-home-dbjdbj-REPOS-DBJDBJ-speculator/memory/`),
 for carrying to another machine. The individual files there remain the
-source of truth; this is a snapshot taken 2026-12-26.
+source of truth; this snapshot was taken 2026-12-26 and reconciled
+2026-12-28 (two stale entries below — AADR folder convention, release
+builds — updated to match; see each section's note).
 
 ---
 
@@ -172,19 +174,37 @@ DBJ decided the shape of the gradual `corelib/` adoption into speculator's `src/
 
 **Why:** on an earlier task the implementation was verified against this same document's own since-deleted "Implementation steps"/"Done when" sections instead of against "Decision and reason" itself, missed that the actual ini keys/bounds/error-behavior didn't match, and wrongly called the AADR satisfied.
 
-**How to apply:** when starting a new AADR under `architecture/feasible/`, copy this shape. When implementing or reviewing one, diff the code specifically against "Decision and reason", never against a checklist elsewhere in the same file. (Each AADR topic now also gets its own subfolder, e.g. `architecture/feasible/html_element/html_element.md`, `architecture/feasible/wire_to_pixels_pipeline/wire_to_pixels_pipeline.md` — established 2026-12-26.)
+**How to apply:** when starting a new AADR under `architecture/feasible/application/`, copy this shape. When implementing or reviewing one, diff the code specifically against "Decision and reason", never against a checklist elsewhere in the same file. (Each AADR topic gets its own subfolder, e.g. `architecture/feasible/application/html_element/html_element.md`.)
+
+*Reconciled 2026-12-28: the subfolder convention above was established 2026-12-26 directly under `architecture/feasible/`. On 2026-12-28 the user had the whole tree reorganized by DBJ Taxonomy abstraction level — `architecture/feasible/concepts/` (CADR), `architecture/feasible/logic/` (LADR), `architecture/feasible/application/` (AADR — everything that used to sit directly under `feasible/`) — so every AADR path above gained an `application/` segment. See `architecture_taxonomy_folders.md` in the memory folder for the full new convention, including the two new doc types this introduced: CADR (Conceptual, e.g. `concepts/ui_text_concept.md`) and the pre-existing LADR (Logical, `logic/the_pipeline/the_pipeline.md`) now has a matching home.*
 
 ---
 
-## No release builds (feedback)
+## No release builds — restriction lifted (feedback)
 
-*Source: speculator_no_release_builds.md — last modified 2026-12-26*
+*Source: speculator_no_release_builds.md — last modified 2026-12-28 (originally 2026-12-26)*
 
-Don't build or run release versions of Speculator (`BUILD=release`, producing `bin/speculator`) until the user explicitly lifts this.
+**Reconciled 2026-12-28: this restriction no longer applies.** The user has since explicitly asked for release builds (`BUILD=release`, producing `bin/speculator`) multiple times, had them built, run, and screenshot-verified repeatedly, and reconfirmed the home-page/copyright config in that build. No standing restriction remains.
 
-**Why:** user said "dont build release versions until further notice" — standing instruction, not tied to one task.
+**How to apply now:** `BUILD=release` is fine to pass to `make` in this repo when asked. Debug (`BUILD ?= debug`, producing `bin/speculator_dbg`) is still the Makefile's default and still the right choice absent a specific reason to want the release binary — this part hasn't changed.
 
-**How to apply:** default to the debug build, which is already the Makefile's default (`BUILD ?= debug`), producing `bin/speculator_dbg`. Plain `make`, `make run`, or `make BUILD=debug run` are all fine. Don't pass `BUILD=release` to any `make` invocation in this repo until the user says the restriction is lifted.
+---
+
+## Since this export was taken (2026-12-26 → 2026-12-28)
+
+Work the individual memory files don't yet carry a dedicated note for, for context carried to another machine:
+
+- Fixed a corrupted git loose object (empty 0-byte files under `.git/objects/`, caused by an earlier crash) by deleting the empty copies and `git fetch origin develop` to re-pull valid ones from origin.
+- Fixed a `<noscript>` rendering bug: `src/HTML/parser.c`'s `collectStylesheet()` had a backwards guard skipping `<style>`/`<link>` *inside* `<noscript>` — wrong for a browser that never executes JS, so legitimate fallback stylesheets (bbc.com's hero/lead images) were being skipped, rendering as unfilled gray boxes.
+- Fixed a flex-shrink overlap bug (`src/HTML/flex_layout.c`): added `shrinkFloor()`, using the existing intrinsic `item->measuredWidth` (from `measureWidth()`, an `INFINITY`-width `layoutItem()` pass that doesn't clobber style) as a floor under flex-shrink math in `flexLine()` — fixes bbc.com's "Recommended Audio" card row, where episode titles visually overlapped between adjacent cards. General fix (not bbc.com-specific), explicitly not ad-blocking (per user: "gray area box instead of advertisement is perfectly ok"). This is the cheap/bounded mitigation; true CSS-spec min-content measurement is deferred to the C23 refactor.
+- Moved the copyright string out of `bin/speculator.ini`/`DbjConfig` into a build-time `constexpr char SPECULATOR_COPYRIGHT[] = "dbj@dbj.org";` in `include/utils/dbj_config.h` — same pattern as `SPECULATOR_SEMVER_STR`. (C23 note: `constexpr char *X = "literal";` is invalid — "constexpr pointer initializer is not null" — must use the array form.)
+- `bin/speculator.ini`: home page set to `https://bbc.com` (user: "leave bbc.com as a home page" — confirmed standing).
+- Investigated a suspected memory leak (via the TLSF heap-usage stats already shown in the status bar) after repeated navigations threw "Could not connect" errors — found no leak (heap usage stayed flat across reloads/navigations). The connection errors were real network dropouts, not a code bug (user: "networj has dropouts, it is not you").
+- Logged two new AADRs under what's now `architecture/feasible/application/fonts_solution/`: `font_face_support.md` (status `tbd` — parsing `@font-face`, fetching font files like images, gated by a new `render_fonts` ini key; open question: SDL_ttf/FreeType can't read WOFF2, and most modern sites serve `.woff2` first) and `system_font_matching.md` (status `doing` — resolving CSS font-family against installed system fonts via fontconfig's `FcFontMatch()`, bundled Poppins/Ubuntu kept as last-resort fallback). Both explicitly note the bundled `assets/` fonts are staying regardless: Speculator's own chrome (address bar, tabs, status bar, settings, context menu) renders via `poppins_regular`/`poppins_bold` loaded directly in `initRenderer()`, a code path neither AADR touches, and a fontconfig match is machine-dependent, so a deterministic test fixture needs a font immune to that.
+- Added a new document type, CADR (Conceptual Architecture Decision Record), distinct from AADR/LADR: `architecture/feasible/concepts/ui_text_concept.md` — short, plain-language, decides that Speculator's own UI text always renders via its own bundled TTF (Poppins), never a raster font and never whatever the OS happens to have, independent of whatever `system_font_matching.md` eventually decides for *page* text.
+- Reorganized the whole `architecture/feasible/` tree by DBJ Taxonomy abstraction level: `concepts/` (the new CADR), `logic/` (the existing LADR, `the_pipeline/`), `application/` (everything else — all existing AADRs, moved via `git mv` to preserve history). Fixed every relative link broken by the move (verified via a one-off Python link-checker: 0 broken links across 109 local markdown links). `README.md` and `CLAUDE.md` updated to match.
+
+See the top of this file's reconciliation note, and `architecture_taxonomy_folders.md` in the live memory folder, for the folder-convention specifics.
 
 ---
 
