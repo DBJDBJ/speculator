@@ -1,4 +1,4 @@
-#include "HTML/layout.h"
+#include "HTML/formatting.h"
 #include "HTML/dom_node.h"
 #include "browser/tabs.h"
 #include "utils/dbj_browser_log.h"
@@ -141,6 +141,7 @@ void layoutPage(Tab *tab)
 
     double width = 0, height = 0;
     BFCLayout(tab->LAYOUT, 0, 0, &width, &height, 0, 0);
+    translateBoxes(tab->LAYOUT);
     tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
 }
 

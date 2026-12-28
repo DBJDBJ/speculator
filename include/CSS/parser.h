@@ -195,6 +195,8 @@ typedef struct Styles
     CSSLength flexBasis;
     FontFamily fontFamily;
     Position position;
+    CSSLength translateX; /* transform: a percentage is of the box itself */
+    CSSLength translateY;
     bool hidden;
     bool underline;
     CSSLength underlineOffset; /* below the baseline; auto: where the font says */

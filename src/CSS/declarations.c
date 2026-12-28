@@ -371,6 +371,43 @@ static bool applyBorder(dom_node *tag, const char *key, const char *value)
     return true;
 }
 
+/* transform: only the functions that move a box are applied; any other is skipped. */
+static void applyTransform(Styles *style, const char *value)
+{
+    style->translateX = style->translateY = makeCSSLength(0, CSS_PX);
+    while (*(value += strspn(value, " \t\r\n")))
+    {
+        const char *end = css_value_part_end(value);
+        size_t nameLength = strcspn(value, "(");
+        const char *at = value + nameLength + 1;
+        bool both = (nameLength == 9 && !strncasecmp(value, "translate", 9)) ||
+                    (nameLength == 11 && !strncasecmp(value, "translate3d", 11));
+        bool onlyX = nameLength == 10 && !strncasecmp(value, "translateX", 10);
+        bool onlyY = nameLength == 10 && !strncasecmp(value, "translateY", 10);
+        value = end;
+
+        for (int axis = onlyY; at < end && (both || onlyX || onlyY) && axis < (both ? 2 : onlyY + 1); axis++)
+        {
+            char part[cssValueSize]; /* longer than value, which is shorter than cssValueSize */
+            size_t len = 0;
+            at += strspn(at, " \t\r\n");
+            for (int depth = 0; at < end && (depth || (*at != ',' && *at != ')')); at++)
+            {
+                depth += (*at == '(') - (*at == ')');
+                part[len++] = *at;
+            }
+            at++;
+            while (len && isspace((unsigned char)part[len - 1]))
+                len--;
+            part[len] = '\0';
+
+            CSSLength length;
+            if (css_length_read(part, &length) && !cssLengthIsAuto(length))
+                *(axis ? &style->translateY : &style->translateX) = length;
+        }
+    }
+}
+
 static void applyDeclaration(dom_node *tag, const char *key, char *value)
 {
     key = physicalName(key);
@@ -382,6 +419,11 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
 
     if (applyBorder(tag, key, value))
         return;
+    if (!strcasecmp(key, "transform"))
+    {
+        applyTransform(&tag->style, value);
+        return;
+    }
 
     CSSLength length;
     if (!css_length_read(value, &length))

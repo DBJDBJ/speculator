@@ -407,6 +407,22 @@ void moveLayout(LayoutNode *node, double byX, double byY)
         moveLayout(child, byX, byY);
 }
 
+void translateBoxes(LayoutNode *node)
+{
+    for (; node; node = node->next)
+    {
+        translateBoxes(node->child);
+        if (node->type != LAYOUT_BOX)
+            continue;
+        const Styles *style = &node->tag->style;
+        double fontSize = tagFontSizePx(node->tag);
+        double byX = cssLengthToPixels(style->translateX, node->layout.w, WINDOW_W, WINDOW_H, fontSize, 16);
+        double byY = cssLengthToPixels(style->translateY, node->layout.h, WINDOW_W, WINDOW_H, fontSize, 16);
+        if (byX != 0 || byY != 0)
+            moveLayout(node, byX, byY);
+    }
+}
+
 /* text-align is set on the element around the run. */
 static void applyTextAlign(LayoutNode *run)
 {

@@ -33,6 +33,8 @@ double IFCLayout(LayoutNode *run, double available);
 void layoutInlineBox(LayoutNode *node);
 /* Moves an already laid out node with everything in it. */
 void moveLayout(LayoutNode *node, double byX, double byY);
+/* Moves what transform moves, once everything else is in its place. */
+void translateBoxes(LayoutNode *node);
 /* Lays out the content of root, whose layout.x, .y and .w are already set. With fitContent
    layout.w is not known yet, and is set here. Returns the content's height. */
 double FlexLayout(LayoutNode *root, int fitContent);
