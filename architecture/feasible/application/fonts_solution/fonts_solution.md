@@ -71,9 +71,11 @@ Plain text, since this is the part that was not written down anywhere before. Do
   `"Arial"` lookup returned the exact same cached pointer rather than asking fontconfig
   again, and a nonsense family name still resolved to fontconfig's own best guess rather
   than crashing or returning nothing. The debug build itself (`make`) compiles clean with
-  this wired in; launching it to see a real page render through it is still open -- this
-  session's sandbox has a standing false-positive block on running the binary at all (its
-  startup log line embeds the project's own long-public `dbj@dbj.org` copyright string).
+  this wired in. The sandbox block on launching the binary noted here turned out to be
+  intermittent, not standing: `bin/speculator_dbg` launched clean and rendered `bbc.com`
+  -- a page that leans on system-font matching throughout -- correctly through several
+  screens of scrolling, with `speculator.log` free of errors. Full results in
+  [font_solution_test_results.md](font_solution_test_results.md).
 
 ## How steps 2-3 work
 
