@@ -1,17 +1,7 @@
 ---
 version: 0.1
 author: dbj@dbj.org
-description: Application Architecture Decision Record
-statuses:
-# tbd == To Be Decided
-  - tbd
-  - doing
-  - done
-# "not started", or "skip it for now"
-  - none
-# This AADR
-status: tbd
-uid: 2026-12-28-font-face-support
+description: Background reading for the fonts_solution.md AADR -- not an AADR of its own
 ---
 
 # @font-face support
@@ -21,7 +11,6 @@ uid: 2026-12-28-font-face-support
   - [Context](#context)
   - [Architecture](#architecture)
   - [Font formats this can actually load](#font-formats-this-can-actually-load)
-  - [Roadmap](#roadmap)
   - [Consequences](#consequences)
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
@@ -29,7 +18,10 @@ uid: 2026-12-28-font-face-support
 
 **Caveat Emptor**
 
-This is an AADR, it is meant to be decided and adopted, not shelved. If it is not `done` yet, so it has not been decided. Folder `architecture/feasible/` holds AADRs while they are weighed against requirements and against other directions before application changes. Do not implement straight from this doc while its status is `tbd`; wait for it to `done` first.
+This is not an AADR. The decision and the step-by-step roadmap for fonts live in
+[fonts_solution.md](fonts_solution.md); this document is only the background detail behind
+some of its steps (the `@font-face`-specific ones). Read it for the reasoning, not for a
+status or a roadmap of its own.
 
 ## Decision and reason
 
@@ -102,20 +94,6 @@ case works) or accept the bundled fallback for any page offering only WOFF2 is a
 question this AADR does not resolve -- note it before implementation starts, do not guess at
 it mid-change.
 
-## Roadmap
-
-1. Parse `@font-face` (family name, `src` list with `format()` hints) into a per-page table;
-   no fetch yet.
-2. Fetch the first entry in a `src` list that is a format FreeType can read today
-   (`.ttf`/`.otf`, and plain `.woff` if the linked FreeType build supports it); decode via
-   `TTF_OpenFontRW()`; register under the declared family name.
-3. Extend `readFontFamily()`'s lookup to consult that table before the bundled names.
-4. Decide the WOFF2 question above, once it is clear how much real-page fidelity is lost
-   without it.
-5. Multiple weights/styles per family (`font-weight`/`font-style` in the same `@font-face`
-   rule, or several rules sharing a family name) stay out of scope until a single weight
-   works end to end.
-
 ## Consequences
 
 - A page with several distinct custom families costs one fetch and one decode per family,
@@ -128,10 +106,11 @@ it mid-change.
   entries are all WOFF2 still falls back to today's bundled Poppins/Ubuntu match --
   `render_fonts = true` buys nothing on such a page yet.
 - No existing `src/` call site changes until this is implemented: today's bundled-only
-  behavior, described in Context, stays exactly as it is while this AADR's status is `tbd`.
+  behavior, described in Context, stays exactly as it is until [fonts_solution.md](fonts_solution.md)'s steps
+  for this actually run.
 - [system_font_matching.md](system_font_matching.md) changes the same lookup site (a plain
   `font-family: Arial, sans-serif` with no `@font-face` in sight) -- the two cannot be
-  decided independently; see that AADR's "Relation to @font-face support".
+  decided independently; [fonts_solution.md](fonts_solution.md)'s table already orders them together.
 
 ---
 

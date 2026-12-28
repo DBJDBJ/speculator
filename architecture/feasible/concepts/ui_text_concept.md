@@ -52,7 +52,7 @@ UI text needs letters drawn on screen, and there is more than one way to do that
 `assets/`, opens them once on startup, and every piece of UI text is drawn from those --
 never a raster picture, never whatever font happens to be on the machine. This never
 changes, no matter what a web page's own CSS asks for, and no matter what
-[system_font_matching.md](../application/fonts_solution/system_font_matching.md) decides for *page* text.
+[fonts_solution.md](../application/fonts_solution/fonts_solution.md) decides for *page* text.
 
 ---
 

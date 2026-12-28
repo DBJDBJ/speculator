@@ -1,17 +1,7 @@
 ---
 version: 0.1
 author: dbj@dbj.org
-description: Application Architecture Decision Record
-statuses:
-# tbd == To Be Decided
-  - tbd
-  - doing
-  - done
-# "not started", or "skip it for now"
-  - none
-# This AADR
-status: doing
-uid: 2026-12-28-system-font-matching
+description: Background reading for the fonts_solution.md AADR -- not an AADR of its own
 ---
 
 # System font matching
@@ -21,11 +11,15 @@ uid: 2026-12-28-system-font-matching
   - [Context](#context)
   - [Architecture](#architecture)
   - [Relation to @font-face support](#relation-to-font-face-support)
-  - [Roadmap](#roadmap)
   - [Consequences](#consequences)
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
 > Diagramming tool to be used: drawio
+
+**Not an AADR.** The decision and the step-by-step roadmap for fonts live in
+[fonts_solution.md](fonts_solution.md); this document is only the background detail behind
+some of its steps (the system-font-matching ones). Read it for the reasoning, not for a
+status or a roadmap of its own.
 
 ## Decision and reason
 
@@ -37,10 +31,10 @@ file path for whatever the system considers the best match (on a typical Linux b
 DejaVu Sans, Liberation Sans/Serif/Mono, Noto, the Ubuntu font, depending what is
 installed); that path is opened with `TTF_OpenFont()` exactly as the two bundled fonts are
 today. The two bundled fonts (Poppins, Ubuntu) stay as the last-resort fallback for a
-machine with no fontconfig, or no match at all -- and stay bundled regardless of this AADR,
-for two reasons unrelated to that fallback role: Speculator's own chrome (address bar, tab
+machine with no fontconfig, or no match at all -- and stay bundled regardless of this, for
+two reasons unrelated to that fallback role: Speculator's own chrome (address bar, tab
 bar, status bar, settings, context menu) renders with `poppins_regular`/`poppins_bold`
-directly, a code path this AADR never touches; and a fontconfig match depends on what is
+directly, a code path this never touches; and a fontconfig match depends on what is
 installed on the machine running Speculator, so a deterministic test fixture -- one whose
 rendered output does not depend on the test machine's installed fonts -- needs a font that
 is never subject to that matching, which only a bundled one can guarantee.
@@ -92,27 +86,10 @@ time. Proposed precedence, most specific first: a page's own `@font-face`-regist
 the bundled Poppins/Ubuntu hard fallback, which never fails, as the guaranteed floor under
 both.
 
-Open question this AADR does not resolve: whether fontconfig matching defaults to on, given
-its cost is CPU/disk only, no network, unlike `@font-face`'s fetch -- or whether it stays
-behind an opt-in `speculator.ini` key for consistency with `render_images`/the proposed
-`render_fonts`. Decide this once both AADRs are ready to move past `tbd` together, not for
-one in isolation.
-
-## Roadmap
-
-1. **Done.** Link `fontconfig`, confirm `FcInit()` succeeds, confirm `FcFontMatch()` returns a
-   usable file path for the CSS generic keywords first (`sans-serif`, `serif`, `monospace`) --
-   smallest possible slice, no enum change yet. `libfontconfig-dev`/`-lfontconfig` added to the
-   Makefile and the Quick-start `apt install` line; `src/CSS/system_fonts.c` (new,
-   `include/CSS/system_fonts.h`) calls `FcInit()`/`FcFontMatch()` for the three generic
-   keywords and logs each resolved file path (or a warning) once at startup, from `main()`.
-   `FontFamily`/`readFontFamily()` untouched, as planned for this step.
-2. Extend `readFontFamily()`'s result type past the closed enum to carry either a bundled
-   enum value or a resolved file path, and open the latter through `TTF_OpenFont()`, cached
-   per distinct family per page.
-3. Match named fonts (`Arial`, `Helvetica`, `Segoe UI`, ...), not only the generic keywords.
-4. Settle the default-on-or-off question above, together with
-   [font_face_support.md](font_face_support.md)'s precedence and defaults, before either moves past `tbd`.
+Open question [fonts_solution.md](fonts_solution.md) does not resolve yet: whether fontconfig
+matching defaults to on, given its cost is CPU/disk only, no network, unlike `@font-face`'s
+fetch -- or whether it stays behind an opt-in `speculator.ini` key for consistency with
+`render_images`/the proposed `render_fonts`. See that table's step 7.
 
 ## Consequences
 
@@ -128,8 +105,9 @@ one in isolation.
 - Each resolved `TTF_Font*` lives in the same TLSF pool as everything else a page loads --
   see [../allocator_choice.md](../allocator_choice.md) -- same accounting concern as
   [font_face_support.md](font_face_support.md)'s Consequences already note for its own loaded fonts.
-- No existing `src/` call site has changed yet: today's bundled-only behavior, described in
-  Context, stays exactly as it is until this AADR's Roadmap is actually carried out.
+- No existing `src/` call site has changed yet beyond [fonts_solution.md](fonts_solution.md)'s step 1
+  (the fontconfig startup probe): today's bundled-only font-rendering behavior, described in
+  Context, stays exactly as it is until that table's later steps actually run.
 
 ---
 

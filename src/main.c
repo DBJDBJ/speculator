@@ -77,7 +77,7 @@ int main(int argc, char *argv[static argc + 1])
             SPECULATOR_SEMVER_STR, SPECULATOR_COPYRIGHT, availableRamMegabytes, heapMegabytes,
             dbj_alloc_name());
 
-    // architecture/feasible/application/fonts_solution/system_font_matching.md, roadmap step 1.
+    // architecture/feasible/application/fonts_solution/fonts_solution.md, step 1.
     logSystemFontProbe();
 
     srand(1000);

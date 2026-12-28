@@ -3,7 +3,7 @@
 
 /*
     system_fonts.h -- roadmap step 1 of
-    architecture/feasible/application/fonts_solution/system_font_matching.md:
+    architecture/feasible/application/fonts_solution/fonts_solution.md, step 1:
     confirm fontconfig links and that FcFontMatch() resolves the CSS generic
     keywords (sans-serif, serif, monospace) to a real file on this machine,
     logged once at startup.
