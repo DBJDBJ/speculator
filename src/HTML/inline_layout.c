@@ -174,7 +174,7 @@ static TTF_Font *openPageFont(const dom_node *tag, int scale)
     if (!dpi)
         return nullptr;
 
-    switch (tag->style.fontFamily)
+    switch (tag->style.fontFamily.tag)
     {
     case FONT_POPPINS:
         font = TTF_OpenFontDPI(weight < 450   ? "assets/Poppins/Poppins-Regular.ttf"
@@ -189,6 +189,12 @@ static TTF_Font *openPageFont(const dom_node *tag, int scale)
         font = TTF_OpenFontIndexDPI("assets/Ubuntu/Ubuntu[wdth,wght].ttf", point, instance << 16, dpi, dpi);
         break;
     }
+    case FONT_SYSTEM:
+        /* Whatever weight this one file actually is: no per-weight files to pick between,
+           unlike the two bundled fonts above -- a later step can ask TTF_SetFontStyle()
+           for synthetic bold instead of ignoring weight outright. */
+        font = TTF_OpenFontDPI(tag->style.fontFamily.systemFontPath, point, dpi, dpi);
+        break;
     }
     return font;
 }
@@ -210,7 +216,8 @@ void dropStaleTexts(dom_node *root)
         if (node->kind != DOM_TEXT || !node->text.rendered)
             continue;
         TextLook was = node->text.look, now = lookOf(node);
-        if (was.family == now.family && was.weight == now.weight && was.size == now.size && was.spacing == now.spacing &&
+        if (was.family.tag == now.family.tag && was.family.systemFontPath == now.family.systemFontPath &&
+            was.weight == now.weight && was.size == now.size && was.spacing == now.spacing &&
             was.color.r == now.color.r && was.color.g == now.color.g &&
             was.color.b == now.color.b && was.color.a == now.color.a)
             continue;
@@ -246,16 +253,20 @@ typedef struct { double above, below; } Extent;
    half above them and half below. */
 static Extent textExtent(const dom_node *tag)
 {
-    /* From the font files, as parts of the font size. */
+    /* From the font files, as parts of the font size. FONT_SYSTEM borrows Poppins' own
+       numbers as a placeholder: the real ones are not known until the matched file is
+       actually opened -- reading them from it (TTF_FontAscent()/TTF_FontDescent()) is
+       later work, not this step's; see fonts_solution.md. */
     static const struct { double ascent, descent, gap; } metrics[] = {
         [FONT_POPPINS] = {1.05, 0.35, 0.1},
-        [FONT_UBUNTU] = {0.932, 0.189, 0}};
+        [FONT_UBUNTU] = {0.932, 0.189, 0},
+        [FONT_SYSTEM] = {1.05, 0.35, 0.1}};
 
+    FontFamilyTag family = tag->style.fontFamily.tag;
     double size = CSSPX(tag, fontsize);
-    double ascent = round(metrics[tag->style.fontFamily].ascent * size);
-    double descent = round(metrics[tag->style.fontFamily].descent * size);
-    double normal = (metrics[tag->style.fontFamily].ascent + metrics[tag->style.fontFamily].descent +
-                     metrics[tag->style.fontFamily].gap) * size;
+    double ascent = round(metrics[family].ascent * size);
+    double descent = round(metrics[family].descent * size);
+    double normal = (metrics[family].ascent + metrics[family].descent + metrics[family].gap) * size;
     double height = CSS_NUMERIC(tag, lineheight) ? CSSPX(tag, lineheight)
                     : fmax(round(normal), ascent + descent);
     double above = ascent + (height - ascent - descent) / 2;

@@ -1,20 +1,22 @@
 #include "CSS/system_fonts.h"
+#include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
 
 #include <fontconfig/fontconfig.h>
 #include <dbj_defer.h>
 
 #include <stddef.h>
+#include <string.h>
+#include <strings.h>
 
-/* One CSS generic keyword, resolved through fontconfig, logged either way. */
-static void logGenericMatch(const char *generic)
+/* The file fontconfig considers the best match for name (NUL-terminated), copied into
+   path, or nullptr if FcNameParse()/FcFontMatch()/the match's own file path all fail, or
+   the resolved path does not fit path[0..pathSize). Caller already holds dbj_ttf_lock(). */
+static const char *resolveViaFontconfig(const char *name, char *path, size_t pathSize)
 {
-    FcPattern *query = FcNameParse((const FcChar8 *)generic);
+    FcPattern *query = FcNameParse((const FcChar8 *)name);
     if (!query)
-    {
-        DBJ_WARN_LOG("fontconfig: FcNameParse(\"%s\") failed", generic);
-        return;
-    }
+        return nullptr;
     defer { FcPatternDestroy(query); }
 
     FcConfigSubstitute(nullptr, query, FcMatchPattern);
@@ -23,17 +25,28 @@ static void logGenericMatch(const char *generic)
     FcResult result;
     FcPattern *match = FcFontMatch(nullptr, query, &result);
     if (!match)
-    {
-        DBJ_WARN_LOG("fontconfig: no match for \"%s\" (FcResult %d)", generic, result);
-        return;
-    }
+        return nullptr;
     defer { FcPatternDestroy(match); }
 
     FcChar8 *file = nullptr;
-    if (FcPatternGetString(match, FC_FILE, 0, &file) == FcResultMatch)
-        DBJ_LOG("fontconfig: \"%s\" -> %s", generic, (const char *)file);
+    if (FcPatternGetString(match, FC_FILE, 0, &file) != FcResultMatch)
+        return nullptr;
+
+    size_t length = strlen((const char *)file);
+    if (length >= pathSize)
+        return nullptr;
+    memcpy(path, file, length + 1);
+    return path;
+}
+
+/* One CSS generic keyword, resolved through fontconfig, logged either way. */
+static void logGenericMatch(const char *generic)
+{
+    char path[256];
+    if (resolveViaFontconfig(generic, path, sizeof path))
+        DBJ_LOG("fontconfig: \"%s\" -> %s", generic, path);
     else
-        DBJ_WARN_LOG("fontconfig: match for \"%s\" has no file path", generic);
+        DBJ_WARN_LOG("fontconfig: no usable match for \"%s\"", generic);
 }
 
 void logSystemFontProbe(void)
@@ -47,4 +60,32 @@ void logSystemFontProbe(void)
     static const char *generic[] = {"sans-serif", "serif", "monospace"};
     for (size_t index = 0; index < sizeof generic / sizeof *generic; index++)
         logGenericMatch(generic[index]);
+}
+
+const char *systemFontMatch(FontCache *fontCache, const char *name, size_t nameLen)
+{
+    if (nameLen >= sizeof fontCache->entries[0].family)
+        return nullptr; /* not a name this cache's fixed buffer can even hold */
+
+    dbj_ttf_lock(); /* fontconfig's global state is shared across every tab's own loading
+                        thread, same class of problem SDL_ttf already has. */
+    defer { dbj_ttf_unlock(); }
+
+    for (int index = 0; index < fontCache->count; index++)
+        if (strlen(fontCache->entries[index].family) == nameLen &&
+            !strncasecmp(fontCache->entries[index].family, name, nameLen))
+            return fontCache->entries[index].path[0] ? fontCache->entries[index].path : nullptr;
+
+    if (fontCache->count >= systemFontCacheMax)
+        return nullptr; /* this page already named systemFontCacheMax distinct families */
+
+    SystemFontMatch *entry = &fontCache->entries[fontCache->count++];
+    memcpy(entry->family, name, nameLen);
+    entry->family[nameLen] = '\0';
+    entry->path[0] = '\0';
+
+    if (!FcInit())
+        return nullptr;
+
+    return resolveViaFontconfig(entry->family, entry->path, sizeof entry->path);
 }

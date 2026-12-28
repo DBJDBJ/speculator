@@ -116,7 +116,7 @@ static bool isInsideList(const dom_node *tag)
     return false;
 }
 
-void parseStyle(dom_node *tag)
+void parseStyle(dom_node *tag, FontCache *fontCache)
 {
     tag->style = css_inherited_style(tag);
     tag->style.opacity = 1;
@@ -359,16 +359,16 @@ void parseStyle(dom_node *tag)
     for (size_t i = 0; i < sizeof(passes) / sizeof(*passes); i++)
     {
         for (const ContentNode *rule = tag->element.styleContentNodes; rule; rule = rule->next)
-            parseCSSProperties(tag, rule->content, 0, rule->len, passes[i]);
+            parseCSSProperties(tag, rule->content, 0, rule->len, passes[i], fontCache);
         if (styleAttr)
-            parseCSSProperties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value), passes[i]);
+            parseCSSProperties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value), passes[i], fontCache);
     }
 }
 
 /* Makes tag's ::before or ::after a real element, its first or last child, if the
    rules matched for it give it text. Everything after this stage then treats it like
    any other. It takes over *rules. */
-static void css_generate(dom_node *tag, ContentNode **rules, bool before)
+static void css_generate(dom_node *tag, ContentNode **rules, bool before, FontCache *fontCache)
 {
     if (!*rules)
         return;
@@ -387,7 +387,7 @@ static void css_generate(dom_node *tag, ContentNode **rules, bool before)
     *rules = nullptr;
 
     made->parent = tag; /* not linked in yet: parseStyle() only looks upwards */
-    parseStyle(made);
+    parseStyle(made, fontCache);
     made->parent = nullptr;
     if (!made->first)
     {
@@ -407,18 +407,18 @@ static void css_generate(dom_node *tag, ContentNode **rules, bool before)
     }
 }
 
-void parseCSS(dom_node *DOM)
+void parseCSS(dom_node *DOM, FontCache *fontCache)
 {
     if (!DOM)
         return;
-    parseStyle(DOM);
+    parseStyle(DOM, fontCache);
     if (DOM->kind == DOM_ELEMENT)
     {
-        css_generate(DOM, &DOM->element.beforeContentNodes, true);
-        css_generate(DOM, &DOM->element.afterContentNodes, false);
+        css_generate(DOM, &DOM->element.beforeContentNodes, true, fontCache);
+        css_generate(DOM, &DOM->element.afterContentNodes, false, fontCache);
     }
     if (DOM->first)
-        parseCSS(DOM->first);
+        parseCSS(DOM->first, fontCache);
     if (DOM->next)
-        parseCSS(DOM->next);
+        parseCSS(DOM->next, fontCache);
 }

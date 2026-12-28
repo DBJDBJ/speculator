@@ -155,12 +155,37 @@ typedef enum
     POSITION_STICKY
 } Position;
 
-/* The bundled fonts page text can use. */
+/* The bundled fonts page text can use, or a font fontconfig matched on this machine --
+   see architecture/feasible/application/fonts_solution/fonts_solution.md. */
 typedef enum
 {
-    FONT_POPPINS, /* also when a page names no font, or none of these */
-    FONT_UBUNTU
+    FONT_POPPINS, /* also when a page names no font, or none of these, and no system match */
+    FONT_UBUNTU,
+    FONT_SYSTEM   /* systemFontPath below points into the page's Tab.fontCache */
+} FontFamilyTag;
+
+typedef struct
+{
+    FontFamilyTag tag;
+    const char *systemFontPath; /* valid, and non-null, only when tag == FONT_SYSTEM */
 } FontFamily;
+
+/* One font-family value fontconfig has resolved for this page, and the file it resolved to
+   (empty: looked up, no system match found). Up to systemFontCacheMax distinct values per
+   page; past that, later ones fall back to a bundled font rather than grow the cache. */
+constexpr int systemFontCacheMax = 16;
+
+typedef struct
+{
+    char family[64];
+    char path[256];
+} SystemFontMatch;
+
+typedef struct
+{
+    SystemFontMatch entries[systemFontCacheMax];
+    int count;
+} FontCache;
 
 typedef enum
 {
@@ -254,8 +279,8 @@ typedef struct StyleNode{
     struct StyleNode* next;
 } StyleNode;
 
-void parseCSS(dom_node *DOM);
-void parseStyle(dom_node *tag);
+void parseCSS(dom_node *DOM, FontCache *fontCache);
+void parseStyle(dom_node *tag, FontCache *fontCache);
 int parseInt(char *str, int start, int end);
 void parseColor(char *str, int start, int end, int *r, int *g, int *b, int *a);
 void parseRGB(char *str, int start, int end, int *r, int *g, int *b);

@@ -113,10 +113,12 @@ static const dom_node *underlineAround(const LayoutNode *node)
 /* One stroke below all the words of the same element, and below the spaces between them. */
 static void renderUnderlines(const LineNode *line, const Tab *tab)
 {
-    /* From the font files, as parts of the font size. */
+    /* From the font files, as parts of the font size. FONT_SYSTEM borrows Poppins' own
+       numbers as a placeholder, same reasoning as textExtent() in HTML/inline_layout.c. */
     static const struct { double offset, thickness; } metrics[] = {
         [FONT_POPPINS] = {0.075, 0.05},
-        [FONT_UBUNTU] = {0.138, 0.079}};
+        [FONT_UBUNTU] = {0.138, 0.079},
+        [FONT_SYSTEM] = {0.075, 0.05}};
 
     for (const PositionedWord *item = line->text, *next; item; item = next)
     {
@@ -127,14 +129,15 @@ static void renderUnderlines(const LineNode *line, const Tab *tab)
         if (!tag)
             continue;
 
+        FontFamilyTag family = tag->style.fontFamily.tag;
         double size = CSSPX(tag, fontsize);
         double offset = CSS_NUMERIC(tag, underlineOffset) ? CSSPX(tag, underlineOffset)
-                                                          : floor(metrics[tag->style.fontFamily].offset * size);
+                                                          : floor(metrics[family].offset * size);
         int left = (int)lround(item->layout.x);
         SDL_Rect stroke = {left,
                            (int)round(line->baseline) + (int)lround(offset) - tab->scrollY + 2 * BORDER_HEIGHT,
                            (int)lround(right) - left,
-                           SDL_max(1, (int)(metrics[tag->style.fontFamily].thickness * size))};
+                           SDL_max(1, (int)(metrics[family].thickness * size))};
         setColor(tag->style.color, opacityOf(tag));
         SDL_RenderFillRect(renderer, &stroke);
     }

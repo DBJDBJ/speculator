@@ -1,5 +1,6 @@
 #include "CSS/grid.h"
 #include "CSS/style.h"
+#include "CSS/system_fonts.h"
 #include "CSS/values.h"
 #include "HTML/dom_node.h"
 #include "utils/dbj_browser_log.h"
@@ -227,11 +228,17 @@ static void applyPlaceItems(Styles *style, const char *value)
     style->justifyItems = *second ? readAlign(second) : style->alignItems;
 }
 
-/* The first bundled font in a list such as: "Segoe UI", Ubuntu, sans-serif */
-static FontFamily readFontFamily(const char *value)
+/* The first bundled font in a list such as: "Segoe UI", Ubuntu, sans-serif -- or, if none
+   of the list is bundled, the list's own first choice matched against this machine's
+   installed fonts (see architecture/feasible/application/fonts_solution/fonts_solution.md),
+   falling back to Poppins if fontconfig has no match either. */
+static FontFamily readFontFamily(const char *value, FontCache *fontCache)
 {
     static const css_keyword bundled[] = {{"Poppins", FONT_POPPINS}, {"Ubuntu", FONT_UBUNTU}};
     static const char around[] = " \t\r\n\"'";
+
+    const char *firstName = nullptr;
+    size_t firstLen = 0;
 
     while (*value)
     {
@@ -241,11 +248,19 @@ static FontFamily readFontFamily(const char *value)
         while (end > name && strchr(around, end[-1]))
             end--;
         size_t len = (size_t)(end - name);
+        if (!firstName && len)
+        {
+            firstName = name;
+            firstLen = len;
+        }
         for (size_t i = 0; i < sizeof(bundled) / sizeof(*bundled); i++)
             if (strlen(bundled[i].name) == len && !strncasecmp(name, bundled[i].name, len))
-                return bundled[i].value;
+                return (FontFamily){.tag = bundled[i].value};
     }
-    return FONT_POPPINS;
+
+    const char *systemPath = firstName && fontCache ? systemFontMatch(fontCache, firstName, firstLen) : nullptr;
+    return systemPath ? (FontFamily){.tag = FONT_SYSTEM, .systemFontPath = systemPath}
+                       : (FontFamily){.tag = FONT_POPPINS};
 }
 
 /* False for a word that is no weight. */
@@ -427,7 +442,7 @@ static void applyTransform(Styles *style, const char *value)
     }
 }
 
-static void applyDeclaration(dom_node *tag, const char *key, char *value)
+static void applyDeclaration(dom_node *tag, const char *key, char *value, FontCache *fontCache)
 {
     key = physicalName(key);
     if (!strcasecmp(value, "inherit"))
@@ -501,7 +516,7 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value)
             tag->style.fontweight = makeCSSLength(weight, CSS_PX);
     }
     else if (!strcasecmp(key, "font-family"))
-        tag->style.fontFamily = readFontFamily(value);
+        tag->style.fontFamily = readFontFamily(value, fontCache);
     else if (!strcasecmp(key, "text-align"))
     {
         double alignment = !strcasecmp(value, "center") ? 1 :
@@ -626,7 +641,8 @@ static int importantValueEnd(const char *content, int start, int end)
     return cut;
 }
 
-void parseCSSProperties(dom_node *tag, const char *content, int ind, int len, css_pass pass)
+void parseCSSProperties(dom_node *tag, const char *content, int ind, int len, css_pass pass,
+                        FontCache *fontCache)
 {
     if (!tag || !content || len <= 0)
         return;
@@ -688,7 +704,7 @@ void parseCSSProperties(dom_node *tag, const char *content, int ind, int len, cs
 
         char value[cssValueSize];
         if (css_value_expand(tag, valueText, value))
-            applyDeclaration(tag, key, value);
+            applyDeclaration(tag, key, value, fontCache);
 
         if (ind < end && content[ind] == ';')
             ind++;

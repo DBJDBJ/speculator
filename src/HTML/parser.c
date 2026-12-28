@@ -292,7 +292,7 @@ static void matchStyles(Tab *tab)
         DBJ_FATAL_LOG("Out of memory: matchStyles: css_rules_match failed");
         exit(1);
     }
-    parseCSS(tab->DOM);
+    parseCSS(tab->DOM, &tab->fontCache);
 }
 
 static void applyStyles(Tab *tab, const atomic_bool *cancelled)

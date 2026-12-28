@@ -48,6 +48,8 @@ typedef struct Tab{
     int forwardCount;
     int forwardCap;
     int bookmarked;
+    FontCache fontCache; /* fontconfig matches for this page's font-family values --
+                            architecture/feasible/application/fonts_solution/fonts_solution.md */
 } Tab;
 
 extern Tab *tabHead;
