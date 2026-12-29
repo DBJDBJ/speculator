@@ -29,7 +29,7 @@ uid: 2026-12-29-layout-behavior
 
 ## Decision and reason
 
-`layout_node` gains one new declared field, `behavior`, computed once per node and read everywhere that today infers the same information by convention. A C enum names each of the eight reachable values; it is produced by one function, exhaustive over identity, not by indexing a table.
+`layout_node` gains one new declared field, `behavior`, created once per node by the factory `make_behavior` and read everywhere that today infers the same information by convention. A C enum names each of the eight reachable values; the factory is exhaustive over identity, not a table indexed by one.
 
 ```c
 typedef enum : unsigned char
@@ -59,7 +59,7 @@ typedef enum : unsigned char
 
 /* identity decides which of parent/line actually vary; where only one value is ever
    possible for an identity, that identity's case does not ask for the other argument. */
-[[nodiscard]] layout_behavior layout_behavior_of(layout_type identity, layout_parent_relation parent, layout_text_line_relation line)
+[[nodiscard]] layout_behavior make_behavior(layout_type identity, layout_parent_relation parent, layout_text_line_relation line)
 {
     switch (identity)
     {
@@ -81,6 +81,8 @@ typedef enum : unsigned char
 
 No `default` case: `-Wswitch-enum` catches a sixth `layout_type` left unhandled here at compile time, per this repo's convention. A combination this document calls unreachable (a plain text node that is somehow a flex/grid item, say) is not representable as an output at all — `LAYOUT_TEXT`'s case never reads `parent`, so there is no path that could produce it, not a sentinel value standing in for one.
 
+`make_behavior` is a factory for Behavior, not a discriminator over it: it switches on identity because, at the point it runs, no Behavior exists yet for anything to switch on. `layout_node` is what gets discriminated on Behavior — everywhere downstream (the LayoutWorker lookup in [Step 2](../../logic/layout-rethink/layout_rethink.md#step-2-eight-layoutworker-types), any future code reading `node->behavior`) treats the field this factory fills in as the exhaustive tag. Construction happens once, here; discrimination happens every time something reads `node->behavior` afterward.
+
 ## Context
 
 [Visual Catalogue of 8 Behaviors](../../logic/layout-rethink/layout_behavior_catalogue.drawio.png)
@@ -92,12 +94,12 @@ No `default` case: `-Wswitch-enum` catches a sixth `layout_type` left unhandled 
 `layout_node` gains the one field:
 
 ```c
-layout_behavior behavior; /* looked up once, from identity/parent-relation/text-line-relation */
+layout_behavior behavior; /* set once by make_behavior; read everywhere as the discriminant */
 ```
 
-Parent-relation and text-line-relation are not stored on the node themselves — they are read off conditions already known where the node is built (is its parent's `displayInner` flex or grid; is it itself a run; is its parent a run), looked up once in `behavior_of`, and the result is what gets stored. Nothing downstream ever re-derives parent-relation or text-line-relation again; it reads `node->behavior`.
+Parent-relation and text-line-relation are not stored on the node themselves — they are read off conditions already known where the node is built (is its parent's `displayInner` flex or grid; is it itself a run; is its parent a run), passed once into `make_behavior`, and the Behavior it returns is what gets stored. Nothing downstream ever re-derives parent-relation or text-line-relation again, or calls the factory again; it reads `node->behavior`.
 
-See the LADR's [Step 1 diagram](../../logic/layout-rethink/layout_rethink_step1_behavior.drawio.png) for the conceptual shape `layout_behavior_of` implements.
+See the LADR's [Step 1 diagram](../../logic/layout-rethink/layout_rethink_step1_behavior.drawio.png) for the conceptual shape `make_behavior` implements.
 
 ## Why a switch on identity, not a lookup table
 
@@ -110,9 +112,9 @@ Step 1 ends here: `behavior` exists and is correct, but nothing that currently i
 ## Consequences
 
 - `layout_node` grows by one byte (an `unsigned char`-backed enum); no change to its allocation or tree shape.
-- `layout_behavior_of` is a small, pure function: called once per node, no per-call cost beyond a switch and a comparison or two.
+- `make_behavior` is a small, pure factory: called once per node, no per-call cost beyond a switch and a comparison or two.
 - Existing call sites that infer parent-relation or text-line-relation by convention (e.g. checking a parent's `displayInner`, or checking `node->parent->type == LAYOUT_RUN`) are unchanged by this step and keep working exactly as before; they are candidates for a later pass onto `node->behavior`, not migrated here.
-- A sixth `layout_type`, or a new value for `layout_parent_relation` or `layout_text_line_relation`, forces `layout_behavior_of` to stop compiling under `-Wswitch-enum` (for a new identity) or makes its `if`/ternary comparisons worth re-checking by hand (for a new parent/text-line value) — either way, a change here is caught, not silently absorbed.
+- A sixth `layout_type`, or a new value for `layout_parent_relation` or `layout_text_line_relation`, forces `make_behavior` to stop compiling under `-Wswitch-enum` (for a new identity) or makes its `if`/ternary comparisons worth re-checking by hand (for a new parent/text-line value) — either way, a change here is caught, not silently absorbed.
 
 ---
 
