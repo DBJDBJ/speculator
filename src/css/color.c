@@ -4,17 +4,17 @@
 #include <string.h>
 #include <strings.h>
 
-static int letterToIntColor(char value);
+[[nodiscard]] static int letter_to_int_color(char value);
 
 typedef struct
 {
     const char *name;
     unsigned char r, g, b;
-} NamedColor;
+} named_color;
 
 // Common CSS named colors. Not the full 147-keyword list, but enough to
 // cover real-world markup that uses "red"/"blue"/... instead of hex/rgb().
-static const NamedColor NAMED_COLORS[] = {
+static const named_color NAMED_COLORS[] = {
     {"black", 0, 0, 0}, {"silver", 192, 192, 192}, {"gray", 128, 128, 128},
     {"grey", 128, 128, 128}, {"white", 255, 255, 255}, {"maroon", 128, 0, 0},
     {"red", 255, 0, 0}, {"purple", 128, 0, 128}, {"fuchsia", 255, 0, 255},
@@ -42,13 +42,13 @@ static const NamedColor NAMED_COLORS[] = {
     {"mediumpurple", 147, 112, 219}, {"rebeccapurple", 102, 51, 153},
 };
 
-static int lookupNamedColor(const char *str, int start, int end, int *r, int *g, int *b, int *a)
+static bool lookup_named_color(const char *str, int start, int end, int *r, int *g, int *b, int *a)
 {
     constexpr int colorNameMaxLength = 32;
 
     int length = end - start;
     if (length <= 0 || length >= colorNameMaxLength)
-        return 0;
+        return false;
 
     char name[colorNameMaxLength];
     memcpy(name, str + start, (size_t)length);
@@ -58,7 +58,7 @@ static int lookupNamedColor(const char *str, int start, int end, int *r, int *g,
     {
         *r = *g = *b = 0;
         *a = 0;
-        return 1;
+        return true;
     }
 
     for (size_t i = 0; i < sizeof(NAMED_COLORS) / sizeof(NAMED_COLORS[0]); i++)
@@ -69,11 +69,11 @@ static int lookupNamedColor(const char *str, int start, int end, int *r, int *g,
             *g = NAMED_COLORS[i].g;
             *b = NAMED_COLORS[i].b;
             *a = 255;
-            return 1;
+            return true;
         }
     }
 
-    return 0;
+    return false;
 }
 
 void parse_rgb(char *str, int start, int end, int *r, int *g, int *b)
@@ -108,45 +108,45 @@ void parse_rgb(char *str, int start, int end, int *r, int *g, int *b)
 
 }
 
-static void parseHex(char *str, int start, int end, int *r, int *g, int *b, int *a)
+static void parse_hex(char *str, int start, int end, int *r, int *g, int *b, int *a)
 {
 
     if (end - start == 3 || end - start == 4)
     {
-        int red = letterToIntColor(str[start]);
+        int red = letter_to_int_color(str[start]);
         *r = (red + 0.0) / 15 * 255;
-        int green = letterToIntColor(str[start + 1]);
+        int green = letter_to_int_color(str[start + 1]);
         *g = (green + 0.0) / 15 * 255;
 
-        int blue = letterToIntColor(str[start + 2]);
+        int blue = letter_to_int_color(str[start + 2]);
         *b = (blue + 0.0) / 15 * 255;
     }
 
     if (end - start == 4)
     {
-        int alpha = letterToIntColor(str[start + 3]);
+        int alpha = letter_to_int_color(str[start + 3]);
         *a = (alpha + 0.0) / 15 * 255;
     }
 
     if (end - start == 6 || end - start == 8)
     {
-        int r1 = letterToIntColor(str[start]);
-        int r2 = letterToIntColor(str[start + 1]);
+        int r1 = letter_to_int_color(str[start]);
+        int r2 = letter_to_int_color(str[start + 1]);
         *r = r1 * 16 + r2;
 
-        int g1 = letterToIntColor(str[start + 2]);
-        int g2 = letterToIntColor(str[start + 3]);
+        int g1 = letter_to_int_color(str[start + 2]);
+        int g2 = letter_to_int_color(str[start + 3]);
         *g = g1 * 16 + g2;
 
-        int b1 = letterToIntColor(str[start + 4]);
-        int b2 = letterToIntColor(str[start + 5]);
+        int b1 = letter_to_int_color(str[start + 4]);
+        int b2 = letter_to_int_color(str[start + 5]);
         *b = b1 * 16 + b2;
     }
 
     if (end - start == 8)
     {
-        int a1 = letterToIntColor(str[start + 6]);
-        int a2 = letterToIntColor(str[start + 7]);
+        int a1 = letter_to_int_color(str[start + 6]);
+        int a2 = letter_to_int_color(str[start + 7]);
         *a = a1 * 16 + a2;
     }
 }
@@ -174,15 +174,15 @@ void parse_color(char *str, int start, int end, int *r, int *g, int *b, int *a)
     }
     else if (str[start] == '#')
     {
-        parseHex(str, start + 1, end, r, g, b, a);
+        parse_hex(str, start + 1, end, r, g, b, a);
     }
     else
     {
-        lookupNamedColor(str, start, end, r, g, b, a);
+        lookup_named_color(str, start, end, r, g, b, a);
     }
 }
 
-static int letterToIntColor(char v)
+[[nodiscard]] static int letter_to_int_color(char v)
 {
     v = SDL_tolower(v);
     int o = 0;

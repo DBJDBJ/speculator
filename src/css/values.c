@@ -10,7 +10,7 @@
 /* ---------- custom properties and var() ---------- */
 
 /* Names are case-sensitive: --Gap is not --gap. */
-static css_custom_property *findOwn(const dom_node *tag, dbj_str_slice name)
+[[nodiscard]] static css_custom_property *find_own(const dom_node *tag, dbj_str_slice name)
 {
     for (css_custom_property *prop = tag->element.customProperties; prop; prop = prop->next)
         if (slice_len(prop->name) == slice_len(name) &&
@@ -21,7 +21,7 @@ static css_custom_property *findOwn(const dom_node *tag, dbj_str_slice name)
 
 bool css_custom_property_set(dom_node *tag, dbj_str_slice name, dbj_str_slice value)
 {
-    css_custom_property *prop = findOwn(tag, name);
+    css_custom_property *prop = find_own(tag, name);
     if (!prop)
     {
         prop = DBJ_MALLOC(sizeof(*prop));
@@ -52,7 +52,7 @@ typedef struct expansion
     int varsLeft; /* a short stylesheet can nest var()s into millions of them */
 } expansion;
 
-static bool emit(expansion *to, size_t len, const char text[static len])
+[[nodiscard]] static bool emit(expansion *to, size_t len, const char text[static len])
 {
     if (len >= cssValueSize - to->len)
         return false;
@@ -61,7 +61,7 @@ static bool emit(expansion *to, size_t len, const char text[static len])
     return true;
 }
 
-static dbj_str_slice trimmed(const char *start, const char *end)
+[[nodiscard]] static dbj_str_slice trimmed(const char *start, const char *end)
 {
     while (start < end && isspace((unsigned char)*start))
         start++;
@@ -71,7 +71,7 @@ static dbj_str_slice trimmed(const char *start, const char *end)
 }
 
 /* cur is at a quote: just past the matching one, or past cur if there is none. */
-static const char *skipQuoted(const char *cur, const char *end)
+[[nodiscard]] static const char *skip_quoted(const char *cur, const char *end)
 {
     for (const char *ptr = cur + 1; ptr < end; ptr++)
     {
@@ -84,14 +84,14 @@ static const char *skipQuoted(const char *cur, const char *end)
 }
 
 /* cur is just after a '(': its matching ')', or nullptr. */
-static const char *closingParen(const char *cur, const char *end)
+[[nodiscard]] static const char *closing_paren(const char *cur, const char *end)
 {
     int depth = 0;
     while (cur < end)
     {
         if (*cur == '"' || *cur == '\'')
         {
-            cur = skipQuoted(cur, end);
+            cur = skip_quoted(cur, end);
             continue;
         }
         if (*cur == '(')
@@ -103,15 +103,15 @@ static const char *closingParen(const char *cur, const char *end)
     return nullptr;
 }
 
-static bool isNameChar(char value)
+[[nodiscard]] static bool is_name_char(char value)
 {
     return isalnum((unsigned char)value) || value == '-' || value == '_' || (unsigned char)value >= 0x80;
 }
 
-static bool expandInto(expansion *to, const dom_node *tag, dbj_str_slice value, int depth);
+[[nodiscard]] static bool expand_into(expansion *to, const dom_node *tag, dbj_str_slice value, int depth);
 
 /* inside is what is between the brackets of var(). */
-static bool expandVar(expansion *to, const dom_node *tag, dbj_str_slice inside, int depth)
+[[nodiscard]] static bool expand_var(expansion *to, const dom_node *tag, dbj_str_slice inside, int depth)
 {
     constexpr int maxDepth = 16; /* also what stops --a: var(--a) */
     if (depth >= maxDepth || to->varsLeft-- <= 0)
@@ -124,19 +124,19 @@ static bool expandVar(expansion *to, const dom_node *tag, dbj_str_slice inside, 
     size_t before = to->len;
     for (const dom_node *node = tag; node; node = node->parent)
     {
-        const css_custom_property *prop = findOwn(node, name);
+        const css_custom_property *prop = find_own(node, name);
         if (!prop)
             continue;
         /* A var() inside it is looked up from the element it was set on. */
-        if (expandInto(to, node, prop->value, depth + 1))
+        if (expand_into(to, node, prop->value, depth + 1))
             return true;
         to->len = before;
         break;
     }
-    return comma && expandInto(to, tag, trimmed(comma + 1, end), depth + 1);
+    return comma && expand_into(to, tag, trimmed(comma + 1, end), depth + 1);
 }
 
-static bool expandInto(expansion *to, const dom_node *tag, dbj_str_slice value, int depth)
+[[nodiscard]] static bool expand_into(expansion *to, const dom_node *tag, dbj_str_slice value, int depth)
 {
     const char *start = slice_ptr(value), *end = start + slice_len(value);
     const char *cur = start;
@@ -144,14 +144,14 @@ static bool expandInto(expansion *to, const dom_node *tag, dbj_str_slice value, 
     {
         if (*cur == '"' || *cur == '\'')
         {
-            const char *next = skipQuoted(cur, end);
+            const char *next = skip_quoted(cur, end);
             if (!emit(to, (size_t)(next - cur), cur))
                 return false;
             cur = next;
             continue;
         }
         bool isVar = end - cur > 4 && !strncasecmp(cur, "var(", 4) &&
-                     (cur == start || !isNameChar(cur[-1]));
+                     (cur == start || !is_name_char(cur[-1]));
         if (!isVar)
         {
             if (!emit(to, 1, cur))
@@ -161,10 +161,10 @@ static bool expandInto(expansion *to, const dom_node *tag, dbj_str_slice value, 
         }
 
         const char *inside = cur + 4;
-        const char *close = closingParen(inside, end);
+        const char *close = closing_paren(inside, end);
         /* The spaces keep "var(--gap)0" two values, not one longer number. */
         if (!close || !emit(to, 1, " ") ||
-            !expandVar(to, tag, slice_make((size_t)(close - inside), inside), depth) ||
+            !expand_var(to, tag, slice_make((size_t)(close - inside), inside), depth) ||
             !emit(to, 1, " "))
             return false;
         cur = close + 1;
@@ -175,7 +175,7 @@ static bool expandInto(expansion *to, const dom_node *tag, dbj_str_slice value, 
 bool css_value_expand(const dom_node *tag, dbj_str_slice value, char out[static cssValueSize])
 {
     expansion to = {.out = out, .varsLeft = 256};
-    if (!expandInto(&to, tag, value, 0))
+    if (!expand_into(&to, tag, value, 0))
         return false;
 
     dbj_str_slice text = trimmed(out, out + to.len);
@@ -193,7 +193,7 @@ const char *css_value_part_end(const char *value)
             return cur;
         if (*cur == '(')
         {
-            const char *close = closingParen(cur + 1, end);
+            const char *close = closing_paren(cur + 1, end);
             return close ? close + 1 : end;
         }
     }
@@ -202,7 +202,7 @@ const char *css_value_part_end(const char *value)
 
 /* cur is just after a backslash in a string: writes the character it stands for,
    and returns where the string goes on. */
-static const char *readEscape(const char *cur, char out[static 4], size_t *len)
+[[nodiscard]] static const char *read_escape(const char *cur, char out[static 4], size_t *len)
 {
     uint32_t code = 0;
     int digits = 0;
@@ -241,7 +241,7 @@ bool css_content_read(const char *value, char out[static cssValueSize])
             char bytes[4] = {*cur};
             size_t count = 1;
             if (*cur == '\\' && cur[1])
-                cur = readEscape(cur + 1, bytes, &count);
+                cur = read_escape(cur + 1, bytes, &count);
             else
                 cur++;
             if (len + count >= cssValueSize)
@@ -260,7 +260,7 @@ bool css_content_read(const char *value, char out[static cssValueSize])
 /* ---------- lengths and calc() ---------- */
 
 /* Reads a unit and moves past it. False, not moving, if there is none it knows. */
-static bool readUnit(const char **cur, css_unit *unit)
+static bool read_unit(const char **cur, css_unit *unit)
 {
     static const struct { const char *name; css_unit unit; } units[] = {
         {"px", CSS_PX}, {"vw", CSS_VW}, {"vh", CSS_VH}, {"rem", CSS_REM},
@@ -278,7 +278,7 @@ static bool readUnit(const char **cur, css_unit *unit)
     return false;
 }
 
-static void skipSpace(const char **cur)
+static void skip_space(const char **cur)
 {
     while (isspace((unsigned char)**cur))
         (*cur)++;
@@ -295,9 +295,9 @@ typedef struct calc_term
     };
 } calc_term;
 
-static bool readSum(const char **cur, calc_term *out);
+[[nodiscard]] static bool read_sum(const char **cur, calc_term *out);
 
-static css_calc scaled(css_calc sum, double by)
+[[nodiscard]] static css_calc scaled(css_calc sum, double by)
 {
     return (css_calc){
         .px = (float)(sum.px * by), .percent = (float)(sum.percent * by),
@@ -305,7 +305,7 @@ static css_calc scaled(css_calc sum, double by)
         .em = (float)(sum.em * by), .rem = (float)(sum.rem * by)};
 }
 
-static css_calc added(css_calc one, css_calc two)
+[[nodiscard]] static css_calc added(css_calc one, css_calc two)
 {
     return (css_calc){
         .px = one.px + two.px, .percent = one.percent + two.percent,
@@ -313,7 +313,7 @@ static css_calc added(css_calc one, css_calc two)
         .em = one.em + two.em, .rem = one.rem + two.rem};
 }
 
-static css_calc sumOf(double value, css_unit unit)
+[[nodiscard]] static css_calc sum_of(double value, css_unit unit)
 {
     float amount = (float)value;
     switch (unit)
@@ -338,23 +338,23 @@ static css_calc sumOf(double value, css_unit unit)
     case CSS_MAX_CONTENT:
     case CSS_NUMBER:
     case CSS_CALC:
-        break; /* readUnit() never gives these */
+        break; /* read_unit() never gives these */
     }
     return (css_calc){};
 }
 
 /* A bracketed sum, a nested calc(), or a number with or without a unit. */
-static bool readFactor(const char **cur, calc_term *out)
+[[nodiscard]] static bool read_factor(const char **cur, calc_term *out)
 {
-    skipSpace(cur);
+    skip_space(cur);
     if (!strncasecmp(*cur, "calc(", 5))
         *cur += 4;
     if (**cur == '(')
     {
         (*cur)++;
-        if (!readSum(cur, out))
+        if (!read_sum(cur, out))
             return false;
-        skipSpace(cur);
+        skip_space(cur);
         if (**cur != ')')
             return false;
         (*cur)++;
@@ -372,27 +372,27 @@ static bool readFactor(const char **cur, calc_term *out)
     *cur = end;
 
     css_unit unit;
-    if (readUnit(cur, &unit))
-        *out = (calc_term){.isNumber = false, .sum = sumOf(value, unit)};
+    if (read_unit(cur, &unit))
+        *out = (calc_term){.isNumber = false, .sum = sum_of(value, unit)};
     else
         *out = (calc_term){.isNumber = true, .number = value};
-    return !isNameChar(**cur); /* an unknown unit */
+    return !is_name_char(**cur); /* an unknown unit */
 }
 
-static bool readProduct(const char **cur, calc_term *out)
+[[nodiscard]] static bool read_product(const char **cur, calc_term *out)
 {
-    if (!readFactor(cur, out))
+    if (!read_factor(cur, out))
         return false;
     for (;;)
     {
-        skipSpace(cur);
+        skip_space(cur);
         char sign = **cur;
         if (sign != '*' && sign != '/')
             return true;
         (*cur)++;
 
         calc_term right;
-        if (!readFactor(cur, &right))
+        if (!read_factor(cur, &right))
             return false;
         if (sign == '/')
         {
@@ -412,13 +412,13 @@ static bool readProduct(const char **cur, calc_term *out)
     }
 }
 
-static bool readSum(const char **cur, calc_term *out)
+[[nodiscard]] static bool read_sum(const char **cur, calc_term *out)
 {
-    if (!readProduct(cur, out))
+    if (!read_product(cur, out))
         return false;
     for (;;)
     {
-        skipSpace(cur);
+        skip_space(cur);
         char sign = **cur;
         if (sign != '+' && sign != '-')
             return true;
@@ -428,7 +428,7 @@ static bool readSum(const char **cur, calc_term *out)
         (*cur)++;
 
         calc_term right;
-        if (!readProduct(cur, &right) || right.isNumber != out->isNumber)
+        if (!read_product(cur, &right) || right.isNumber != out->isNumber)
             return false;
         double by = sign == '-' ? -1 : 1;
         if (out->isNumber)
@@ -440,7 +440,7 @@ static bool readSum(const char **cur, calc_term *out)
 
 bool css_length_read(const char *value, css_length *out)
 {
-    skipSpace(&value);
+    skip_space(&value);
 
     static const struct { const char *name; css_unit unit; } keywords[] = {
         {"auto", CSS_AUTO}, {"fit-content", CSS_FIT_CONTENT},
@@ -459,7 +459,7 @@ bool css_length_read(const char *value, css_length *out)
     if (!strncasecmp(value, "calc(", 5))
     {
         calc_term term;
-        if (!readFactor(&value, &term))
+        if (!read_factor(&value, &term))
             return false;
         *out = term.isNumber ? make_css_length(term.number, CSS_PX)
                              : (css_length){.unit = CSS_CALC, .calc = term.sum};
@@ -475,7 +475,7 @@ bool css_length_read(const char *value, css_length *out)
     }
     const char *cur = end;
     css_unit unit = CSS_PX;
-    readUnit(&cur, &unit);
+    read_unit(&cur, &unit);
     *out = make_css_length(amount, unit);
     return true;
 }

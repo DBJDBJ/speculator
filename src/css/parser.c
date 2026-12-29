@@ -9,7 +9,7 @@
 /* Longer than any sane selector; one that is longer is dropped. */
 constexpr size_t maxSelectorParts = 32;
 
-static const char *skipSpace(const char *cur, const char *end)
+[[nodiscard]] static const char *skip_space(const char *cur, const char *end)
 {
     while (cur < end && isspace((unsigned char)*cur))
         cur++;
@@ -18,7 +18,7 @@ static const char *skipSpace(const char *cur, const char *end)
 
 /* cur is at a quote: returns the matching one, or cur itself if there is none,
    so that a stray quote cannot swallow the rest of the stylesheet. */
-static const char *closingQuote(const char *cur, const char *end)
+[[nodiscard]] static const char *closing_quote(const char *cur, const char *end)
 {
     for (const char *ptr = cur + 1; ptr < end; ptr++)
     {
@@ -31,7 +31,7 @@ static const char *closingQuote(const char *cur, const char *end)
 }
 
 /* The first of the stop characters outside quotes, () and []; end if none. */
-static const char *findOutside(const char *cur, const char *end, const char *stops)
+[[nodiscard]] static const char *find_outside(const char *cur, const char *end, const char *stops)
 {
     int depth = 0;
     for (; cur < end; cur++)
@@ -39,7 +39,7 @@ static const char *findOutside(const char *cur, const char *end, const char *sto
         if (depth == 0 && *cur && strchr(stops, *cur))
             return cur;
         if (*cur == '"' || *cur == '\'')
-            cur = closingQuote(cur, end);
+            cur = closing_quote(cur, end);
         else if (*cur == '(' || *cur == '[')
             depth++;
         else if ((*cur == ')' || *cur == ']') && depth > 0)
@@ -49,13 +49,13 @@ static const char *findOutside(const char *cur, const char *end, const char *sto
 }
 
 /* cur is just after a '{': returns its matching '}', or end if it is missing. */
-static const char *blockEnd(const char *cur, const char *end)
+[[nodiscard]] static const char *block_end(const char *cur, const char *end)
 {
     int depth = 0;
     for (; cur < end; cur++)
     {
         if (*cur == '"' || *cur == '\'')
-            cur = closingQuote(cur, end);
+            cur = closing_quote(cur, end);
         else if (*cur == '{')
             depth++;
         else if (*cur == '}' && depth-- == 0)
@@ -65,7 +65,7 @@ static const char *blockEnd(const char *cur, const char *end)
 }
 
 /* Reads a name at *cur and moves past it; an empty slice if there is none. */
-static dbj_str_slice readName(const char **cur, const char *end)
+[[nodiscard]] static dbj_str_slice read_name(const char **cur, const char *end)
 {
     const char *start = *cur;
     while (*cur < end && (isalnum((unsigned char)**cur) || **cur == '-' || **cur == '_' ||
@@ -75,11 +75,11 @@ static dbj_str_slice readName(const char **cur, const char *end)
 }
 
 /* *cur is just after a '['. Only [name] and [name=value] are supported. */
-static bool readAttribute(const char **cur, const char *end, css_part *part)
+[[nodiscard]] static bool read_attribute(const char **cur, const char *end, css_part *part)
 {
-    *cur = skipSpace(*cur, end);
-    dbj_str_slice name = readName(cur, end);
-    *cur = skipSpace(*cur, end);
+    *cur = skip_space(*cur, end);
+    dbj_str_slice name = read_name(cur, end);
+    *cur = skip_space(*cur, end);
     if (!slice_len(name) || *cur >= end)
         return false;
 
@@ -93,11 +93,11 @@ static bool readAttribute(const char **cur, const char *end, css_part *part)
     if (**cur != '=')
         return false;
 
-    *cur = skipSpace(*cur + 1, end);
+    *cur = skip_space(*cur + 1, end);
     dbj_str_slice value;
     if (*cur < end && (**cur == '"' || **cur == '\''))
     {
-        const char *close = closingQuote(*cur, end);
+        const char *close = closing_quote(*cur, end);
         if (close == *cur)
             return false;
         value = slice_make((size_t)(close - *cur - 1), *cur + 1);
@@ -105,12 +105,12 @@ static bool readAttribute(const char **cur, const char *end, css_part *part)
     }
     else
     {
-        value = readName(cur, end);
+        value = read_name(cur, end);
         if (!slice_len(value))
             return false;
     }
 
-    *cur = skipSpace(*cur, end);
+    *cur = skip_space(*cur, end);
     if (*cur >= end || **cur != ']')
         return false;
     (*cur)++;
@@ -122,7 +122,7 @@ static bool readAttribute(const char **cur, const char *end, css_part *part)
 
 /* Reads one selector into parts. Returns how many it has, or 0 if the selector
    is empty, malformed, or uses anything not supported. */
-static size_t readSelector(const char *cur, const char *end,
+[[nodiscard]] static size_t read_selector(const char *cur, const char *end,
                            css_part parts[static maxSelectorParts], css_target *target)
 {
     size_t count = 0;
@@ -132,7 +132,7 @@ static size_t readSelector(const char *cur, const char *end,
     {
         css_part part = {};
         const char *start = cur;
-        cur = skipSpace(cur, end);
+        cur = skip_space(cur, end);
         if (cur >= end)
             return count;
         if (count > 0 && cur > start)
@@ -142,7 +142,7 @@ static size_t readSelector(const char *cur, const char *end,
             if (count == 0)
                 return 0;
             part.join = CSS_JOIN_CHILD;
-            cur = skipSpace(cur + 1, end);
+            cur = skip_space(cur + 1, end);
             if (cur >= end)
                 return 0;
         }
@@ -163,21 +163,21 @@ static size_t readSelector(const char *cur, const char *end,
         {
             part.kind = *cur == '.' ? CSS_PART_CLASS : CSS_PART_ID;
             cur++;
-            part.name = readName(&cur, end);
+            part.name = read_name(&cur, end);
             if (!slice_len(part.name))
                 return 0;
         }
         else if (*cur == '[')
         {
             cur++;
-            if (!readAttribute(&cur, end, &part))
+            if (!read_attribute(&cur, end, &part))
                 return 0;
         }
         else if (*cur == ':')
         {
             bool twoColons = cur + 1 < end && cur[1] == ':';
             cur += twoColons ? 2 : 1;
-            dbj_str_slice name = readName(&cur, end);
+            dbj_str_slice name = read_name(&cur, end);
             bool before = slice_is(name, "before");
 
             if (before || slice_is(name, "after")) /* one colon is the old spelling */
@@ -201,7 +201,7 @@ static size_t readSelector(const char *cur, const char *end,
         else
         {
             part.kind = CSS_PART_TAG;
-            part.name = readName(&cur, end);
+            part.name = read_name(&cur, end);
             if (!startsElement || !slice_len(part.name))
                 return 0;
         }
@@ -210,7 +210,7 @@ static size_t readSelector(const char *cur, const char *end,
     }
 }
 
-static unsigned specificityOf(size_t count, const css_part parts[static count], css_target target)
+[[nodiscard]] static unsigned specificity_of(size_t count, const css_part parts[static count], css_target target)
 {
     constexpr unsigned most = 1023; /* what 10 bits hold */
     unsigned ids = 0, classes = 0, tags = target == CSS_TARGET_ELEMENT ? 0 : 1;
@@ -240,7 +240,7 @@ static unsigned specificityOf(size_t count, const css_part parts[static count], 
     return ids << 20 | classes << 10 | tags;
 }
 
-static bool appendRule(css_rule_list *list, size_t count, const css_part parts[static count],
+[[nodiscard]] static bool append_rule(css_rule_list *list, size_t count, const css_part parts[static count],
                        css_target target, dbj_str_slice declarations, const css_media *media)
 {
     css_rule *rule = DBJ_MALLOC(sizeof(*rule) + count * sizeof(*parts));
@@ -250,7 +250,7 @@ static bool appendRule(css_rule_list *list, size_t count, const css_part parts[s
     rule->media = media;
     rule->declarations = declarations;
     rule->target = target;
-    rule->specificity = specificityOf(count, parts, target);
+    rule->specificity = specificity_of(count, parts, target);
     rule->part_count = count;
     memcpy(rule->parts, parts, count * sizeof(*parts));
 
@@ -263,7 +263,7 @@ static bool appendRule(css_rule_list *list, size_t count, const css_part parts[s
 }
 
 /* Where the condition of an @media rule starts; nullptr if it is another @ rule. */
-static const char *mediaCondition(const char *cur, const char *end)
+[[nodiscard]] static const char *media_condition(const char *cur, const char *end)
 {
     constexpr size_t wordLength = sizeof("@media") - 1;
     if ((size_t)(end - cur) < wordLength || strncasecmp(cur, "@media", wordLength))
@@ -273,7 +273,7 @@ static const char *mediaCondition(const char *cur, const char *end)
 }
 
 /* True if the @ rule from cur to end (exclusive, no trailing space trimmed) is @font-face. */
-static bool isFontFaceRule(const char *cur, const char *end)
+[[nodiscard]] static bool is_font_face_rule(const char *cur, const char *end)
 {
     constexpr size_t wordLength = sizeof("@font-face") - 1;
     if ((size_t)(end - cur) < wordLength || strncasecmp(cur, "@font-face", wordLength))
@@ -285,7 +285,7 @@ static bool isFontFaceRule(const char *cur, const char *end)
 /* value with one matching pair of surrounding quotes stripped, if it has one -- so a quoted
    font-family, such as "Lato", compares equal to the same name read off a font-family value
    list, which strips quotes as it tokenizes. */
-static dbj_str_slice unquote(dbj_str_slice value)
+[[nodiscard]] static dbj_str_slice unquote(dbj_str_slice value)
 {
     const char *cur = slice_ptr(value);
     size_t len = slice_len(value);
@@ -297,7 +297,7 @@ static dbj_str_slice unquote(dbj_str_slice value)
 /* Pulls font-family and src out of an @font-face block's declarations (the same slice an
    ordinary rule's own declarations already are). Either slice stays empty (len 0) if that
    property is missing -- the caller decides whether that still counts as a usable rule. */
-static void readFontFaceDeclarations(dbj_str_slice declarations, dbj_str_slice *family, dbj_str_slice *src)
+static void read_font_face_declarations(dbj_str_slice declarations, dbj_str_slice *family, dbj_str_slice *src)
 {
     const char *cur = slice_ptr(declarations);
     const char *end = cur + slice_len(declarations);
@@ -306,13 +306,13 @@ static void readFontFaceDeclarations(dbj_str_slice declarations, dbj_str_slice *
 
     while (cur < end)
     {
-        cur = skipSpace(cur, end);
+        cur = skip_space(cur, end);
         if (cur < end && *cur == ';')
         {
             cur++;
             continue;
         }
-        const char *colon = findOutside(cur, end, ":");
+        const char *colon = find_outside(cur, end, ":");
         if (colon >= end)
             break;
         const char *keyEnd = colon;
@@ -320,8 +320,8 @@ static void readFontFaceDeclarations(dbj_str_slice declarations, dbj_str_slice *
             keyEnd--;
         dbj_str_slice key = slice_make((size_t)(keyEnd - cur), cur);
 
-        const char *valueStart = skipSpace(colon + 1, end);
-        const char *semi = findOutside(valueStart, end, ";");
+        const char *valueStart = skip_space(colon + 1, end);
+        const char *semi = find_outside(valueStart, end, ";");
         const char *valueEnd = semi;
         while (valueEnd > valueStart && isspace((unsigned char)valueEnd[-1]))
             valueEnd--;
@@ -337,7 +337,7 @@ static void readFontFaceDeclarations(dbj_str_slice declarations, dbj_str_slice *
 }
 
 /* Adds the rules from cur up to end to list. False when out of memory. */
-static bool readRules(const char *cur, const char *end, const css_media *media, int depth, css_rule_list *list)
+[[nodiscard]] static bool read_rules(const char *cur, const char *end, const css_media *media, int depth, css_rule_list *list)
 {
     constexpr int maxMediaDepth = 16; /* @media in @media; what is deeper is dropped */
 
@@ -349,7 +349,7 @@ static bool readRules(const char *cur, const char *end, const css_media *media, 
             return true;
 
         bool atRule = *cur == '@';
-        const char *open = findOutside(cur, end, atRule ? ";{" : "{");
+        const char *open = find_outside(cur, end, atRule ? ";{" : "{");
         if (open >= end)
             return true;
         if (*open == ';') /* an @ rule with no block, such as @import */
@@ -358,30 +358,30 @@ static bool readRules(const char *cur, const char *end, const css_media *media, 
             continue;
         }
 
-        const char *close = blockEnd(open + 1, end);
-        const char *condition = atRule ? mediaCondition(cur, open) : nullptr;
+        const char *close = block_end(open + 1, end);
+        const char *condition = atRule ? media_condition(cur, open) : nullptr;
         if (condition && depth < maxMediaDepth)
         {
             const css_media *inner = css_media_add(&list->media, slice_make((size_t)(open - condition), condition), media);
-            if (!inner || !readRules(open + 1, close, inner, depth + 1, list))
+            if (!inner || !read_rules(open + 1, close, inner, depth + 1, list))
                 return false;
         }
 
         dbj_str_slice declarations = slice_make((size_t)(close - open - 1), open + 1);
-        if (atRule && !condition && isFontFaceRule(cur, open))
+        if (atRule && !condition && is_font_face_rule(cur, open))
         {
             dbj_str_slice family, src;
-            readFontFaceDeclarations(declarations, &family, &src);
+            read_font_face_declarations(declarations, &family, &src);
             if (slice_len(family) && slice_len(src) && !css_font_face_add(&list->fontFaces, family, src))
                 return false;
         }
         while (!atRule && cur < open)
         {
-            const char *comma = findOutside(cur, open, ",");
+            const char *comma = find_outside(cur, open, ",");
             css_part parts[maxSelectorParts];
             css_target target;
-            size_t count = readSelector(cur, comma, parts, &target);
-            if (count && !appendRule(list, count, parts, target, declarations, media))
+            size_t count = read_selector(cur, comma, parts, &target);
+            if (count && !append_rule(list, count, parts, target, declarations, media))
                 return false;
             cur = comma + 1;
         }
@@ -393,7 +393,7 @@ css_rules_result css_rules_parse(size_t len, const char text[static len], dbj_st
 {
     css_rule_list list = {};
     const css_media *whole = slice_len(media) ? css_media_add(&list.media, media, nullptr) : nullptr;
-    if ((slice_len(media) && !whole) || !readRules(text, text + len, whole, 0, &list))
+    if ((slice_len(media) && !whole) || !read_rules(text, text + len, whole, 0, &list))
     {
         css_rules_free(list.first);
         css_media_free(list.media.first);

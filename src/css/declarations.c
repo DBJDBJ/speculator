@@ -13,7 +13,7 @@
 
 /* One to four lengths, for the sides of a box. False, setting nothing, if one of
    them cannot be read. */
-static bool applyBoxShorthand(const char *value, css_length *top, css_length *right,
+static bool apply_box_shorthand(const char *value, css_length *top, css_length *right,
                               css_length *bottom, css_length *left)
 {
     constexpr int boxShorthandSides = 4;
@@ -52,7 +52,7 @@ static bool applyBoxShorthand(const char *value, css_length *top, css_length *ri
 }
 
 /* The logical names, for text that runs left to right and top to bottom. */
-static const char *physicalName(const char *key)
+[[nodiscard]] static const char *physical_name(const char *key)
 {
     static const struct { const char *logical, *physical; } names[] = {
         {"margin-inline-start", "margin-left"}, {"margin-inline-end", "margin-right"},
@@ -66,7 +66,7 @@ static const char *physicalName(const char *key)
 }
 
 /* key: inherit */
-static void applyInherit(dom_node *tag, const char *key)
+static void apply_inherit(dom_node *tag, const char *key)
 {
     if (!tag->parent)
         return;
@@ -116,7 +116,7 @@ static void applyInherit(dom_node *tag, const char *key)
     }
 }
 
-static bool readColor(char *value, SDL_Color *out)
+static bool read_color(char *value, SDL_Color *out)
 {
     int r = -1, g = 0, b = 0, a = 255;
     parse_color(value, 0, (int)strlen(value), &r, &g, &b, &a);
@@ -128,7 +128,7 @@ static bool readColor(char *value, SDL_Color *out)
 
 /* The shorthand sets every background property, so a value naming no colour, such as
    "none" or "0 0", makes the background transparent. */
-static void applyBackground(dom_node *tag, const char *value)
+static void apply_background(dom_node *tag, const char *value)
 {
     tag->style.background = (SDL_Color){};
     while (*value)
@@ -143,21 +143,21 @@ static void applyBackground(dom_node *tag, const char *value)
         size_t length = (size_t)(end - value);
         memcpy(part, value, length); /* value is itself shorter than cssValueSize */
         part[length] = '\0';
-        if (readColor(part, &tag->style.background))
+        if (read_color(part, &tag->style.background))
             return;
         value = end;
     }
 }
 
-static void applyGap(const char *value, css_length *row, css_length *column)
+static void apply_gap(const char *value, css_length *row, css_length *column)
 {
     css_length ignored;
-    applyBoxShorthand(value, row, column, &ignored, &ignored);
+    apply_box_shorthand(value, row, column, &ignored, &ignored);
 }
 
 /* tag is a ::before or ::after: its text becomes what "content" says. Without a string
    to show it is left with no text, and css_generate() then drops it. */
-static void applyContent(dom_node *tag, const char *value)
+static void apply_content(dom_node *tag, const char *value)
 {
     dom_node *old = tag->first;
     if (old)
@@ -176,7 +176,7 @@ static void applyContent(dom_node *tag, const char *value)
     dom_node *child = calloc(1, sizeof(*child));
     if (!owned || !child)
     {
-        DBJ_FATAL_LOG("Out of memory: applyContent");
+        DBJ_FATAL_LOG("Out of memory: apply_content");
         exit(1);
     }
     memcpy(owned, text, len);
@@ -203,7 +203,7 @@ static const css_keyword positionNames[] = {
     {"fixed", POSITION_FIXED}, {"sticky", POSITION_STICKY}};
 
 /* 0, each property's own default, for a word not in the list. */
-static int readKeyword(const char *value, size_t count, const css_keyword names[static count])
+[[nodiscard]] static int read_keyword(const char *value, size_t count, const css_keyword names[static count])
 {
     for (size_t i = 0; i < count; i++)
         if (!strcasecmp(value, names[i].name))
@@ -211,13 +211,13 @@ static int readKeyword(const char *value, size_t count, const css_keyword names[
     return 0;
 }
 
-static align_items readAlign(const char *value)
+[[nodiscard]] static align_items read_align(const char *value)
 {
-    return readKeyword(value, sizeof(alignNames) / sizeof(*alignNames), alignNames);
+    return read_keyword(value, sizeof(alignNames) / sizeof(*alignNames), alignNames);
 }
 
 /* place-items: <align-items> <justify-items>, or one value for both */
-static void applyPlaceItems(css_styles *style, const char *value)
+static void apply_place_items(css_styles *style, const char *value)
 {
     const char *end = css_value_part_end(value);
     const char *second = end + strspn(end, " \t\r\n");
@@ -225,13 +225,13 @@ static void applyPlaceItems(css_styles *style, const char *value)
     size_t len = (size_t)(end - value);
     memcpy(first, value, len); /* value is itself shorter than cssValueSize */
     first[len] = '\0';
-    style->alignItems = readAlign(first);
-    style->justifyItems = *second ? readAlign(second) : style->alignItems;
+    style->alignItems = read_align(first);
+    style->justifyItems = *second ? read_align(second) : style->alignItems;
 }
 
 /* The @font-face rule of list, if any, whose family is name, already fetched; nullptr
    while that fetch is still pending or failed, so the caller falls through instead. */
-static const css_font_face *matchFontFace(const css_font_face *list, const char *name, size_t len)
+[[nodiscard]] static const css_font_face *match_font_face(const css_font_face *list, const char *name, size_t len)
 {
     for (; list; list = list->next)
         if (list->bytes && slice_len(list->family) == len &&
@@ -245,7 +245,7 @@ static const css_font_face *matchFontFace(const css_font_face *list, const char 
    bundled either, the list's own first choice matched against this machine's installed
    fonts (see architecture/feasible/application/fonts_solution/fonts_solution.md), falling
    back to Poppins if fontconfig has no match either. */
-static css_font_family readFontFamily(const char *value, css_font_cache *fontCache)
+[[nodiscard]] static css_font_family read_font_family(const char *value, css_font_cache *fontCache)
 {
     static const css_keyword bundled[] = {{"Poppins", FONT_POPPINS}, {"Ubuntu", FONT_UBUNTU}};
     static const char around[] = " \t\r\n\"'";
@@ -266,7 +266,7 @@ static css_font_family readFontFamily(const char *value, css_font_cache *fontCac
             firstName = name;
             firstLen = len;
         }
-        const css_font_face *face = fontCache ? matchFontFace(fontCache->fontFaces, name, len) : nullptr;
+        const css_font_face *face = fontCache ? match_font_face(fontCache->fontFaces, name, len) : nullptr;
         if (face)
             return (css_font_family){.tag = FONT_FACE, .face = face};
         for (size_t i = 0; i < sizeof(bundled) / sizeof(*bundled); i++)
@@ -280,7 +280,7 @@ static css_font_family readFontFamily(const char *value, css_font_cache *fontCac
 }
 
 /* False for a word that is no weight. */
-static bool readFontWeight(const dom_node *tag, const char *value, double *weight)
+[[nodiscard]] static bool read_font_weight(const dom_node *tag, const char *value, double *weight)
 {
     double inherited = css_inherited_style(tag).fontweight.value;
     char *end;
@@ -303,7 +303,7 @@ static bool readFontWeight(const dom_node *tag, const char *value, double *weigh
 
 /* flex: <grow> <shrink> <basis>. Left out, they are not the initial values: "flex: 1"
    shares out all the space, whatever the content. */
-static void applyFlex(css_styles *style, const char *value)
+static void apply_flex(css_styles *style, const char *value)
 {
     style->flexGrow = style->flexShrink = 1;
     style->flexBasis = make_css_length(0, CSS_AUTO);
@@ -340,7 +340,7 @@ static void applyFlex(css_styles *style, const char *value)
 }
 
 /* One part of a border: its width, its style or its colour, whichever it reads as. */
-static void applyBorderPart(css_border *border, char *part)
+static void apply_border_part(css_border *border, char *part)
 {
     static const char *const styles[] = {"solid", "dashed", "dotted", "double",
                                          "groove", "ridge", "inset", "outset"};
@@ -358,7 +358,7 @@ static void applyBorderPart(css_border *border, char *part)
         border->colored = false;
     else if (css_length_read(part, &width) && !css_length_is_auto(width))
         border->width = width;
-    else if (readColor(part, &border->color))
+    else if (read_color(part, &border->color))
         border->colored = true;
     else
         for (size_t i = 0; i < sizeof(styles) / sizeof(*styles); i++)
@@ -368,7 +368,7 @@ static void applyBorderPart(css_border *border, char *part)
 
 /* border, border-<side>, and either of them with -width, -style or -color added.
    False when key is none of these. */
-static bool applyBorder(dom_node *tag, const char *key, const char *value)
+[[nodiscard]] static bool apply_border(dom_node *tag, const char *key, const char *value)
 {
     static const struct { const char *name; bool on[boxSides]; } groups[] = {
         {"-top", {[SIDE_TOP] = true}}, {"-right", {[SIDE_RIGHT] = true}},
@@ -411,18 +411,18 @@ static bool applyBorder(dom_node *tag, const char *key, const char *value)
             continue;
         if (!whole)
         {
-            applyBorderPart(border, parts[partOf[count - 1][side]]);
+            apply_border_part(border, parts[partOf[count - 1][side]]);
             continue;
         }
         *border = (css_border){.width = make_css_length(3, CSS_PX)};
         for (int i = 0; i < count; i++)
-            applyBorderPart(border, parts[i]);
+            apply_border_part(border, parts[i]);
     }
     return true;
 }
 
 /* transform: only the functions that move a box are applied; any other is skipped. */
-static void applyTransform(css_styles *style, const char *value)
+static void apply_transform(css_styles *style, const char *value)
 {
     style->translateX = style->translateY = make_css_length(0, CSS_PX);
     while (*(value += strspn(value, " \t\r\n")))
@@ -458,20 +458,20 @@ static void applyTransform(css_styles *style, const char *value)
     }
 }
 
-static void applyDeclaration(dom_node *tag, const char *key, char *value, css_font_cache *fontCache)
+static void apply_declaration(dom_node *tag, const char *key, char *value, css_font_cache *fontCache)
 {
-    key = physicalName(key);
+    key = physical_name(key);
     if (!strcasecmp(value, "inherit"))
     {
-        applyInherit(tag, key);
+        apply_inherit(tag, key);
         return;
     }
 
-    if (applyBorder(tag, key, value) || css_grid_apply(tag, key, value))
+    if (apply_border(tag, key, value) || css_grid_apply(tag, key, value))
         return;
     if (!strcasecmp(key, "transform"))
     {
-        applyTransform(&tag->style, value);
+        apply_transform(&tag->style, value);
         return;
     }
 
@@ -494,7 +494,7 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value, css_fo
     else if (!strcasecmp(key, "box-sizing"))
         tag->style.borderBox = !strcasecmp(value, "border-box");
     else if (!strcasecmp(key, "margin"))
-        applyBoxShorthand(value, &tag->style.margintop, &tag->style.marginright,
+        apply_box_shorthand(value, &tag->style.margintop, &tag->style.marginright,
                           &tag->style.marginbottom, &tag->style.marginleft);
     else if (!strcasecmp(key, "margin-top"))
         tag->style.margintop = length;
@@ -505,7 +505,7 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value, css_fo
     else if (!strcasecmp(key, "margin-left"))
         tag->style.marginleft = length;
     else if (!strcasecmp(key, "padding"))
-        applyBoxShorthand(value, &tag->style.paddingtop, &tag->style.paddingright,
+        apply_box_shorthand(value, &tag->style.paddingtop, &tag->style.paddingright,
                           &tag->style.paddingbottom, &tag->style.paddingleft);
     else if (!strcasecmp(key, "padding-top"))
         tag->style.paddingtop = length;
@@ -528,11 +528,11 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value, css_fo
     else if (!strcasecmp(key, "font-weight"))
     {
         double weight;
-        if (readFontWeight(tag, value, &weight))
+        if (read_font_weight(tag, value, &weight))
             tag->style.fontweight = make_css_length(weight, CSS_PX);
     }
     else if (!strcasecmp(key, "font-family"))
-        tag->style.fontFamily = readFontFamily(value, fontCache);
+        tag->style.fontFamily = read_font_family(value, fontCache);
     else if (!strcasecmp(key, "text-align"))
     {
         double alignment = !strcasecmp(value, "center") ? 1 :
@@ -579,15 +579,15 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value, css_fo
             tag->style.displayOuter = DISPLAY_OUTER_NONE;
     }
     else if (!strcasecmp(key, "gap"))
-        applyGap(value, &tag->style.rowGap, &tag->style.columnGap);
+        apply_gap(value, &tag->style.rowGap, &tag->style.columnGap);
     else if (!strcasecmp(key, "row-gap"))
         tag->style.rowGap = length;
     else if (!strcasecmp(key, "column-gap"))
         tag->style.columnGap = length;
     else if (!strcasecmp(key, "justify-content"))
-        tag->style.justifyContent = readKeyword(value, sizeof(justifyNames) / sizeof(*justifyNames), justifyNames);
+        tag->style.justifyContent = read_keyword(value, sizeof(justifyNames) / sizeof(*justifyNames), justifyNames);
     else if (!strcasecmp(key, "position"))
-        tag->style.position = readKeyword(value, sizeof(positionNames) / sizeof(*positionNames), positionNames);
+        tag->style.position = read_keyword(value, sizeof(positionNames) / sizeof(*positionNames), positionNames);
     else if (!strcasecmp(key, "visibility"))
         tag->style.hidden = !strcasecmp(value, "hidden") || !strcasecmp(value, "collapse");
     else if (!strcasecmp(key, "opacity"))
@@ -607,24 +607,24 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value, css_fo
     else if (!strcasecmp(key, "content"))
     {
         if (tag->element.generated)
-            applyContent(tag, value);
+            apply_content(tag, value);
     }
     else if (!strcasecmp(key, "flex-direction"))
         tag->style.flexDirection = !strcasecmp(value, "column");
     else if (!strcasecmp(key, "flex-wrap"))
         tag->style.flexWrap = !strcasecmp(value, "wrap");
     else if (!strcasecmp(key, "align-items"))
-        tag->style.alignItems = readAlign(value);
+        tag->style.alignItems = read_align(value);
     else if (!strcasecmp(key, "justify-items"))
-        tag->style.justifyItems = readAlign(value);
+        tag->style.justifyItems = read_align(value);
     else if (!strcasecmp(key, "place-items"))
-        applyPlaceItems(&tag->style, value);
+        apply_place_items(&tag->style, value);
     else if (!strcasecmp(key, "align-self"))
-        tag->style.alignSelf = !strcasecmp(value, "auto") ? ALIGN_AUTO : readAlign(value);
+        tag->style.alignSelf = !strcasecmp(value, "auto") ? ALIGN_AUTO : read_align(value);
     else if (!strcasecmp(key, "justify-self"))
-        tag->style.justifySelf = !strcasecmp(value, "auto") ? ALIGN_AUTO : readAlign(value);
+        tag->style.justifySelf = !strcasecmp(value, "auto") ? ALIGN_AUTO : read_align(value);
     else if (!strcasecmp(key, "flex"))
-        applyFlex(&tag->style, value);
+        apply_flex(&tag->style, value);
     else if (!strcasecmp(key, "flex-grow"))
         tag->style.flexGrow = strtod(value, nullptr);
     else if (!strcasecmp(key, "flex-shrink"))
@@ -632,16 +632,16 @@ static void applyDeclaration(dom_node *tag, const char *key, char *value, css_fo
     else if (!strcasecmp(key, "flex-basis"))
         tag->style.flexBasis = length;
     else if (!strcasecmp(key, "color"))
-        readColor(value, &tag->style.color);
+        read_color(value, &tag->style.color);
     else if (!strcasecmp(key, "background-color"))
-        readColor(value, &tag->style.background);
+        read_color(value, &tag->style.background);
     else if (!strcasecmp(key, "background"))
-        applyBackground(tag, value);
+        apply_background(tag, value);
 }
 
 /* If the value at content[start..end) ends in "!important", returns where the
    value itself ends; otherwise -1. */
-static int importantValueEnd(const char *content, int start, int end)
+[[nodiscard]] static int important_value_end(const char *content, int start, int end)
 {
     constexpr int wordLength = sizeof("important") - 1;
     int cut = end - wordLength;
@@ -693,7 +693,7 @@ void parse_css_properties(dom_node *tag, const char *content, int ind, int len, 
             valueEnd--;
 
         bool custom = keyEnd - keyStart > 2 && !strncmp(content + keyStart, "--", 2);
-        int importantEnd = importantValueEnd(content, valueStart, valueEnd);
+        int importantEnd = important_value_end(content, valueStart, valueEnd);
         if (custom != pass.custom || (importantEnd >= 0) != pass.important)
             continue; /* another pass applies it */
         if (pass.important)
@@ -720,7 +720,7 @@ void parse_css_properties(dom_node *tag, const char *content, int ind, int len, 
 
         char value[cssValueSize];
         if (css_value_expand(tag, valueText, value))
-            applyDeclaration(tag, key, value, fontCache);
+            apply_declaration(tag, key, value, fontCache);
 
         if (ind < end && content[ind] == ';')
             ind++;

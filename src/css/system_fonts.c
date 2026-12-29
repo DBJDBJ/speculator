@@ -12,7 +12,7 @@
 /* The file fontconfig considers the best match for name (NUL-terminated), copied into
    path, or nullptr if FcNameParse()/FcFontMatch()/the match's own file path all fail, or
    the resolved path does not fit path[0..pathSize). Caller already holds dbj_ttf_lock(). */
-static const char *resolveViaFontconfig(const char *name, char *path, size_t pathSize)
+[[nodiscard]] static const char *resolve_via_fontconfig(const char *name, char *path, size_t pathSize)
 {
     FcPattern *query = FcNameParse((const FcChar8 *)name);
     if (!query)
@@ -40,10 +40,10 @@ static const char *resolveViaFontconfig(const char *name, char *path, size_t pat
 }
 
 /* One CSS generic keyword, resolved through fontconfig, logged either way. */
-static void logGenericMatch(const char *generic)
+static void log_generic_match(const char *generic)
 {
     char path[256];
-    if (resolveViaFontconfig(generic, path, sizeof path))
+    if (resolve_via_fontconfig(generic, path, sizeof path))
         DBJ_LOG("fontconfig: \"%s\" -> %s", generic, path);
     else
         DBJ_WARN_LOG("fontconfig: no usable match for \"%s\"", generic);
@@ -59,7 +59,7 @@ void log_system_font_probe(void)
 
     static const char *generic[] = {"sans-serif", "serif", "monospace"};
     for (size_t index = 0; index < sizeof generic / sizeof *generic; index++)
-        logGenericMatch(generic[index]);
+        log_generic_match(generic[index]);
 }
 
 const char *system_font_match(css_font_cache *fontCache, const char *name, size_t nameLen)
@@ -87,7 +87,7 @@ const char *system_font_match(css_font_cache *fontCache, const char *name, size_
     if (!FcInit())
         return nullptr;
 
-    return resolveViaFontconfig(entry->family, entry->path, sizeof entry->path);
+    return resolve_via_fontconfig(entry->family, entry->path, sizeof entry->path);
 }
 
 const char *system_generic_font_path(const char *generic, char *path, size_t pathSize)
@@ -98,5 +98,5 @@ const char *system_generic_font_path(const char *generic, char *path, size_t pat
     if (!FcInit())
         return nullptr;
 
-    return resolveViaFontconfig(generic, path, pathSize);
+    return resolve_via_fontconfig(generic, path, pathSize);
 }

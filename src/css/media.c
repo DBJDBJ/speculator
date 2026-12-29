@@ -11,7 +11,7 @@
 /* More than any sane condition has; queries after that are left out. */
 constexpr int maxTests = 64;
 
-static dbj_str_slice trimmed(const char *start, const char *end)
+[[nodiscard]] static dbj_str_slice trimmed(const char *start, const char *end)
 {
     while (start < end && isspace((unsigned char)*start))
         start++;
@@ -21,7 +21,7 @@ static dbj_str_slice trimmed(const char *start, const char *end)
 }
 
 /* A width or height test. False if it is another one, or its length is not supported. */
-static bool readSize(dbj_str_slice name, dbj_str_slice value, css_media_test *test)
+[[nodiscard]] static bool read_size(dbj_str_slice name, dbj_str_slice value, css_media_test *test)
 {
     static const struct { const char *name; bool vertical, largest; } sizes[] = {
         {"min-width", false, false}, {"max-width", false, true},
@@ -56,7 +56,7 @@ static bool readSize(dbj_str_slice name, dbj_str_slice value, css_media_test *te
 }
 
 /* What stands between brackets: a name, or a name and a value. False if not supported. */
-static bool readFeature(const char *cur, const char *end, css_media_test *test)
+[[nodiscard]] static bool read_feature(const char *cur, const char *end, css_media_test *test)
 {
     static const struct { const char *name, *value; bool alone; } known[] = {
         {"prefers-color-scheme", "light", true}, {"prefers-reduced-motion", "no-preference", false},
@@ -74,11 +74,11 @@ static bool readFeature(const char *cur, const char *end, css_media_test *test)
         test->known = colon ? slice_is(value, known[i].value) : known[i].alone;
         return true;
     }
-    return slice_len(value) && readSize(name, value, test);
+    return slice_len(value) && read_size(name, value, test);
 }
 
 /* The ')' that belongs to the '(' at cur, or end. */
-static const char *bracketEnd(const char *cur, const char *end)
+[[nodiscard]] static const char *bracket_end(const char *cur, const char *end)
 {
     int depth = 0;
     for (; cur < end; cur++)
@@ -92,7 +92,7 @@ static const char *bracketEnd(const char *cur, const char *end)
 
 /* Such as: only screen and (max-width: 600px). Returns the number of tests, 0 if the query
    is not supported. */
-static int readQuery(const char *cur, const char *end, int room, css_media_test tests[static room])
+[[nodiscard]] static int read_query(const char *cur, const char *end, int room, css_media_test tests[static room])
 {
     int count = 0;
     bool negated = false, begun = false, wanted = true; /* a test is wanted, not an "and" */
@@ -107,8 +107,8 @@ static int readQuery(const char *cur, const char *end, int room, css_media_test 
         css_media_test test = {.startsQuery = count == 0};
         if (*cur == '(')
         {
-            const char *close = bracketEnd(cur, end);
-            if (close == end || !readFeature(cur + 1, close, &test))
+            const char *close = bracket_end(cur, end);
+            if (close == end || !read_feature(cur + 1, close, &test))
                 return 0;
             cur = close + 1;
         }
@@ -156,8 +156,8 @@ const css_media *css_media_add(css_media_list *list, dbj_str_slice text, const c
     {
         const char *comma = cur;
         while (comma < end && *comma != ',')
-            comma = *comma == '(' ? bracketEnd(comma, end) : comma + 1;
-        int added = readQuery(cur, comma, maxTests - count, tests + count);
+            comma = *comma == '(' ? bracket_end(comma, end) : comma + 1;
+        int added = read_query(cur, comma, maxTests - count, tests + count);
         if (!added)
             tests[count] = (css_media_test){.kind = MEDIA_KNOWN, .startsQuery = true};
         count += added ? added : 1;
@@ -178,7 +178,7 @@ const css_media *css_media_add(css_media_list *list, dbj_str_slice text, const c
     return media;
 }
 
-static bool testHolds(const css_media_test *test, double width, double height)
+[[nodiscard]] static bool test_holds(const css_media_test *test, double width, double height)
 {
     switch (test->kind)
     {
@@ -193,13 +193,13 @@ static bool testHolds(const css_media_test *test, double width, double height)
     return false;
 }
 
-static bool queriesHold(const css_media *media, double width, double height)
+[[nodiscard]] static bool queries_hold(const css_media *media, double width, double height)
 {
     for (int i = 0; i < media->count;)
     {
         bool negated = media->tests[i].negated, holds = true;
         do
-            holds = testHolds(&media->tests[i], width, height) && holds;
+            holds = test_holds(&media->tests[i], width, height) && holds;
         while (++i < media->count && !media->tests[i].startsQuery);
         if (holds != negated)
             return true;
@@ -212,7 +212,7 @@ bool css_media_update(css_media *list, double width, double height)
     bool changed = false;
     for (css_media *media = list; media; media = media->next)
     {
-        bool holds = (!media->outer || media->outer->holds) && queriesHold(media, width, height);
+        bool holds = (!media->outer || media->outer->holds) && queries_hold(media, width, height);
         changed = changed || holds != media->holds;
         media->holds = holds;
     }
