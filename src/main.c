@@ -25,23 +25,23 @@ static void semver_constructor(void)
 
 static void drawFrame(void)
 {
-    updateTabLoads();
+    update_tab_loads();
     update_window_size();
 
-    int maxOffset = maxTabOffset();
-    if (tabOffset > maxOffset)
-        tabOffset = maxOffset;
+    int maxOffset = max_tab_offset();
+    if (tab_offset > maxOffset)
+        tab_offset = maxOffset;
 
-    syncAddressBarText();
+    sync_address_bar_text();
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
 
-    render_page(currentTab);
-    draw_border(tabHead, tabOffset);
+    render_page(current_tab);
+    draw_border(tab_head, tab_offset);
     draw_search_bar();
     render_setting();
-    drawContextMenu();
+    draw_context_menu();
     draw_status_bar();
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
@@ -94,14 +94,14 @@ int main(int argc, char *argv[static argc + 1])
     if (dbj_config.load_local_tests <= 0)
 #endif
     {
-        addTab("Home", "");
+        add_tab("Home", "");
         if (dbj_config.home_url[0])
         {
             char *homeCopy = DBJ_STRDUP(dbj_config.home_url);
             if (homeCopy)
             {
-                navigateTab(currentTab, homeCopy);
-                startTabLoad(currentTab);
+                navigate_tab(current_tab, homeCopy);
+                start_tab_load(current_tab);
             }
         }
     }
@@ -122,20 +122,20 @@ int main(int argc, char *argv[static argc + 1])
     for (int round = 0; round < dbj_config.load_local_tests; round++)
         for (int pageIndex = 0; pageIndex < localTestPageCount; pageIndex++)
         {
-            addTab(localTestPages[pageIndex], "");
+            add_tab(localTestPages[pageIndex], "");
 
             char url[64];
             snprintf(url, sizeof url, "file://pages/%s.html", localTestPages[pageIndex]);
             char *urlCopy = DBJ_STRDUP(url);
             if (urlCopy)
             {
-                navigateTab(currentTab, urlCopy);
-                startTabLoad(currentTab);
+                navigate_tab(current_tab, urlCopy);
+                start_tab_load(current_tab);
             }
         }
 #endif
 
-    int running = 1;
+    bool running = true;
     SDL_Event event;
     while (running)
     {
@@ -144,21 +144,21 @@ int main(int argc, char *argv[static argc + 1])
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE))
             {
-                running = 0;
+                running = false;
                 break;
             }
-            handleEvent(event, &running);
+            handle_event(event, &running);
         }
 
         if (!running)
             break;
-        if (!currentTab)
-            running = 0;
+        if (!current_tab)
+            running = false;
         drawFrame();
     }
 
     SDL_HideWindow(window);
-    clearTabs();
+    clear_tabs();
     networkShutdown();
     shutdown_renderer();
 

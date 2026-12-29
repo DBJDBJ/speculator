@@ -7,7 +7,7 @@
 #include <SDL2/SDL_image.h>
 #include <SDL2/SDL_ttf.h>
 
-typedef struct Tab Tab;
+typedef struct tab_t tab_t;
 typedef struct dom_node dom_node;
 
 typedef struct{
@@ -95,9 +95,9 @@ struct layout_node{
     struct layout_node* nextAllocation;
 };
 
-void build_layout(Tab *tab);
+void build_layout(tab_t *tab);
 /* Lays out the page again, for instance after the window changed size. */
-void layout_page(Tab *tab);
+void layout_page(tab_t *tab);
 void free_layout(layout_node *nodes);
 void clear_layout_lines(layout_node *node);
 void bfc_layout(layout_node *root, double x, double y, double *w, double *h, bool fitContent, bool onlyOne);
@@ -106,11 +106,11 @@ void print_layout_tree(layout_node* root, int off);
 [[nodiscard]] bool is_open(const dom_node *tag);
 /* The details that a click on tag opens or closes; nullptr unless tag is its summary. */
 [[nodiscard]] dom_node *details_of(const dom_node *tag);
-void toggle_details(Tab *tab, dom_node *details);
+void toggle_details(tab_t *tab, dom_node *details);
 void free_text(text_word *text);
 /* After styling a page again: frees the texts in root's tree that now look different, so
    that layout renders them again. */
 void drop_stale_texts(dom_node *root);
-void render_layout(layout_node *root, Tab *tab);
+void render_layout(layout_node *root, tab_t *tab);
 /* The background of html, or else of body, behind everything. */
-void render_page_background(const Tab *tab);
+void render_page_background(const tab_t *tab);

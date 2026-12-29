@@ -28,6 +28,7 @@ wrong when a decision *was* attempted — see
   - [Logical Architecture](#logical-architecture)
   - [Why it resists the obvious fix](#why-it-resists-the-obvious-fix)
   - [What would have to happen first](#what-would-have-to-happen-first)
+  - [Related: Tab's own naming collision](#related-tabs-own-naming-collision)
   - [Implementations](#implementations)
 
 ## What is described, architected and decided
@@ -124,6 +125,30 @@ role) before touching a field that would stop being universally
 present. That is itself a decision, with its own risk (a missed call
 site silently reads stale or reinterpreted data), not a safe
 precondition to assume here.
+
+## Related: Tab's own naming collision
+
+Not a `layout_node` problem, but the same codebase and worth recording
+next to it: [browser_part.md](../../application/c23_modernization/browser_part.md)'s
+C23 pass over `include/browser` ran into the one genuinely hard naming
+call this whole modernization series has hit. `Tab` (`include/browser/tabs.h`)
+is what owns `layout_node`'s lifecycle — `tab->LAYOUT`, the root of the
+tree this document is about, and `tab->layoutAllocations`, every node
+`build_layout` and `free_layout` ever touch — and it is also the single
+most-referenced type in the codebase: every function signature across
+`html/`, `css/`, `renderer/` and `browser/` reads `Tab *tab`.
+
+Plain case-folding (`Tab`→`tab`) is mechanically safe here — grep
+confirms no bare global is already named `tab`, only function
+parameters and locals, which C lets shadow a typedef name without
+conflict — but it would make `Tab *tab` read as `tab *tab` at every
+one of those call sites, the exact confusion `css_part.md` avoided by
+giving `Position`/`Styles` a qualifier instead of a bare case-fold.
+DBJ's resolution: the POSIX `_t` suffix, not a descriptive qualifier
+and not a bare case-fold — `Tab`→`tab_t`, `TAB_STATE`→`tab_state_t`.
+Recorded here because the next time this document's own "role-aware
+redesign" question is picked back up, it will be `tab_t *tab`'s
+lifecycle the redesign has to fit inside, not `Tab *tab`'s.
 
 ## Implementations
 

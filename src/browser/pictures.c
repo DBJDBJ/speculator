@@ -24,18 +24,18 @@ typedef struct
 
 /* The picture thread fills in one surface after the other, and then counts it in arrived.
    The main thread only looks at those already counted, so there is nothing to lock. */
-struct PictureLoad
+struct picture_load
 {
     SDL_Thread *thread;
     atomic_bool cancelled;
     atomic_int arrived;
     int placed; /* how many of those the page has already */
     int count;
-    struct PictureLoad *next;
+    struct picture_load *next;
     Picture pictures[];
 };
 
-static PictureLoad *cancelledPictures;
+static picture_load *cancelledPictures;
 
 static SDL_Surface *fetchPicture(const char *url, const atomic_bool *cancelled)
 {
@@ -50,7 +50,7 @@ static SDL_Surface *fetchPicture(const char *url, const atomic_bool *cancelled)
 
 static int loadPictures(void *arg)
 {
-    PictureLoad *load = arg;
+    picture_load *load = arg;
     defer { networkThreadEnd(); }
 
     /* When cancelled the rest is still counted, which tells that the thread is done. */
@@ -62,7 +62,7 @@ static int loadPictures(void *arg)
     return 0;
 }
 
-static void freePictures(PictureLoad *load)
+static void freePictures(picture_load *load)
 {
     SDL_WaitThread(load->thread, nullptr);
     for (int i = 0; i < load->count; i++)
@@ -74,7 +74,7 @@ static void freePictures(PictureLoad *load)
     DBJ_FREE(load);
 }
 
-static char *pictureUrl(const Tab *tab, const dom_attr *src)
+static char *pictureUrl(const tab_t *tab, const dom_attr *src)
 {
     size_t len = slice_len(src->value);
     char *text = DBJ_MALLOC(len + 1);
@@ -103,7 +103,7 @@ static const dom_attr *pictureSrc(const dom_node *tag)
                ? dom_attr_find(tag->element.attrs, "src") : nullptr;
 }
 
-void startPictures(Tab *tab)
+void start_pictures(tab_t *tab)
 {
     if (!dbj_config.render_images)
         return;
@@ -114,7 +114,7 @@ void startPictures(Tab *tab)
     if (!count)
         return;
 
-    PictureLoad *load = DBJ_CALLOC(1, sizeof(*load) + (size_t)count * sizeof(load->pictures[0]));
+    picture_load *load = DBJ_CALLOC(1, sizeof(*load) + (size_t)count * sizeof(load->pictures[0]));
     if (!load)
         return;
     atomic_init(&load->cancelled, false);
@@ -127,16 +127,16 @@ void startPictures(Tab *tab)
     load->thread = SDL_CreateThread(loadPictures, "pictures", load);
     if (!load->thread)
     {
-        DBJ_ERR_LOG("startPictures: no thread: %s", SDL_GetError());
+        DBJ_ERR_LOG("start_pictures: no thread: %s", SDL_GetError());
         freePictures(load);
         return;
     }
     tab->pictures = load;
 }
 
-void updatePictures(Tab *tab)
+void update_pictures(tab_t *tab)
 {
-    PictureLoad *load = tab->pictures;
+    picture_load *load = tab->pictures;
     if (!load)
         return;
 
@@ -163,9 +163,9 @@ void updatePictures(Tab *tab)
     }
 }
 
-void cancelPictures(Tab *tab)
+void cancel_pictures(tab_t *tab)
 {
-    PictureLoad *load = tab->pictures;
+    picture_load *load = tab->pictures;
     if (!load)
         return;
 
@@ -175,11 +175,11 @@ void cancelPictures(Tab *tab)
     cancelledPictures = load;
 }
 
-void collectCancelledPictures(bool wait)
+void collect_cancelled_pictures(bool wait)
 {
-    for (PictureLoad **next = &cancelledPictures; *next;)
+    for (picture_load **next = &cancelledPictures; *next;)
     {
-        PictureLoad *load = *next;
+        picture_load *load = *next;
         if (wait || atomic_load(&load->arrived) == load->count)
         {
             *next = load->next;

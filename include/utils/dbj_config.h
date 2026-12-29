@@ -41,7 +41,7 @@ typedef struct
        architecture/feasible/application/search_from_address_bar/search_from_address_bar.md.
        Defaults to DuckDuckGo's own no-JavaScript results page, since Speculator runs no
        JavaScript and a typical search homepage would render blank here. %s is replaced
-       with the typed text, percent-encoded by resolveAddressBarInput()
+       with the typed text, percent-encoded by resolve_address_bar_input()
        (src/browser/address_resolve.c) -- never left as literal text in the request. */
     char search_url[512];
     /* speculator_arena: present and nonzero selects the ARENA

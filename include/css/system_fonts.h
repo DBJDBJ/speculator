@@ -15,7 +15,7 @@ void log_system_font_probe(void);
 /* Steps 4-5: resolves one CSS font-family name (name need not be NUL-terminated; it is
    exactly nameLen bytes) against this machine's installed fonts, caching the result in
    fontCache so a page never asks fontconfig the same name twice. Returns a pointer that
-   lives as long as fontCache itself (a page's Tab, in practice), or nullptr if fontconfig
+   lives as long as fontCache itself (a page's tab_t, in practice), or nullptr if fontconfig
    found no match, the name does not fit the cache's fixed buffers, or the cache already
    holds systemFontCacheMax distinct names. Takes dbj_ttf_lock(): fontconfig's global state
    is no safer across this project's per-tab loading threads than SDL_ttf's own is. */

@@ -211,7 +211,7 @@ static int appendParsedNode(HtmlBuffer *buffer, const dom_node *node,
     return 1;
 }
 
-serialized_html_ptr_result serialize_parsed_html(const Tab *tab)
+serialized_html_ptr_result serialize_parsed_html(const tab_t *tab)
 {
     if (!tab || !tab->DOM)
         return DBJ_RESULT_ERR(SerializedHtmlPtr, SERIALIZE_ERR_NULL_TAB, __func__, "null tab or DOM");

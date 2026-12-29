@@ -15,7 +15,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-void free_page(Tab *tab)
+void free_page(tab_t *tab)
 {
     free_layout(tab->layoutAllocations);
     tab->layoutAllocations = nullptr;
@@ -83,7 +83,7 @@ static bool attachTextChild(dom_node *parent, const char *text)
    Speculator never executes scripts, so unlike a scripting browser it does NOT skip
    a stylesheet found inside <noscript> -- that content is exactly what should apply.
    An "alternate" stylesheet is still skipped: it only applies if the user picks it. */
-static bool collectStylesheet(Tab *tab, dom_node *tag, const atomic_bool *cancelled)
+static bool collectStylesheet(tab_t *tab, dom_node *tag, const atomic_bool *cancelled)
 {
     if (tag->element.html.enum_ == HTML_ELEMENT_LINK)
     {
@@ -176,7 +176,7 @@ static bool fontCoversText(TTF_Font *font, const char *text)
     return true;
 }
 
-static bool updateTitle(Tab *tab, dom_node *titleTag)
+static bool updateTitle(tab_t *tab, dom_node *titleTag)
 {
     if (!titleTag->first)
         return false;
@@ -233,7 +233,7 @@ static bool updateTitle(Tab *tab, dom_node *titleTag)
    css_style_node-prepending relied on. Exhaustive over html_element_enum, not a
    default: a new kind this should special-case, or shouldn't, is a build
    decision -Wswitch-enum catches, not a silent no-op. */
-static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancelled)
+static bool collectResources(tab_t *tab, dom_node *root, const atomic_bool *cancelled)
 {
     int depth = 0;
     for (dom_node *node = root; node; node = (dom_node *)dom_next(node, root, &depth))
@@ -342,14 +342,14 @@ static void blankComments(char *css)
 }
 
 /* True if the condition of an @media block changed. */
-static bool updateMedia(Tab *tab)
+static bool updateMedia(tab_t *tab)
 {
     tab->fittedWidth = WINDOW_W;
     tab->fittedHeight = WINDOW_H;
     return css_media_update(tab->media, tab->fittedWidth, tab->fittedHeight - 2 * BORDER_HEIGHT);
 }
 
-static void matchStyles(Tab *tab)
+static void matchStyles(tab_t *tab)
 {
     if (!css_rules_match(tab->DOM, tab->CSOM))
     {
@@ -360,7 +360,7 @@ static void matchStyles(Tab *tab)
     parse_css(tab->DOM, &tab->fontCache);
 }
 
-static void applyStyles(Tab *tab, const atomic_bool *cancelled)
+static void applyStyles(tab_t *tab, const atomic_bool *cancelled)
 {
     for (css_style_node *style = tab->stylenodes; style; style = style->next)
     {
@@ -418,7 +418,7 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
 /* css_styles and lays out tab's whole page again: for when something that changes a style
    decision -- a resize that flips an @media condition, an @font-face file arriving --
    needs every element re-evaluated, not just relaid-out. */
-void restyle_page(Tab *tab)
+void restyle_page(tab_t *tab)
 {
     /* The layout tree goes first: it points at what is cleared. */
     free_layout(tab->layoutAllocations);
@@ -429,7 +429,7 @@ void restyle_page(Tab *tab)
     build_layout(tab);
 }
 
-void fit_page(Tab *tab)
+void fit_page(tab_t *tab)
 {
     if (tab->fittedWidth == WINDOW_W && tab->fittedHeight == WINDOW_H)
         return;
@@ -441,7 +441,7 @@ void fit_page(Tab *tab)
     restyle_page(tab);
 }
 
-void create_dom(char *source, Tab *tab, const atomic_bool *cancelled)
+void create_dom(char *source, tab_t *tab, const atomic_bool *cancelled)
 {
     DBJ_FREE(tab->source);
     tab->source = source;

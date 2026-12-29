@@ -44,7 +44,7 @@ static bool isMouseIn(SDL_Rect r)
 
 /* A link can be several words, on several lines; the part of it on this line is one area,
    spaces included. */
-static void hoverLinks(const line_node *line, Tab *tab)
+static void hoverLinks(const line_node *line, tab_t *tab)
 {
     for (const positioned_word *item = line->text, *next; item; item = next)
     {
@@ -69,7 +69,7 @@ static void hoverLinks(const line_node *line, Tab *tab)
 
 /* The triangle of a summary: pointing right, or down once its details is open. Every pixel
    is as solid as the part of it that is covered, which keeps the slanted sides smooth. */
-static void renderMarker(const positioned_word *item, const Tab *tab)
+static void renderMarker(const positioned_word *item, const tab_t *tab)
 {
     constexpr int steps = 4; /* each pixel is looked at in 4 x 4 places */
     bool open = is_open(item->node->tag->parent);
@@ -111,7 +111,7 @@ static const dom_node *underlineAround(const layout_node *node)
 }
 
 /* One stroke below all the words of the same element, and below the spaces between them. */
-static void renderUnderlines(const line_node *line, const Tab *tab)
+static void renderUnderlines(const line_node *line, const tab_t *tab)
 {
     /* From the font files, as parts of the font size. FONT_SYSTEM and FONT_FACE borrow
        Poppins' own numbers as a placeholder, same reasoning as textExtent() in
@@ -145,7 +145,7 @@ static void renderUnderlines(const line_node *line, const Tab *tab)
     }
 }
 
-static void renderInlineLines(const layout_node *node, Tab *tab)
+static void renderInlineLines(const layout_node *node, tab_t *tab)
 {
     for (const line_node *line = node->lines; line; line = line->next)
     {
@@ -182,7 +182,7 @@ static void renderInlineLines(const layout_node *node, Tab *tab)
 #define SCROLLBAR_WIDTH 8
 #define SCROLLBAR_MIN_THUMB 30
 
-bool vertical_scrollbar_rect(const Tab *tab, SDL_Rect *thumbOut)
+bool vertical_scrollbar_rect(const tab_t *tab, SDL_Rect *thumbOut)
 {
     if (!tab)
         return false;
@@ -207,7 +207,7 @@ bool vertical_scrollbar_rect(const Tab *tab, SDL_Rect *thumbOut)
     return true;
 }
 
-void draw_vertical_scrollbar(const Tab *tab)
+void draw_vertical_scrollbar(const tab_t *tab)
 {
     SDL_Rect thumb;
     if (!vertical_scrollbar_rect(tab, &thumb))
@@ -364,7 +364,7 @@ static const dom_node *childOfKind(const dom_node *parent, html_element_enum kin
     return nullptr;
 }
 
-void render_page_background(const Tab *tab)
+void render_page_background(const tab_t *tab)
 {
     const dom_node *html = tab->DOM;
     if (html && html->element.html.enum_ != HTML_ELEMENT_HTML)
@@ -379,7 +379,7 @@ void render_page_background(const Tab *tab)
     SDL_RenderFillRect(renderer, &page);
 }
 
-void render_layout(layout_node *root, Tab *tab)
+void render_layout(layout_node *root, tab_t *tab)
 {
     if (!root)
         return;

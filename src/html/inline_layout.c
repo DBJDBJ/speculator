@@ -199,7 +199,7 @@ static TTF_Font *openPageFont(const dom_node *tag, int scale)
     case FONT_FACE:
     {
         /* Opened fresh from the fetched bytes every time, same as the bundled files above --
-           those bytes stay owned by the page's Tab.fontFaces, so freesrc here only lets
+           those bytes stay owned by the page's tab_t.fontFaces, so freesrc here only lets
            TTF_CloseFont() let go of the short-lived SDL_RWops wrapping them, not the bytes
            themselves. */
         const css_font_face *face = tag->style.fontFamily.face;

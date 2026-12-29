@@ -63,7 +63,7 @@ static void drawLoadingIndicator(SDL_Rect area)
     SDL_RenderCopy(renderer, glyph, nullptr, &glyphRect);
 }
 
-void draw_border(Tab *tabHead, int tabOffset)
+void draw_border(tab_t *tab_head, int tab_offset)
 {
 
     if (border_icons.t1 == 0)
@@ -89,8 +89,8 @@ void draw_border(Tab *tabHead, int tabOffset)
         filledCircleRGBA(renderer, menuRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, border_icons.t8, nullptr, &menuRect);
 
-    Tab *temp = tabHead;
-    int x = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tabOffset;
+    tab_t *temp = tab_head;
+    int x = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tab_offset;
 
     SDL_SetRenderDrawColor(renderer, 150, 8, 255, 255);
     while (temp != nullptr)
@@ -107,14 +107,14 @@ void draw_border(Tab *tabHead, int tabOffset)
             temp->titleSurface = nullptr;
         }
 
-        int tabW = tabWidth(temp);
+        int tabW = tab_width(temp);
         SDL_Rect r = {
             x,
             BORDER_PADDING * 1.3,
             tabW,
             BORDER_HEIGHT - 2.6 * BORDER_PADDING};
 
-        if (temp == currentTab)
+        if (temp == current_tab)
         {
             roundedBoxRGBA(renderer,
                            r.x,
@@ -166,7 +166,7 @@ void draw_border(Tab *tabHead, int tabOffset)
             BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
             BORDER_ICON_H,
             BORDER_ICON_H};
-        if (temp == hoveredCloseTab)
+        if (temp == hovered_close_tab)
             filledCircleRGBA(renderer, buttonRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
         SDL_RenderCopy(renderer, border_icons.t5, nullptr, &buttonRect);
 

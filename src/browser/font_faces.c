@@ -29,19 +29,19 @@ typedef struct
 
 /* The fetch thread fills in one fetch after the other, and then counts it in arrived.
    The main thread only looks at those already counted, so there is nothing to lock --
-   same shape as browser/pictures.c's PictureLoad. */
-struct FontFaceLoad
+   same shape as browser/pictures.c's picture_load. */
+struct font_face_load
 {
     SDL_Thread *thread;
     atomic_bool cancelled;
     atomic_int arrived;
     int placed; /* how many of those the page has already */
     int count;
-    struct FontFaceLoad *next;
+    struct font_face_load *next;
     FontFaceFetch fetches[];
 };
 
-static FontFaceLoad *cancelledFontFaces;
+static font_face_load *cancelledFontFaces;
 
 /* cur is just after a '(': returns its matching ')', or end if it never closes. */
 static const char *closeParen(const char *cur, const char *end)
@@ -136,7 +136,7 @@ static char *firstLoadableUrl(dbj_str_slice srcList)
     return nullptr;
 }
 
-static char *fontFaceUrl(const Tab *tab, const char *raw)
+static char *fontFaceUrl(const tab_t *tab, const char *raw)
 {
     ResolvedUrlPtrResult resolved = resolveURL(tab->src, raw);
     if (DBJ_RESULT_IS_FATAL(resolved))
@@ -152,7 +152,7 @@ static char *fontFaceUrl(const Tab *tab, const char *raw)
 
 static int loadFontFaces(void *arg)
 {
-    FontFaceLoad *load = arg;
+    font_face_load *load = arg;
     defer { networkThreadEnd(); }
 
     /* When cancelled the rest is still counted, which tells that the thread is done. */
@@ -170,7 +170,7 @@ static int loadFontFaces(void *arg)
     return 0;
 }
 
-static void freeFontFaces(FontFaceLoad *load)
+static void freeFontFaces(font_face_load *load)
 {
     SDL_WaitThread(load->thread, nullptr);
     for (int index = 0; index < load->count; index++)
@@ -182,7 +182,7 @@ static void freeFontFaces(FontFaceLoad *load)
     DBJ_FREE(load);
 }
 
-void startFontFaces(Tab *tab)
+void start_font_faces(tab_t *tab)
 {
     if (!dbj_config.render_fonts || !tab->fontFaces)
         return;
@@ -191,7 +191,7 @@ void startFontFaces(Tab *tab)
     for (const css_font_face *face = tab->fontFaces; face; face = face->next)
         count++;
 
-    FontFaceLoad *load = DBJ_CALLOC(1, sizeof(*load) + (size_t)count * sizeof(load->fetches[0]));
+    font_face_load *load = DBJ_CALLOC(1, sizeof(*load) + (size_t)count * sizeof(load->fetches[0]));
     if (!load)
         return;
     atomic_init(&load->cancelled, false);
@@ -207,16 +207,16 @@ void startFontFaces(Tab *tab)
     load->thread = SDL_CreateThread(loadFontFaces, "font faces", load);
     if (!load->thread)
     {
-        DBJ_ERR_LOG("startFontFaces: no thread: %s", SDL_GetError());
+        DBJ_ERR_LOG("start_font_faces: no thread: %s", SDL_GetError());
         freeFontFaces(load);
         return;
     }
     tab->fontFaceLoad = load;
 }
 
-void updateFontFaces(Tab *tab)
+void update_font_faces(tab_t *tab)
 {
-    FontFaceLoad *load = tab->fontFaceLoad;
+    font_face_load *load = tab->fontFaceLoad;
     if (!load)
         return;
 
@@ -244,9 +244,9 @@ void updateFontFaces(Tab *tab)
     }
 }
 
-void cancelFontFaces(Tab *tab)
+void cancel_font_faces(tab_t *tab)
 {
-    FontFaceLoad *load = tab->fontFaceLoad;
+    font_face_load *load = tab->fontFaceLoad;
     if (!load)
         return;
 
@@ -256,11 +256,11 @@ void cancelFontFaces(Tab *tab)
     cancelledFontFaces = load;
 }
 
-void collectCancelledFontFaces(bool wait)
+void collect_cancelled_font_faces(bool wait)
 {
-    for (FontFaceLoad **next = &cancelledFontFaces; *next;)
+    for (font_face_load **next = &cancelledFontFaces; *next;)
     {
-        FontFaceLoad *load = *next;
+        font_face_load *load = *next;
         if (wait || atomic_load(&load->arrived) == load->count)
         {
             *next = load->next;

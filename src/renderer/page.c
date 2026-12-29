@@ -23,12 +23,12 @@ static void setLinkCursor(int hovering)
     cursorIsHand = hovering;
 }
 
-void render_page(Tab *tab)
+void render_page(tab_t *tab)
 {
     if (!tab || !tab->titleTexture)
         return;
 
-    startTabLoad(tab);
+    start_tab_load(tab);
     if (tab->state != TAB_READY)
         return;
 

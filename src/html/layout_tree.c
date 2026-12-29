@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static layout_node *appendLayoutNode(Tab *tab, layout_node *parent, layout_type type, dom_node *tag)
+static layout_node *appendLayoutNode(tab_t *tab, layout_node *parent, layout_type type, dom_node *tag)
 {
     layout_node *node = DBJ_CALLOC(1, sizeof(*node));
     if (!node)
@@ -81,7 +81,7 @@ static bool takesNoSpace(const dom_node *tag)
    nullptr when the next inline thing starts a new one. An inline element gets no node of
    its own: its content goes straight into the run, and finds its style and its link
    through the DOM. */
-static void addContent(Tab *tab, const dom_node *parent, layout_node *box, layout_node **run)
+static void addContent(tab_t *tab, const dom_node *parent, layout_node *box, layout_node **run)
 {
     bool ofItems = parent == box->tag && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
                                           box->tag->style.displayInner == DISPLAY_INNER_GRID);
@@ -136,7 +136,7 @@ static void addContent(Tab *tab, const dom_node *parent, layout_node *box, layou
     }
 }
 
-void layout_page(Tab *tab)
+void layout_page(tab_t *tab)
 {
     for (layout_node *node = tab->layoutAllocations; node; node = node->nextAllocation)
         node->measured = node->settled = false;
@@ -147,7 +147,7 @@ void layout_page(Tab *tab)
     tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
 }
 
-void build_layout(Tab *tab)
+void build_layout(tab_t *tab)
 {
     tab->LAYOUT = nullptr;
     if (tab->DOM && tab->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
@@ -161,7 +161,7 @@ void build_layout(Tab *tab)
 
 /* What shows is decided when the layout tree is built, so that is built again. Styles stay:
    rules for details[open] keep going by the attribute in the page. */
-void toggle_details(Tab *tab, dom_node *details)
+void toggle_details(tab_t *tab, dom_node *details)
 {
     details->element.html.details.toggled = !details->element.html.details.toggled;
     free_layout(tab->layoutAllocations);

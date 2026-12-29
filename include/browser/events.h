@@ -1,10 +1,8 @@
-#ifndef BROWSER_EVENTS_H
-#define BROWSER_EVENTS_H
+#pragma once
 
 #include <SDL2/SDL.h>
 
-void handleEvent(SDL_Event event, int *running);
-void syncAddressBarText(void);
-void drawContextMenu(void);
+void handle_event(SDL_Event event, bool *running);
+void sync_address_bar_text(void);
+void draw_context_menu(void);
 
-#endif

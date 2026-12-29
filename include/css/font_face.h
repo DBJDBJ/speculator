@@ -15,7 +15,7 @@ struct css_font_face
     css_font_face *next;
     dbj_str_slice family;  /* this rule's font-family value, as written, e.g. "Lato" */
     dbj_str_slice srcList; /* this rule's src value, as written: one or more url()/format() */
-    /* Written only by the main thread (browser/font_faces.c's updateFontFaces(), once its
+    /* Written only by the main thread (browser/font_faces.c's update_font_faces(), once its
        own fetch thread is done with this family) -- never read until then, so this needs
        no lock. nullptr: not fetched yet, nothing loadable was found, or the fetch failed. */
     unsigned char *bytes;

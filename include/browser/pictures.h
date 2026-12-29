@@ -1,18 +1,16 @@
-#ifndef BROWSER_PICTURES_H
-#define BROWSER_PICTURES_H
+#pragma once
 
 /* The pictures of a page arrive after the page is shown.
    See architecture/feasible/application/pictures_after_page/pictures_after_page.md. */
 
-typedef struct Tab Tab;
+typedef struct tab_t tab_t;
 
 /* All to be called on the main thread. */
-void startPictures(Tab *tab);
+void start_pictures(tab_t *tab);
 /* Puts the pictures that arrived since the last call in the page of tab. */
-void updatePictures(Tab *tab);
+void update_pictures(tab_t *tab);
 /* To be called before the page of tab is freed. */
-void cancelPictures(Tab *tab);
+void cancel_pictures(tab_t *tab);
 /* Frees what cancelled threads have let go of; with wait, all of it. */
-void collectCancelledPictures(bool wait);
+void collect_cancelled_pictures(bool wait);
 
-#endif

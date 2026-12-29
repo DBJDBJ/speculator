@@ -163,8 +163,8 @@ typedef enum : unsigned char
 {
     FONT_POPPINS, /* also when a page names no font, or none of these, and no system match */
     FONT_UBUNTU,
-    FONT_SYSTEM,  /* systemFontPath below points into the page's Tab.fontCache */
-    FONT_FACE     /* face below points into the page's Tab.fontFaces, bytes already fetched */
+    FONT_SYSTEM,  /* systemFontPath below points into the page's tab_t.fontCache */
+    FONT_FACE     /* face below points into the page's tab_t.fontFaces, bytes already fetched */
 } css_font_family_tag;
 
 typedef struct
@@ -194,7 +194,7 @@ typedef struct
     int count;
     /* This page's own @font-face rules, set fresh before every parse_css() call -- checked
        before a fontconfig match, so an author's declared font outranks a system guess. Not
-       owned here: Tab.fontFaces owns the list. */
+       owned here: tab_t.fontFaces owns the list. */
     css_font_face *fontFaces;
 } css_font_cache;
 

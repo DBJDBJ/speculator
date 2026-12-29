@@ -70,7 +70,7 @@ static char *buildSearchUrl(const char *encodedQuery)
     return url;
 }
 
-char *resolveAddressBarInput(const char *text)
+char *resolve_address_bar_input(const char *text)
 {
     if (looksLikeUrl(text))
         return DBJ_STRDUP(text);
