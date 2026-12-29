@@ -1,42 +1,21 @@
 #pragma once
 
-/* Roadmap step 1 of architecture/feasible/application/html_element/html_element.md: the tagged
-   union that step 3 onward migrates every tag->name dispatch chain
-   (CSS/style.c, CSS/selectors.c, CSS/parser.c, html/layout.c,
-   html/serialize.c, html/parser.c, renderer/page.c, browser/events.c)
-   onto. Unused by anything else yet -- this header and html_element.c
-   compile standalone; nothing under src/ constructs or switches on an
-   html_element until a later step wires it in. */
+/* The tagged union that architecture/feasible/application/html_element/html_element.md's
+   migration moves every tag->name dispatch chain onto. */
 
 #include <dbj_result.h>
 #include <dbj_str.h>
 #include <SDL2/SDL.h>
 
-/* Longest name in html_element.c's name table is "blockquote", 10
-   bytes. 8 (textarea's and !doctype's own length, with no room left
-   for the NUL dbj_str.h's own note -- "Length: it isn't stored, so
-   you need strlen" -- relies on) isn't enough; 16 leaves a NUL and a
-   few bytes of slack without reaching for custom-element-sized
-   names, out of scope everywhere else in this codebase too. */
+/* 16 bytes, enough for the longest name in html_element.c's table plus a NUL and slack. */
 DEFINE_DBJSTR_TYPE(HtmlTagName, 16)
 static_assert(sizeof("blockquote") <= sizeof(((HtmlTagName *)0)->data),
-              "a tag name longer than HtmlTagName turned up -- widen it");
+              "a tag name longer than 16 for HtmlTagName, turned up -- widen it");
 
-/* dbj_str.h's own str256_literal, sized for HtmlTagName: a tag name
-   literal, zero-padded (and so already NUL-terminated) to fill the
-   fixed buffer, built at the call site rather than through
-   HtmlTagName_create (which demands a full-size source array -- fine
-   for a runtime buffer, awkward for a 1-10 byte literal). size_ is
-   set here for the same reason name##_create sets it: every
-   HtmlTagName should carry its own capacity, this literal included. */
+/* Builds an HtmlTagName from a string literal at the call site, zero-padded and NUL-terminated. */
 #define HTML_TAG_NAME_LITERAL(s_) ((HtmlTagName){.size_ = 16, .data = "" s_ ""})
 
-/* One value per tag name any of the eight files above special-cases
-   today (architecture/feasible/application/html_element/html_element.md's Context section),
-   plus UNKNOWN for every tag that falls through to the same default
-   block/flow styling already -- most tags. No default case is ever
-   allowed in a switch on this enum: a kind nothing handles yet must
-   be a build break (-Wswitch-enum), not a silent fallthrough. */
+/* One value per tag name special-cased anywhere in the pipeline, plus UNKNOWN; no switch on this enum may ever have a default case. */
 typedef enum : unsigned short
 {
     HTML_ELEMENT_UNKNOWN = 0,
@@ -85,9 +64,7 @@ typedef enum : unsigned short
     HTML_ELEMENT_TITLE,
     HTML_ELEMENT_BR,
     HTML_ELEMENT_DOCTYPE,
-    /* Void elements with no other special-casing anywhere in the pipeline today -- these
-       five exist solely so html_element_is_void() below can switch on them; HR, INPUT,
-       IMG, LINK and BR are void too, but already had a value for other reasons. */
+    /* Void elements that exist solely so html_element_is_void() below can switch on them. */
     HTML_ELEMENT_META,
     HTML_ELEMENT_AREA,
     HTML_ELEMENT_BASE,
@@ -106,13 +83,7 @@ static_assert(sizeof(html_element_enum) == sizeof(unsigned short),
 /* The pixel size of an img whose picture could not be loaded. */
 constexpr int picture_failed = -1;
 
-/* kind plus a payload arm only for kinds that carry data beyond their
-   identity: img (the real decoded content and pixel size, filled in when
-   it arrives, src/browser/pictures.c), svg (its picture, drawn when it is first
-   painted), canvas (its own width/height attributes) and details (whether a
-   click changed it).
-   Every other kind carries no payload -- UNKNOWN and the rest are pure
-   identity. */
+/* kind plus a payload arm only for kinds that carry data beyond their identity: img, svg, canvas, details. */
 typedef struct html_element
 {
     html_element_enum enum_;
@@ -143,9 +114,7 @@ typedef struct html_element
     };
 } html_element;
 
-/* A union arm that quietly grows past this budget is a build break
-   here, not something found later by measuring -- see
-   architecture/feasible/application/html_element/html_element.md's Architecture section. */
+/* A union arm that grows past this budget is a build break, not something found later by measuring. */
 static_assert(sizeof(html_element) <= 32,
               "html_element grew past its budget -- "
               "rethink before adding another union arm "
@@ -154,21 +123,8 @@ static_assert(sizeof(html_element) <= 32,
 DBJ_MAKERESULT_DECL(HtmlElement, html_element);
 typedef HtmlElementResult html_element_result; /* OK: r.ok.my_value. ERR: r.err.{code,location,message} */
 
-/* Is kind one of HTML's void elements -- no closing tag, no children, ever?
-   src/html/serialize.c is the one place this still matters: it decides whether to write
-   a closing "</name>" when serializing a tag back out. This replaced DBJ_IS_VOID_TAG, a
-   name-string macro (!strcmp(name, "br") || ...) that html_element.md's own Context
-   section called out by name as the one pre-existing tag taxonomy its tagged-union
-   migration didn't fold in. A switch over html_element_enum, with no default, means
-   -Wswitch-enum catches a newly-added void element (or any other) the switch doesn't
-   list -- HTML_ELEMENT_META/AREA/BASE/COL/EMBED/SOURCE/TRACK/WBR/PARAM above exist
-   purely so this switch has something to name for every void element that wasn't
-   already special-cased elsewhere. */
+/* Is kind one of HTML's void elements -- no closing tag, no children, ever? */
 [[nodiscard]] bool html_element_is_void(html_element_enum kind);
 
-/* The one place a tag name is mapped to its html_element_enum -- every
-   site this roadmap migrates switches on the resulting kind instead
-   of repeating this mapping itself. Payload fields start zeroed;
-   filling img/svg/canvas's payload is a later step, done where that
-   data is already collected (src/html/parser.c). */
+/* The one place a tag name is mapped to its html_element_enum. */
 [[nodiscard]] html_element_result html_element_from_name(const char *name);

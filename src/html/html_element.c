@@ -81,6 +81,8 @@ html_element_result html_element_from_name(const char *name)
     return DBJ_RESULT_OK(HtmlElement, (html_element){.enum_ = HTML_ELEMENT_UNKNOWN});
 }
 
+/* See the declaration's comment in html_element.h for what "void" means here
+   and why this switch, not a name-string check. */
 bool html_element_is_void(html_element_enum kind)
 {
     switch (kind)
