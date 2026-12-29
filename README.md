@@ -24,7 +24,9 @@ Application [`architecture/`](architecture/) is where `design` happens before co
  Folder `architecture/feasible/` holds the work, one subfolder per DBJ Taxonomy abstraction level:
 
 1. `concepts/` for a Conceptual Architecture Decision Records (CADR)
+
 2.`logic/` for a Logical Architecture Decision Records (LADR), 
+
 3. `application/` for an Application Architecture Decision Records (AADR) — usually a decision and its reasoning, a diagram, and a status (`tbd`/`doing`/`done`, defined in [`dbj_statuses.md`](architecture/dbj_statuses.md)). Status `done` means code changes can start.
 
 `architecture/legacy/` holds point-in-time snapshots of the system as a whole, kept as the record of where it stood before a change.
