@@ -542,7 +542,7 @@ static const char *const history[] = {
     "anilist.co",
     "modern anime tracker planning list"};
 
-size_t findSuggestions(const char *prefix, const char **matches, size_t capacity)
+size_t find_suggestions(const char *prefix, const char **matches, size_t capacity)
 {
     size_t count = 0;
     size_t length = strlen(prefix);

@@ -1,12 +1,10 @@
-#ifndef RENDERER_CHROME_H
-#define RENDERER_CHROME_H
+#pragma once
 
 #include "renderer/renderer.h"
 
 extern const SDL_Color MAIN_COLOR;
 extern const SDL_Color ACCENT_COLOR;
 
-void initImageElms(ImageElms *elms);
-void initTextElms(ImageElms *elms, TTF_Font *font, SDL_Color fg);
+void init_image_elms(image_elms *elms);
+void init_text_elms(image_elms *elms, TTF_Font *font, SDL_Color fg);
 
-#endif

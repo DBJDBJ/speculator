@@ -8,7 +8,7 @@
 
 #include <stdlib.h>
 
-ImageElms searchIcons = {
+image_elms search_icons = {
     .src1 = "assets/icons/back.png",
     .src2 = "assets/icons/forward.png",
     .src3 = "assets/icons/x.png",
@@ -24,19 +24,19 @@ ImageElms searchIcons = {
     .t4 = nullptr,
     .t5 = nullptr,
     .t6 = nullptr,
-    .r1 = 0,
-    .r2 = 0,
-    .r3 = 0,
-    .r4 = 0,
-    .r5 = 0,
-    .r6 = 0};
+    .r1 = false,
+    .r2 = false,
+    .r3 = false,
+    .r4 = false,
+    .r5 = false,
+    .r6 = false};
 
-SearchBar searchBar = {
+search_bar_state search_bar = {
     .defaultText = "Search the web",
-    .r1 = 0,
+    .r1 = false,
     .t2 = nullptr};
 
-int SHOW_SEARCH_SUGGESTION = 0;
+bool SHOW_SEARCH_SUGGESTION = false;
 int selectedSuggestion = -1;
 
 constexpr size_t maxSuggestions = 6;
@@ -45,10 +45,10 @@ static void renderSearchSuggestion(void);
 
 static size_t visibleSuggestions(const char **filtered, size_t capacity, SDL_Rect *rectOut, int *heightOut)
 {
-    if (!SHOW_SEARCH_SUGGESTION || !searchBar.r1 || !searchBar.text || !searchBar.text[0])
+    if (!SHOW_SEARCH_SUGGESTION || !search_bar.r1 || !search_bar.text || !search_bar.text[0])
         return 0;
 
-    size_t count = findSuggestions(searchBar.text, filtered, capacity);
+    size_t count = find_suggestions(search_bar.text, filtered, capacity);
     if (!count)
         return 0;
 
@@ -65,7 +65,7 @@ static size_t visibleSuggestions(const char **filtered, size_t capacity, SDL_Rec
     return count;
 }
 
-char *suggestionAt(int x, int y)
+char *suggestion_at(int x, int y)
 {
     const char *filtered[maxSuggestions];
     SDL_Rect rect;
@@ -84,7 +84,7 @@ char *suggestionAt(int x, int y)
     return DBJ_STRDUP(filtered[row]);
 }
 
-size_t suggestionCount(void)
+size_t suggestion_count(void)
 {
     const char *filtered[maxSuggestions];
     SDL_Rect rect;
@@ -92,7 +92,7 @@ size_t suggestionCount(void)
     return visibleSuggestions(filtered, maxSuggestions, &rect, &height);
 }
 
-char *suggestionTextAt(int index)
+char *suggestion_text_at(int index)
 {
     const char *filtered[maxSuggestions];
     SDL_Rect rect;
@@ -104,7 +104,7 @@ char *suggestionTextAt(int index)
     return DBJ_STRDUP(filtered[index]);
 }
 
-SDL_Rect addressBarRect(void)
+SDL_Rect address_bar_rect(void)
 {
     int x1 = 14 * BORDER_PADDING + 4 * BORDER_ICON_H;
     int y1 = 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H - 1;
@@ -113,18 +113,18 @@ SDL_Rect addressBarRect(void)
     return (SDL_Rect){x1, y1, x2 - x1, y2 - y1};
 }
 
-/* Pixel x where searchBar.text itself starts drawing -- shared by the
+/* Pixel x where search_bar.text itself starts drawing -- shared by the
    text/cursor rendering below and by mouseDown's click-to-cursor hit
    test (browser/events.c), so the two never drift apart. */
-int addressTextStartX(void)
+int address_text_start_x(void)
 {
     return 20 * BORDER_PADDING + 5 * BORDER_ICON_H;
 }
 
-/* Pixel width of searchBar.text[0..cursor), measuring in place (text
-   is searchBar's own buffer, not a literal) by poking a temporary
+/* Pixel width of search_bar.text[0..cursor), measuring in place (text
+   is search_bar's own buffer, not a literal) by poking a temporary
    nul at the boundary and restoring it right after. Single-threaded,
-   synchronous: safe the same way addressCursorFromX is. */
+   synchronous: safe the same way address_cursor_from_x is. */
 static int addressTextWidthTo(char *text, size_t cursor)
 {
     char saved = text[cursor];
@@ -137,15 +137,15 @@ static int addressTextWidthTo(char *text, size_t cursor)
     return width;
 }
 
-/* Byte offset into text (searchBar's own buffer, not a literal, so
+/* Byte offset into text (search_bar's own buffer, not a literal, so
    this may poke/restore a temporary nul the same way addressTextWidthTo
    does) whose glyph boundary is closest to clickX -- the inverse of
    measuring a prefix's width. 0 for an empty bar or a click at/before
    the text start, matching "click an empty address bar shows the
    cursor at the beginning". */
-int addressCursorFromX(char *text, int clickX)
+int address_cursor_from_x(char *text, int clickX)
 {
-    int textStart = addressTextStartX();
+    int textStart = address_text_start_x();
     size_t len = strlen(text);
     if (len == 0 || clickX <= textStart)
         return 0;
@@ -172,11 +172,11 @@ int addressCursorFromX(char *text, int clickX)
     return (int)len;
 }
 
-void drawSearchBar()
+void draw_search_bar()
 {
 
-    if (!searchIcons.t1)
-        initImageElms(&searchIcons);
+    if (!search_icons.t1)
+        init_image_elms(&search_icons);
 
     SDL_Rect search_rect = {
         0, BORDER_HEIGHT,
@@ -191,38 +191,38 @@ void drawSearchBar()
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    if (searchIcons.r1)
+    if (search_icons.r1)
         filledCircleRGBA(renderer, r1.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t1, nullptr, &r1);
+    SDL_RenderCopy(renderer, search_icons.t1, nullptr, &r1);
 
     SDL_Rect r2 = {
         5 * BORDER_PADDING + BORDER_ICON_H,
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    if (searchIcons.r2)
+    if (search_icons.r2)
         filledCircleRGBA(renderer, r2.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t2, nullptr, &r2);
+    SDL_RenderCopy(renderer, search_icons.t2, nullptr, &r2);
 
     SDL_Rect r3 = {
         8 * BORDER_PADDING + 2 * BORDER_ICON_H,
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    if (searchIcons.r3)
+    if (search_icons.r3)
         filledCircleRGBA(renderer, r3.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t4, nullptr, &r3);
+    SDL_RenderCopy(renderer, search_icons.t4, nullptr, &r3);
 
     SDL_Rect homeIconRect = {
         11 * BORDER_PADDING + 3 * BORDER_ICON_H,
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    if (searchIcons.r9)
+    if (search_icons.r9)
         filledCircleRGBA(renderer, homeIconRect.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, searchIcons.t9, nullptr, &homeIconRect);
+    SDL_RenderCopy(renderer, search_icons.t9, nullptr, &homeIconRect);
 
-    SDL_Rect addressRect = addressBarRect();
+    SDL_Rect addressRect = address_bar_rect();
     roundedBoxRGBA(renderer, addressRect.x, addressRect.y, addressRect.x + addressRect.w, addressRect.y + addressRect.h, BORDER_ICON_H/2, MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
 
     SDL_Rect r4 = {
@@ -231,47 +231,47 @@ void drawSearchBar()
         BORDER_ICON_H,
         BORDER_ICON_H};
 
-    SDL_RenderCopy(renderer, borderIcons.t1, nullptr, &r4);
+    SDL_RenderCopy(renderer, border_icons.t1, nullptr, &r4);
 
-    if (strcmp(searchBar.text, "") == 0)
+    if (strcmp(search_bar.text, "") == 0)
     {
         SDL_Rect textR = {
-            addressTextStartX(),
-            3 * BORDER_HEIGHT / 2 - searchBar.dth / 2,
-            searchBar.dtw,
-            searchBar.dth};
-        SDL_RenderCopy(renderer, searchBar.t1, nullptr, &textR);
+            address_text_start_x(),
+            3 * BORDER_HEIGHT / 2 - search_bar.dth / 2,
+            search_bar.dtw,
+            search_bar.dth};
+        SDL_RenderCopy(renderer, search_bar.t1, nullptr, &textR);
     }
     else
     {
         SDL_Rect textR = {
-            addressTextStartX(),
-            3 * BORDER_HEIGHT / 2 - searchBar.th / 2,
-            searchBar.tw,
-            searchBar.th};
+            address_text_start_x(),
+            3 * BORDER_HEIGHT / 2 - search_bar.th / 2,
+            search_bar.tw,
+            search_bar.th};
 
-        if (searchBar.r1 && searchBar.selected)
+        if (search_bar.r1 && search_bar.selected)
         {
             SDL_SetRenderDrawColor(renderer, 60, 110, 220, 160);
             SDL_RenderFillRect(renderer, &textR);
         }
 
-        SDL_RenderCopy(renderer, searchBar.t2, nullptr, &textR);
+        SDL_RenderCopy(renderer, search_bar.t2, nullptr, &textR);
     }
 
-    if (searchBar.r1 && !searchBar.selected && (SDL_GetTicks() / 500) % 2 == 0)
+    if (search_bar.r1 && !search_bar.selected && (SDL_GetTicks() / 500) % 2 == 0)
     {
-        size_t textLen = strlen(searchBar.text);
-        size_t cursor = (size_t)searchBar.cursor;
+        size_t textLen = strlen(search_bar.text);
+        size_t cursor = (size_t)search_bar.cursor;
         if (cursor > textLen)
             cursor = textLen;
-        int cursorOffset = cursor == textLen ? searchBar.tw : addressTextWidthTo(searchBar.text, cursor);
+        int cursorOffset = cursor == textLen ? search_bar.tw : addressTextWidthTo(search_bar.text, cursor);
 
         SDL_Rect r = {
-            addressTextStartX() + cursorOffset + 1,
-            3 * BORDER_HEIGHT / 2 - searchBar.th / 2,
+            address_text_start_x() + cursorOffset + 1,
+            3 * BORDER_HEIGHT / 2 - search_bar.th / 2,
             1,
-            searchBar.th};
+            search_bar.th};
         SDL_SetRenderDrawColor(renderer, 250, 250, 250, 255);
         SDL_RenderFillRect(renderer, &r);
     }
@@ -281,11 +281,11 @@ void drawSearchBar()
         3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    if (searchIcons.r4)
+    if (search_icons.r4)
         filledCircleRGBA(renderer, r5.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, currentTab && currentTab->bookmarked ? searchIcons.t8 : searchIcons.t5, nullptr, &r5);
+    SDL_RenderCopy(renderer, currentTab && currentTab->bookmarked ? search_icons.t8 : search_icons.t5, nullptr, &r5);
 
-    if (SHOW_SEARCH_SUGGESTION && searchBar.r1 && searchBar.text[0])
+    if (SHOW_SEARCH_SUGGESTION && search_bar.r1 && search_bar.text[0])
     {
         renderSearchSuggestion();
     }
@@ -359,7 +359,7 @@ static void renderSearchSuggestion(void)
             SDL_RenderFillRect(renderer, &rowRect);
         }
 
-        SDL_RenderCopy(renderer, searchIcons.t7, nullptr, &icon_r);
+        SDL_RenderCopy(renderer, search_icons.t7, nullptr, &icon_r);
         SDL_RenderCopy(renderer, textures[i], nullptr, &r);
     }
 }

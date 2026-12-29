@@ -6,7 +6,7 @@
 
 #include <math.h>
 
-ImageElms borderIcons = {
+image_elms border_icons = {
     .src1 = "assets/icons/logo.png",
     .src2 = "assets/icons/left.png",
     .src3 = "assets/icons/minus-square.png",
@@ -20,12 +20,12 @@ ImageElms borderIcons = {
     .t4 = nullptr,
     .t5 = nullptr,
     .t6 = nullptr,
-    .r1 = 0,
-    .r2 = 0,
-    .r3 = 0,
-    .r4 = 0,
-    .r5 = 0,
-    .r6 = 0};
+    .r1 = false,
+    .r2 = false,
+    .r3 = false,
+    .r4 = false,
+    .r5 = false,
+    .r6 = false};
 
 static void drawLoadingIndicator(SDL_Rect area)
 {
@@ -63,12 +63,12 @@ static void drawLoadingIndicator(SDL_Rect area)
     SDL_RenderCopy(renderer, glyph, nullptr, &glyphRect);
 }
 
-void drawBorder(Tab *tabHead, int tabOffset)
+void draw_border(Tab *tabHead, int tabOffset)
 {
 
-    if (borderIcons.t1 == 0)
+    if (border_icons.t1 == 0)
     {
-        initImageElms(&borderIcons);
+        init_image_elms(&border_icons);
     }
 
     SDL_Rect border_rect = {
@@ -85,9 +85,9 @@ void drawBorder(Tab *tabHead, int tabOffset)
         BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    if (borderIcons.r8)
+    if (border_icons.r8)
         filledCircleRGBA(renderer, menuRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, borderIcons.t8, nullptr, &menuRect);
+    SDL_RenderCopy(renderer, border_icons.t8, nullptr, &menuRect);
 
     Tab *temp = tabHead;
     int x = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tabOffset;
@@ -168,7 +168,7 @@ void drawBorder(Tab *tabHead, int tabOffset)
             BORDER_ICON_H};
         if (temp == hoveredCloseTab)
             filledCircleRGBA(renderer, buttonRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-        SDL_RenderCopy(renderer, borderIcons.t5, nullptr, &buttonRect);
+        SDL_RenderCopy(renderer, border_icons.t5, nullptr, &buttonRect);
 
         x += tabW + 2 * BORDER_PADDING;
         temp = temp->next;
@@ -188,16 +188,16 @@ void drawBorder(Tab *tabHead, int tabOffset)
         BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    if (borderIcons.r2)
+    if (border_icons.r2)
         filledCircleRGBA(renderer, r1.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, borderIcons.t2, nullptr, &r1);
+    SDL_RenderCopy(renderer, border_icons.t2, nullptr, &r1);
 
     SDL_Rect r2 = {
         WINDOW_W - BORDER_PADDING * 4 - 2 * BORDER_ICON_H,
         BORDER_HEIGHT / 2 - BORDER_ICON_H / 2,
         BORDER_ICON_H,
         BORDER_ICON_H};
-    if (borderIcons.r4)
+    if (border_icons.r4)
         filledCircleRGBA(renderer, r2.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, borderIcons.t4, nullptr, &r2);
+    SDL_RenderCopy(renderer, border_icons.t4, nullptr, &r2);
 }

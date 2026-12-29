@@ -1,5 +1,4 @@
-#ifndef RENDERER_H
-#define RENDERER_H
+#pragma once
 
 #include <stdio.h>
 #include <string.h>
@@ -10,7 +9,7 @@
 
 constexpr int iconPathSize = 30;
 
-typedef struct ImageElms{
+typedef struct image_elms{
     char src1[iconPathSize];
     char src2[iconPathSize];
     char src3[iconPathSize];
@@ -31,21 +30,21 @@ typedef struct ImageElms{
     SDL_Texture* t8;
     SDL_Texture* t9;
     SDL_Texture* t10;
-    int r1;
-    int r2;
-    int r3;
-    int r4;
-    int r5;
-    int r6;
-    int r7;
-    int r8;
-    int r9;
-    int r10;
-} ImageElms;
+    bool r1;
+    bool r2;
+    bool r3;
+    bool r4;
+    bool r5;
+    bool r6;
+    bool r7;
+    bool r8;
+    bool r9;
+    bool r10;
+} image_elms;
 
 typedef struct{
-    int r1;
-    int selected;
+    bool r1;
+    bool selected;
     int dth;
     int dtw;
     int th;
@@ -58,7 +57,7 @@ typedef struct{
     char* defaultText;
     SDL_Texture* t1;
     SDL_Texture* t2;
-} SearchBar;
+} search_bar_state;
 
 typedef struct Tab Tab;
 
@@ -88,43 +87,42 @@ void dbj_ttf_lock(void);
 void dbj_ttf_unlock(void);
 
 
-extern ImageElms borderIcons;
-extern ImageElms searchIcons;
-extern SearchBar searchBar;
+extern image_elms border_icons;
+extern image_elms search_icons;
+extern search_bar_state search_bar;
 
 
 extern SDL_Color tab_fg;
 
-extern int SHOW_SETTINGS_MENU;
+extern bool SHOW_SETTINGS_MENU;
 extern int hoveredSettingsRow;
-extern int SHOW_SEARCH_SUGGESTION;
+extern bool SHOW_SEARCH_SUGGESTION;
 extern int selectedSuggestion;
 
-int initRenderer(void);
-void shutdownRenderer(void);
-void updateWindowSize(void);
-void drawBorder(Tab* tabHead, int tabOffset);
-void drawSearchBar(void);
-void drawStatusBar(void);
+[[nodiscard]] bool init_renderer(void);
+void shutdown_renderer(void);
+void update_window_size(void);
+void draw_border(Tab* tabHead, int tabOffset);
+void draw_search_bar(void);
+void draw_status_bar(void);
 /* Sets the message drawn in the status bar's wider, right-hand region.
    message nullptr or "" clears it back to the default:
    SPECULATOR_COPYRIGHT. isWarning picks the text colour (the same red
    used for low heap headroom) over the normal foreground. */
-void setStatusMessage(const char *message, bool isWarning);
-void renderPage(Tab* tab);
-int verticalScrollbarRect(const Tab *tab, SDL_Rect *thumbOut);
-void drawVerticalScrollbar(const Tab *tab);
-void renderSetting(void);
-int settingsRowHeight(void);
-SDL_Rect settingsMenuRect(void);
-SDL_Rect addressBarRect(void);
-int addressTextStartX(void);
-/* Byte offset into text (searchBar.text) closest to clickX -- browser/
+void set_status_message(const char *message, bool isWarning);
+void render_page(Tab* tab);
+[[nodiscard]] bool vertical_scrollbar_rect(const Tab *tab, SDL_Rect *thumbOut);
+void draw_vertical_scrollbar(const Tab *tab);
+void render_setting(void);
+[[nodiscard]] int settings_row_height(void);
+[[nodiscard]] SDL_Rect settings_menu_rect(void);
+[[nodiscard]] SDL_Rect address_bar_rect(void);
+[[nodiscard]] int address_text_start_x(void);
+/* Byte offset into text (search_bar.text) closest to clickX -- browser/
    events.c's mouseDown uses this to place the cursor where the user
    clicked instead of always at the end. */
-int addressCursorFromX(char *text, int clickX);
-char *suggestionAt(int x, int y);
-size_t suggestionCount(void);
-char *suggestionTextAt(int index);
+[[nodiscard]] int address_cursor_from_x(char *text, int clickX);
+[[nodiscard]] char *suggestion_at(int x, int y);
+[[nodiscard]] size_t suggestion_count(void);
+[[nodiscard]] char *suggestion_text_at(int index);
 
-#endif

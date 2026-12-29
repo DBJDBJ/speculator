@@ -39,7 +39,7 @@ SDL_Color tab_fg = {214, 214, 214};
 const SDL_Color MAIN_COLOR = {15, 14, 13, 255};
 const SDL_Color ACCENT_COLOR = {88, 90, 96, 255};
 
-void updateWindowSize(void)
+void update_window_size(void)
 {
     int width, height;
     SDL_GetWindowSize(window, &width, &height);
@@ -47,7 +47,7 @@ void updateWindowSize(void)
     WINDOW_H = height;
 }
 
-int initRenderer(void)
+bool init_renderer(void)
 {
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "2");   // best filtering for scaled textures
     SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "0"); // allow native backing pixels
@@ -78,7 +78,7 @@ int initRenderer(void)
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
 
     if (!window || !renderer)
-        return 0;
+        return false;
 
     SDL_Surface *iconSurface = IMG_Load("assets/icons/app_icon.png");
     if (iconSurface)
@@ -95,27 +95,27 @@ int initRenderer(void)
     dbj_ttf_unlock();
 
     if (!poppins_regular || !poppins_bold)
-        return 0;
+        return false;
 
     SDL_Color color = {140, 140, 140};
     dbj_ttf_lock();
-    SDL_Surface *searchSurface = TTF_RenderUTF8_Blended(poppins_regular, searchBar.defaultText, color);
+    SDL_Surface *searchSurface = TTF_RenderUTF8_Blended(poppins_regular, search_bar.defaultText, color);
     dbj_ttf_unlock();
     if (!searchSurface)
-        return 0;
-    searchBar.t1 = SDL_CreateTextureFromSurface(renderer, searchSurface);
-    searchBar.dtw = searchSurface->w;
-    searchBar.dth = searchSurface->h;
+        return false;
+    search_bar.t1 = SDL_CreateTextureFromSurface(renderer, searchSurface);
+    search_bar.dtw = searchSurface->w;
+    search_bar.dth = searchSurface->h;
     SDL_FreeSurface(searchSurface);
-    searchBar.text = DBJ_CALLOC(1, 1);
-    searchBar.tw = 0;
-    searchBar.th = BORDER_ICON_H + 5;
-    return searchBar.text != nullptr;
+    search_bar.text = DBJ_CALLOC(1, 1);
+    search_bar.tw = 0;
+    search_bar.th = BORDER_ICON_H + 5;
+    return search_bar.text != nullptr;
 }
 
-void shutdownRenderer(void)
+void shutdown_renderer(void)
 {
-    DBJ_FREE(searchBar.text);
+    DBJ_FREE(search_bar.text);
     dbj_ttf_lock();
     if (poppins_regular)
         TTF_CloseFont(poppins_regular);
@@ -132,7 +132,7 @@ void shutdownRenderer(void)
     SDL_Quit();
 }
 
-static void initElementTextures(ImageElms *elements, TTF_Font *font, SDL_Color fg)
+static void initElementTextures(image_elms *elements, TTF_Font *font, SDL_Color fg)
 {
     struct
     {
@@ -171,12 +171,12 @@ static void initElementTextures(ImageElms *elements, TTF_Font *font, SDL_Color f
     }
 }
 
-void initImageElms(ImageElms *elements)
+void init_image_elms(image_elms *elements)
 {
     initElementTextures(elements, nullptr, (SDL_Color){0});
 }
 
-void initTextElms(ImageElms *elements, TTF_Font *font, SDL_Color fg)
+void init_text_elms(image_elms *elements, TTF_Font *font, SDL_Color fg)
 {
     initElementTextures(elements, font, fg);
 }

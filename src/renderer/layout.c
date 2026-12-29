@@ -182,15 +182,15 @@ static void renderInlineLines(const layout_node *node, Tab *tab)
 #define SCROLLBAR_WIDTH 8
 #define SCROLLBAR_MIN_THUMB 30
 
-int verticalScrollbarRect(const Tab *tab, SDL_Rect *thumbOut)
+bool vertical_scrollbar_rect(const Tab *tab, SDL_Rect *thumbOut)
 {
     if (!tab)
-        return 0;
+        return false;
 
     int viewTop = 2 * BORDER_HEIGHT;
     int viewHeight = WINDOW_H - viewTop;
     if (viewHeight <= 0 || tab->MAXHEIGHT <= viewHeight)
-        return 0;
+        return false;
 
     int thumbHeight = (int)((double)viewHeight * viewHeight / tab->MAXHEIGHT);
     if (thumbHeight < SCROLLBAR_MIN_THUMB)
@@ -204,13 +204,13 @@ int verticalScrollbarRect(const Tab *tab, SDL_Rect *thumbOut)
 
     if (thumbOut)
         *thumbOut = (SDL_Rect){WINDOW_W - SCROLLBAR_WIDTH, thumbY, SCROLLBAR_WIDTH, thumbHeight};
-    return 1;
+    return true;
 }
 
-void drawVerticalScrollbar(const Tab *tab)
+void draw_vertical_scrollbar(const Tab *tab)
 {
     SDL_Rect thumb;
-    if (!verticalScrollbarRect(tab, &thumb))
+    if (!vertical_scrollbar_rect(tab, &thumb))
         return;
 
     int viewTop = 2 * BORDER_HEIGHT;

@@ -30,7 +30,7 @@ struct TabLoad
 static TabLoad *cancelledLoads;
 
 /* How long a page load may run before updateTabLoads warns the user in
-   the status bar (setStatusMessage) instead of leaving them staring at
+   the status bar (set_status_message) instead of leaving them staring at
    a blank tab with nothing but speculator.log to explain why. */
 constexpr Uint32 slowLoadWarnMs = 5000;
 
@@ -117,7 +117,7 @@ void updateTabLoads(void)
     collectCancelledLoads(0);
     collectCancelledPictures(false);
     collectCancelledFontFaces(false);
-    setStatusMessage(slowLoad ? "This page is taking longer than usual to load..." : nullptr, slowLoad);
+    set_status_message(slowLoad ? "This page is taking longer than usual to load..." : nullptr, slowLoad);
 }
 
 static void pushHistory(char ***stack, int *count, int *cap, char *url)

@@ -57,7 +57,7 @@ typedef struct
        speculator_arena_megabytes is set. 0 means absent: the TLSF
        pool then defaults to 5 MB. */
     int speculator_memory_megabytes;
-    /* Nonzero: drawStatusBar() draws the one-line bar at the bottom of
+    /* Nonzero: draw_status_bar() draws the one-line bar at the bottom of
        the window. Zero: no status bar, no extra per-frame work. */
     int show_statusbar;
     /* script_content_parsing: zero (the default) -- the tokenizer

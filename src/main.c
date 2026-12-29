@@ -26,7 +26,7 @@ static void semver_constructor(void)
 static void drawFrame(void)
 {
     updateTabLoads();
-    updateWindowSize();
+    update_window_size();
 
     int maxOffset = maxTabOffset();
     if (tabOffset > maxOffset)
@@ -37,12 +37,12 @@ static void drawFrame(void)
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
 
-    renderPage(currentTab);
-    drawBorder(tabHead, tabOffset);
-    drawSearchBar();
-    renderSetting();
+    render_page(currentTab);
+    draw_border(tabHead, tabOffset);
+    draw_search_bar();
+    render_setting();
     drawContextMenu();
-    drawStatusBar();
+    draw_status_bar();
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_RenderPresent(renderer);
@@ -81,9 +81,9 @@ int main(int argc, char *argv[static argc + 1])
     log_system_font_probe();
 
     srand(1000);
-    if (!initRenderer())
+    if (!init_renderer())
     {
-        shutdownRenderer();
+        shutdown_renderer();
         return -1;
     }
 
@@ -160,7 +160,7 @@ int main(int argc, char *argv[static argc + 1])
     SDL_HideWindow(window);
     clearTabs();
     networkShutdown();
-    shutdownRenderer();
+    shutdown_renderer();
 
     size_t capacityBytes = dbj_alloc_capacity_bytes();
     size_t peakUsedBytes = dbj_alloc_peak_used_bytes();

@@ -1,7 +1,7 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 
-ImageElms settingsIcons = {
+image_elms settingsIcons = {
     .src1 = "assets/icons/add.png",
     .src2 = "assets/icons/history.png",
     .src3 = "assets/icons/github.png",
@@ -15,14 +15,14 @@ ImageElms settingsIcons = {
     .t4 = nullptr,
     .t5 = nullptr,
     .t6 = nullptr,
-    .r1 = 0,
-    .r2 = 0,
-    .r3 = 0,
-    .r4 = 0,
-    .r5 = 0,
-    .r6 = 0};
+    .r1 = false,
+    .r2 = false,
+    .r3 = false,
+    .r4 = false,
+    .r5 = false,
+    .r6 = false};
 
-ImageElms settingsText = {
+image_elms settingsText = {
     .src1 = "New Tab",
     .src2 = "History",
     .src3 = "Github",
@@ -36,20 +36,20 @@ ImageElms settingsText = {
     .t4 = nullptr,
     .t5 = nullptr,
     .t6 = nullptr,
-    .r1 = 0,
-    .r2 = 0,
-    .r3 = 0,
-    .r4 = 0,
-    .r5 = 0,
-    .r6 = 0};
+    .r1 = false,
+    .r2 = false,
+    .r3 = false,
+    .r4 = false,
+    .r5 = false,
+    .r6 = false};
 
-int SHOW_SETTINGS_MENU = 0;
+bool SHOW_SETTINGS_MENU = false;
 int hoveredSettingsRow = -1;
 
 #define SETTINGS_MENU_ROWS 7
 #define SETTINGS_MENU_WIDTH 300
 
-int settingsRowHeight(void)
+int settings_row_height(void)
 {
     if (!settingsText.t1)
         return 0;
@@ -59,21 +59,21 @@ int settingsRowHeight(void)
     return h + 4 * BORDER_PADDING;
 }
 
-SDL_Rect settingsMenuRect(void)
+SDL_Rect settings_menu_rect(void)
 {
-    int height = settingsRowHeight();
+    int height = settings_row_height();
     return (SDL_Rect){5, BORDER_HEIGHT + 5, SETTINGS_MENU_WIDTH, SETTINGS_MENU_ROWS * height};
 }
 
-void renderSetting(void)
+void render_setting(void)
 {
     if (!SHOW_SETTINGS_MENU)
         return;
 
     if (!settingsIcons.t1)
-        initImageElms(&settingsIcons);
+        init_image_elms(&settingsIcons);
     if (!settingsText.t1)
-        initTextElms(&settingsText, poppins_regular, (SDL_Color){230, 230, 230});
+        init_text_elms(&settingsText, poppins_regular, (SDL_Color){230, 230, 230});
     int w, h;
     if (SDL_QueryTexture(settingsText.t1, nullptr, nullptr, &w, &h) < 0)
         return;

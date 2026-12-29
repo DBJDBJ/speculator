@@ -1,8 +1,6 @@
-#ifndef RENDERER_SUGGESTIONS_H
-#define RENDERER_SUGGESTIONS_H
+#pragma once
 
 #include <stddef.h>
 
-size_t findSuggestions(const char *prefix, const char **matches, size_t capacity);
+[[nodiscard]] size_t find_suggestions(const char *prefix, const char **matches, size_t capacity);
 
-#endif

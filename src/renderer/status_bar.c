@@ -11,14 +11,14 @@
 /* Status bar: a narrow left column (1/5 of the width) for heap use vs.
    capacity, a divider, then a wide right column (the remaining 4/5) for
    one message -- SPECULATOR_COPYRIGHT until something calls
-   setStatusMessage, e.g. tabs.c warning that a page is slow to load.
+   set_status_message, e.g. tabs.c warning that a page is slow to load.
    Red text once heap headroom (capacity - in use) drops under 1 MB,
-   same red setStatusMessage uses for isWarning. */
+   same red set_status_message uses for isWarning. */
 
 static char statusMessage[160];
 static bool statusMessageIsWarning;
 
-void setStatusMessage(const char *message, bool isWarning)
+void set_status_message(const char *message, bool isWarning)
 {
     if (!message || !message[0])
     {
@@ -57,7 +57,7 @@ static void drawStatusBarText(const char *text, SDL_Color fg, SDL_Rect clip)
     SDL_RenderCopy(renderer, texture, &srcRect, &textRect);
 }
 
-void drawStatusBar(void)
+void draw_status_bar(void)
 {
     if (!dbj_config.show_statusbar || !poppins_regular)
         return;

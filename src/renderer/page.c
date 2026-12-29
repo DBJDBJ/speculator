@@ -23,7 +23,7 @@ static void setLinkCursor(int hovering)
     cursorIsHand = hovering;
 }
 
-void renderPage(Tab *tab)
+void render_page(Tab *tab)
 {
     if (!tab || !tab->titleTexture)
         return;
@@ -37,7 +37,7 @@ void renderPage(Tab *tab)
     tab->hoveredDetails = nullptr;
     render_page_background(tab);
     render_layout(tab->LAYOUT, tab);
-    drawVerticalScrollbar(tab);
+    draw_vertical_scrollbar(tab);
 
     setLinkCursor(tab->hoveredLink || tab->hoveredDetails);
     if (tab->hoveredLink)
