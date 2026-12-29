@@ -54,6 +54,15 @@ static const HtmlElementNameEnum htmlElementNames[] = {
     {HTML_TAG_NAME_LITERAL("title"), HTML_ELEMENT_TITLE},
     {HTML_TAG_NAME_LITERAL("br"), HTML_ELEMENT_BR},
     {HTML_TAG_NAME_LITERAL("!doctype"), HTML_ELEMENT_DOCTYPE},
+    {HTML_TAG_NAME_LITERAL("meta"), HTML_ELEMENT_META},
+    {HTML_TAG_NAME_LITERAL("area"), HTML_ELEMENT_AREA},
+    {HTML_TAG_NAME_LITERAL("base"), HTML_ELEMENT_BASE},
+    {HTML_TAG_NAME_LITERAL("col"), HTML_ELEMENT_COL},
+    {HTML_TAG_NAME_LITERAL("embed"), HTML_ELEMENT_EMBED},
+    {HTML_TAG_NAME_LITERAL("source"), HTML_ELEMENT_SOURCE},
+    {HTML_TAG_NAME_LITERAL("track"), HTML_ELEMENT_TRACK},
+    {HTML_TAG_NAME_LITERAL("wbr"), HTML_ELEMENT_WBR},
+    {HTML_TAG_NAME_LITERAL("param"), HTML_ELEMENT_PARAM},
 };
 
 constexpr static size_t HTML_ELEMENT_NAMES_SIZE = sizeof(htmlElementNames) / sizeof(htmlElementNames[0]); 
@@ -70,4 +79,69 @@ html_element_result html_element_from_name(const char *name)
             return DBJ_RESULT_OK(HtmlElement, (html_element){.enum_ = htmlElementNames[idx].enum_});
 
     return DBJ_RESULT_OK(HtmlElement, (html_element){.enum_ = HTML_ELEMENT_UNKNOWN});
+}
+
+bool html_element_is_void(html_element_enum kind)
+{
+    switch (kind)
+    {
+    case HTML_ELEMENT_HR:
+    case HTML_ELEMENT_INPUT:
+    case HTML_ELEMENT_IMG:
+    case HTML_ELEMENT_LINK:
+    case HTML_ELEMENT_BR:
+    case HTML_ELEMENT_META:
+    case HTML_ELEMENT_AREA:
+    case HTML_ELEMENT_BASE:
+    case HTML_ELEMENT_COL:
+    case HTML_ELEMENT_EMBED:
+    case HTML_ELEMENT_SOURCE:
+    case HTML_ELEMENT_TRACK:
+    case HTML_ELEMENT_WBR:
+    case HTML_ELEMENT_PARAM:
+        return true;
+    case HTML_ELEMENT_UNKNOWN:
+    case HTML_ELEMENT_A:
+    case HTML_ELEMENT_HEAD:
+    case HTML_ELEMENT_STYLE:
+    case HTML_ELEMENT_SCRIPT:
+    case HTML_ELEMENT_H1:
+    case HTML_ELEMENT_H2:
+    case HTML_ELEMENT_H3:
+    case HTML_ELEMENT_H4:
+    case HTML_ELEMENT_H5:
+    case HTML_ELEMENT_H6:
+    case HTML_ELEMENT_B:
+    case HTML_ELEMENT_STRONG:
+    case HTML_ELEMENT_P:
+    case HTML_ELEMENT_BUTTON:
+    case HTML_ELEMENT_SPAN:
+    case HTML_ELEMENT_I:
+    case HTML_ELEMENT_EM:
+    case HTML_ELEMENT_U:
+    case HTML_ELEMENT_TR:
+    case HTML_ELEMENT_UL:
+    case HTML_ELEMENT_OL:
+    case HTML_ELEMENT_LI:
+    case HTML_ELEMENT_SMALL:
+    case HTML_ELEMENT_SELECT:
+    case HTML_ELEMENT_TEXTAREA:
+    case HTML_ELEMENT_LABEL:
+    case HTML_ELEMENT_BLOCKQUOTE:
+    case HTML_ELEMENT_PRE:
+    case HTML_ELEMENT_CODE:
+    case HTML_ELEMENT_DETAILS:
+    case HTML_ELEMENT_SUMMARY:
+    case HTML_ELEMENT_SVG:
+    case HTML_ELEMENT_CANVAS:
+    case HTML_ELEMENT_IFRAME:
+    case HTML_ELEMENT_VIDEO:
+    case HTML_ELEMENT_AUDIO:
+    case HTML_ELEMENT_HTML:
+    case HTML_ELEMENT_BODY:
+    case HTML_ELEMENT_TITLE:
+    case HTML_ELEMENT_DOCTYPE:
+        return false;
+    }
+    __builtin_unreachable(); /* no fake return; the switch has no default */
 }

@@ -300,6 +300,15 @@ static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancel
         case HTML_ELEMENT_BODY:
         case HTML_ELEMENT_BR:
         case HTML_ELEMENT_DOCTYPE:
+        case HTML_ELEMENT_META:
+        case HTML_ELEMENT_AREA:
+        case HTML_ELEMENT_BASE:
+        case HTML_ELEMENT_COL:
+        case HTML_ELEMENT_EMBED:
+        case HTML_ELEMENT_SOURCE:
+        case HTML_ELEMENT_TRACK:
+        case HTML_ELEMENT_WBR:
+        case HTML_ELEMENT_PARAM:
             break;
         }
     }

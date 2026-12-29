@@ -174,6 +174,19 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
     {
     case HTML_ELEMENT_UNKNOWN:
         break;
+    /* Void elements with no styling of their own, same default block/flow as UNKNOWN;
+       given their own html_element_enum value only so html_element_is_void() can
+       switch on them. */
+    case HTML_ELEMENT_META:
+    case HTML_ELEMENT_AREA:
+    case HTML_ELEMENT_BASE:
+    case HTML_ELEMENT_COL:
+    case HTML_ELEMENT_EMBED:
+    case HTML_ELEMENT_SOURCE:
+    case HTML_ELEMENT_TRACK:
+    case HTML_ELEMENT_WBR:
+    case HTML_ELEMENT_PARAM:
+        break;
     case HTML_ELEMENT_HEAD:
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         tag->style.displayOuter = DISPLAY_OUTER_NONE;

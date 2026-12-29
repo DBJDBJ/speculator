@@ -188,17 +188,7 @@ static int appendParsedElement(HtmlBuffer *buffer, const dom_node *node,
         !appendParsedStyles(buffer, styles))
         return 0;
 
-    /* DBJ_IS_VOID_TAG wants a NUL-terminated name; element.name is a slice into
-       the source. A name this macro's own list could ever match is well within
-       this buffer (html_element.h's own name table tops out at 10 bytes), so
-       truncating anything longer still correctly matches nothing. */
-    char nameBuf[32] = {0};
-    size_t nameLen = slice_len(node->element.name) < sizeof(nameBuf) - 1
-                          ? slice_len(node->element.name)
-                          : sizeof(nameBuf) - 1;
-    memcpy(nameBuf, slice_ptr(node->element.name), nameLen);
-    const char *name = nameBuf;    /* decayed to a pointer: DBJ_IS_VOID_TAG's (name_) ? ... then tests a value, not an array address */
-    if (DBJ_IS_VOID_TAG(name))
+    if (html_element_is_void(node->element.html.enum_))
         return 1;
 
     if (!appendParsedNode(buffer, node->first, styles) ||
