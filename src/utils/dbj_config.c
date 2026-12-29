@@ -12,17 +12,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-DbjConfig dbj_config = {
-    .reset_log_on_start = 1,
+dbj_config_t dbj_config = {
+    .reset_log_on_start = true,
     .load_local_tests = 0,
     .home_url = "",
     .search_url = "https://duckduckgo.com/html/?q=%s",
     .speculator_arena_megabytes = 0,
     .speculator_memory_megabytes = 0,
-    .show_statusbar = 0,
-    .script_content_parsing = 0,
-    .render_images = 0,
-    .render_fonts = 0,
+    .show_statusbar = false,
+    .script_content_parsing = false,
+    .render_images = false,
+    .render_fonts = false,
 };
 
 /* Shared by speculator_arena/speculator_memory/load_local_tests: an

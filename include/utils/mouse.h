@@ -1,9 +1,6 @@
-#ifndef MOUSE_H
-#define MOUSE_H
+#pragma once
 
-extern int MouseInitialized;
-extern int MouseX;
-extern int MouseY;
-extern int IsMouseDown;
-
-#endif
+extern bool mouse_initialized;
+extern int mouse_x;
+extern int mouse_y;
+extern bool is_mouse_down;

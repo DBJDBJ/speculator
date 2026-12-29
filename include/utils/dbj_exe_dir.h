@@ -1,5 +1,4 @@
-#ifndef DBJ_EXE_DIR_H
-#define DBJ_EXE_DIR_H
+#pragma once
 
 /*
     dbj_exe_dir.h -- "next to the running executable", not the
@@ -96,5 +95,3 @@ static inline void dbj_chdir_project_root(void)
     if (chdirFailed)
         fprintf(stderr, "dbj_chdir_project_root: could not chdir to %s\n", dir);
 }
-
-#endif // DBJ_EXE_DIR_H

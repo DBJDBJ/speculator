@@ -1,5 +1,4 @@
-#ifndef DBJ_CONFIG_H
-#define DBJ_CONFIG_H
+#pragma once
 
 /*
     dbj_config.h -- speculator.ini, read once at startup.
@@ -18,7 +17,7 @@ typedef struct
 {
     /* Nonzero: speculator.log is truncated at startup. Zero: appended
        to, across runs. */
-    int reset_log_on_start;
+    bool reset_log_on_start;
     /* Debug builds only (see DBJ_DEBUG_BUILD) -- ignored otherwise, as
        an unrecognized key would be. Must sit under speculator.ini's
        [DEBUG] section; one outside it is logged as ignored and left
@@ -59,14 +58,14 @@ typedef struct
     int speculator_memory_megabytes;
     /* Nonzero: draw_status_bar() draws the one-line bar at the bottom of
        the window. Zero: no status bar, no extra per-frame work. */
-    int show_statusbar;
+    bool show_statusbar;
     /* script_content_parsing: zero (the default) -- the tokenizer
        skips a <script> element's content outright, as if it were not
        there. Nonzero: that content is tokenized like any other text,
        so it exists as a DOM text node -- still hidden from layout by
        style.c's display:none default for <script>, and never
        executed either way. */
-    int script_content_parsing;
+    bool script_content_parsing;
     /* render_images: zero (the default) -- an <img>'s box always uses
        the generic replaced-element placeholder size, and no box
        (<img>'s or an inline <svg>'s) ever has real content painted
@@ -77,24 +76,24 @@ typedef struct
        stays a placeholder either way -- it has no "src" and no markup
        of its own to decode, only a scripting API nothing here
        executes. */
-    int render_images;
+    bool render_images;
     /* render_fonts: zero (the default) -- an @font-face rule is still parsed (cheap, no
        network), but never fetched: font-family falls through to a system or bundled font
        exactly as it does when the page has no @font-face at all. Nonzero: the first
        loadable src in each @font-face rule is fetched and decoded, and font-family can
        match it by name -- see
        architecture/feasible/application/fonts_solution/fonts_solution.md. */
-    int render_fonts;
-} DbjConfig;
+    bool render_fonts;
+} dbj_config_t;
 
-extern DbjConfig dbj_config;
+extern dbj_config_t dbj_config;
 
-constexpr int semverStrSize = 32;
+constexpr int semver_str_size = 32;
 
 /* App semver -- set once by main.c's semver_constructor, before main()
    runs. Not read from speculator.ini: a build-time constant, not a
    runtime setting. */
-extern char SPECULATOR_SEMVER_STR[semverStrSize];
+extern char SPECULATOR_SEMVER_STR[semver_str_size];
 
 /* Not read from speculator.ini: a build-time constant, same reasoning
    as SPECULATOR_SEMVER_STR. */
@@ -104,5 +103,3 @@ constexpr char SPECULATOR_COPYRIGHT[] = "dbj@dbj.org";
    main(), so every DBJ_LOG/DBJ_ERR_LOG call anywhere in the program,
    including the very first one, sees the real config. */
 void dbj_config_load(void);
-
-#endif // DBJ_CONFIG_H

@@ -1,5 +1,4 @@
-#ifndef DBJ_BROWSER_LOG_H
-#define DBJ_BROWSER_LOG_H
+#pragma once
 
 /*
     dbj_browser_log.h -- file-backed logging for the GUI app.
@@ -43,7 +42,7 @@
 #include <stdlib.h>
 #include <dbj_required_compile_time.h>
 
-FILE *dbj_log_file(void);
+[[nodiscard]] FILE *dbj_log_file(void);
 
 #define DBJ_LOG(fmt, ...)                                                    \
     do {                                                                     \
@@ -89,5 +88,3 @@ FILE *dbj_log_file(void);
         fflush(dbj_log_target_);                                            \
     } while (0)
 #endif
-
-#endif // DBJ_BROWSER_LOG_H

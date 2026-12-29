@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 
-char SPECULATOR_SEMVER_STR[semverStrSize];
+char SPECULATOR_SEMVER_STR[semver_str_size];
 
 __attribute__((constructor))
 static void semver_constructor(void)

@@ -1,6 +1,6 @@
 #include "utils/mouse.h"
 
-int MouseInitialized = 0;
-int MouseX = 0;
-int MouseY = 0;
-int IsMouseDown = 0;
+bool mouse_initialized = false;
+int mouse_x = 0;
+int mouse_y = 0;
+bool is_mouse_down = false;

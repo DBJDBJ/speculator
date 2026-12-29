@@ -820,7 +820,7 @@ static void mouseDown(SDL_Event event, bool *running)
         return;
     }
 
-    IsMouseDown = 1;
+    is_mouse_down = true;
 
     if (handleSettingsMenuClick(x, y, running))
         return;
@@ -1010,8 +1010,8 @@ static void mouseDown(SDL_Event event, bool *running)
 static void mouseMotion(SDL_Event event)
 {
     int x = event.motion.x, y = event.motion.y;
-    MouseX = x;
-    MouseY = y;
+    mouse_x = x;
+    mouse_y = y;
 
     if (draggingScrollbar && current_tab)
     {
@@ -1147,13 +1147,13 @@ static void mouseMotion(SDL_Event event)
 
 void handle_event(SDL_Event event, bool *running)
 {
-    SDL_GetMouseState(&MouseX, &MouseY);
-    MouseInitialized = 1;
+    SDL_GetMouseState(&mouse_x, &mouse_y);
+    mouse_initialized = true;
 
     switch (event.type)
     {
     case SDL_MOUSEWHEEL:
-        wheel(event, MouseY);
+        wheel(event, mouse_y);
         break;
     case SDL_TEXTINPUT:
         textInput(event);
@@ -1165,7 +1165,7 @@ void handle_event(SDL_Event event, bool *running)
         mouseDown(event, running);
         break;
     case SDL_MOUSEBUTTONUP:
-        IsMouseDown = 0;
+        is_mouse_down = false;
         draggingScrollbar = 0;
         break;
     case SDL_MOUSEMOTION:

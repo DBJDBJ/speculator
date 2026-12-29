@@ -39,7 +39,7 @@ static void setColor(SDL_Color color, double opacity)
 
 static bool isMouseIn(SDL_Rect r)
 {
-    return MouseInitialized && MouseX > r.x && MouseX < r.x + r.w && MouseY > r.y && MouseY < r.y + r.h;
+    return mouse_initialized && mouse_x > r.x && mouse_x < r.x + r.w && mouse_y > r.y && mouse_y < r.y + r.h;
 }
 
 /* A link can be several words, on several lines; the part of it on this line is one area,
