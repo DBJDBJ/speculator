@@ -2,7 +2,7 @@
 
 /*
     The @font-face rules a page declared: a family name and its src list, parsed here
-    (CSS/parser.c calls css_font_face_add() for each @font-face block found), fetched by
+    (css/parser.c calls css_font_face_add() for each @font-face block found), fetched by
     browser/font_faces.c -- see
     architecture/feasible/application/fonts_solution/fonts_solution.md.
 */

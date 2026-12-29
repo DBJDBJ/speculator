@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CSS/parser.h"
+#include "css/parser.h"
 
 /*
     system_fonts.h -- fontconfig access for

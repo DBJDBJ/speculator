@@ -1,5 +1,5 @@
 #include "browser/pictures.h"
-#include "CSS/parser.h"
+#include "css/parser.h"
 #include "html/dom_node.h"
 #include "browser/tabs.h"
 #include "network/network.h"

@@ -132,7 +132,7 @@ precondition to assume here.
 | `layout_node`: one flat struct, no union | current | this document |
 | Tagged union, type-keyed | rejected | [Discoveries](#discoveries), attempt 1 |
 | Tagged union, `lines`/`tracks` only | rejected | [Discoveries](#discoveries), attempt 2 |
-| Role-aware redesign | tbd | not yet written; candidate input is whatever the `include/CSS` C23 pass turns up next |
+| Role-aware redesign | tbd | not yet written; candidate input is whatever the `include/css` C23 pass turns up next |
 
 ---
 

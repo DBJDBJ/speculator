@@ -1,4 +1,4 @@
-#include "CSS/parser.h"
+#include "css/parser.h"
 
 #include <ctype.h>
 #include <string.h>

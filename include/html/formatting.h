@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CSS/parser.h"
+#include "css/parser.h"
 #include "html/layout.h"
 
 /* For lengths that no percentage reaches, such as font-size and letter-spacing. */

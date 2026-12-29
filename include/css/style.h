@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CSS/parser.h"
+#include "css/parser.h"
 
 /* Which declarations a pass applies: custom properties or ordinary ones, and of
    those the !important ones or the others. */

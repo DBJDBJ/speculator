@@ -5,7 +5,7 @@
 #include <string.h>
 #include <strings.h>            /* strncasecmp */
 
-#include "CSS/parser.h"        /* css_styles, css_content_node */
+#include "css/parser.h"        /* css_styles, css_content_node */
 #include "html/html_element.h" /* html_element, html_element_from_name() */
 
 /* html/layout.h has text_word's real definition; a pointer member here needs no more
@@ -114,7 +114,7 @@ struct css_custom_property {
     css_custom_property *next;
 };
 
-typedef struct grid_track_list grid_track_list; /* CSS/grid.h */
+typedef struct grid_track_list grid_track_list; /* css/grid.h */
 
 typedef struct dom_node dom_node;
 struct dom_node {

@@ -1,5 +1,5 @@
 #include "browser/font_faces.h"
-#include "CSS/font_face.h"
+#include "css/font_face.h"
 #include "html/dom_node.h"
 #include "html/parser.h"
 #include "browser/tabs.h"

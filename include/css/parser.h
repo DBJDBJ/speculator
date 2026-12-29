@@ -279,7 +279,7 @@ typedef struct dom_node dom_node;
 typedef struct css_content_node
 {
     const char* content;
-    unsigned specificity; /* css_rule's own, include/CSS/selectors.h */
+    unsigned specificity; /* css_rule's own, include/css/selectors.h */
     int len;
     struct css_content_node* next;
 } css_content_node;

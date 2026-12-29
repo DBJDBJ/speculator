@@ -1,16 +1,16 @@
 #pragma once
 
 /*
-    Stylesheet rules: parsing them (src/CSS/parser.c) and matching them
-    against the DOM (src/CSS/selectors.c).
+    Stylesheet rules: parsing them (src/css/parser.c) and matching them
+    against the DOM (src/css/selectors.c).
     See architecture/feasible/application/css_selectors/css_selectors.md.
 
     Every slice here points into the stylesheet text the rule was parsed
     from: that text must outlive the rules (css_style_node's normalizedCSS does).
 */
 
-#include "CSS/font_face.h"
-#include "CSS/media.h"
+#include "css/font_face.h"
+#include "css/media.h"
 #include "html/dom_node.h"
 #include <dbj_result.h>
 

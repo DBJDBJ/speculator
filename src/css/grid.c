@@ -1,5 +1,5 @@
-#include "CSS/grid.h"
-#include "CSS/values.h"
+#include "css/grid.h"
+#include "css/values.h"
 #include "utils/dbj_browser_log.h"
 
 #include <dbj_alloc.h>
