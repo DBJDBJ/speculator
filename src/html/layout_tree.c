@@ -8,7 +8,31 @@
 #include <stdlib.h>
 #include <string.h>
 
-static layout_node *append_layout_node(tab_t *tab, layout_node *parent, layout_type type, dom_node *tag)
+/* identity decides which of parent/line actually vary; where only one value is ever
+   possible for an identity, that identity's case does not ask for the other argument. */
+[[nodiscard]] layout_behavior make_behavior(layout_type identity, layout_parent_relation parent, layout_text_line_relation line)
+{
+    switch (identity)
+    {
+    case LAYOUT_BOX:
+        if (line == TEXT_LINE_CONTENT)
+            return BEHAVIOR_BOX_TEXT_LINE_CONTENT;
+        return parent == PARENT_FLEX_GRID_ITEM ? BEHAVIOR_BOX_FLEXGRID_NONE : BEHAVIOR_BOX_ORDINARY_NONE;
+    case LAYOUT_RUN:
+        return parent == PARENT_FLEX_GRID_ITEM ? BEHAVIOR_TEXTRUN_FLEXGRID_OWNS : BEHAVIOR_TEXTRUN_ORDINARY_OWNS;
+    case LAYOUT_TEXT:
+        return BEHAVIOR_PLAINTEXT_TEXT_LINE_CONTENT;
+    case LAYOUT_BREAK:
+        return BEHAVIOR_LINEBREAK_TEXT_LINE_CONTENT;
+    case LAYOUT_MARKER:
+        return BEHAVIOR_LISTMARKER_TEXT_LINE_CONTENT;
+    }
+    __builtin_unreachable(); /* no fake return; the switch has no default */
+}
+
+static layout_node *append_layout_node(tab_t *tab, layout_node *parent, layout_type type,
+                                        layout_parent_relation parentRelation, layout_text_line_relation lineRelation,
+                                        dom_node *tag)
 {
     layout_node *node = DBJ_CALLOC(1, sizeof(*node));
     if (!node)
@@ -19,6 +43,7 @@ static layout_node *append_layout_node(tab_t *tab, layout_node *parent, layout_t
     node->nextAllocation = tab->layoutAllocations;
     tab->layoutAllocations = node;
     node->type = type;
+    node->behavior = make_behavior(type, parentRelation, lineRelation);
     node->tag = tag;
     node->parent = parent;
     if (parent)
@@ -85,13 +110,14 @@ static void add_content(tab_t *tab, const dom_node *parent, layout_node *box, la
 {
     bool ofItems = parent == box->tag && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
                                           box->tag->style.displayInner == DISPLAY_INNER_GRID);
+    layout_parent_relation directChildRelation = ofItems ? PARENT_FLEX_GRID_ITEM : PARENT_ORDINARY;
     bool closed = is_details(parent) && !is_open(parent);
     const dom_node *summary = closed ? summary_of(parent) : nullptr;
 
     if (parent == box->tag && parent->style.marker && details_of(parent))
     {
-        *run = append_layout_node(tab, box, LAYOUT_RUN, nullptr);
-        append_layout_node(tab, *run, LAYOUT_MARKER, box->tag);
+        *run = append_layout_node(tab, box, LAYOUT_RUN, directChildRelation, TEXT_LINE_OWNS, nullptr);
+        append_layout_node(tab, *run, LAYOUT_MARKER, PARENT_ORDINARY, TEXT_LINE_CONTENT, box->tag);
     }
 
     for (dom_node *tag = parent->first; tag; tag = tag->next)
@@ -120,14 +146,16 @@ static void add_content(tab_t *tab, const dom_node *parent, layout_node *box, la
         if (!inLine)
             *run = nullptr;
         else if (!*run)
-            *run = append_layout_node(tab, box, LAYOUT_RUN, nullptr);
+            *run = append_layout_node(tab, box, LAYOUT_RUN, directChildRelation, TEXT_LINE_OWNS, nullptr);
 
         if (type == LAYOUT_BOX && !ownBox)
         {
             add_content(tab, tag, box, run);
             continue;
         }
-        layout_node *node = append_layout_node(tab, inLine ? *run : box, type, tag);
+        layout_parent_relation relation = inLine ? PARENT_ORDINARY : directChildRelation;
+        layout_text_line_relation lineRelation = inLine ? TEXT_LINE_CONTENT : TEXT_LINE_NONE;
+        layout_node *node = append_layout_node(tab, inLine ? *run : box, type, relation, lineRelation, tag);
         if (ownBox && !is_replaced(tag))
         {
             layout_node *inner = nullptr;
@@ -153,7 +181,7 @@ void build_layout(tab_t *tab)
     if (tab->DOM && tab->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
     {
         layout_node *run = nullptr;
-        tab->LAYOUT = append_layout_node(tab, nullptr, LAYOUT_BOX, tab->DOM);
+        tab->LAYOUT = append_layout_node(tab, nullptr, LAYOUT_BOX, PARENT_ORDINARY, TEXT_LINE_NONE, tab->DOM);
         add_content(tab, tab->DOM, tab->LAYOUT, &run);
     }
     layout_page(tab);

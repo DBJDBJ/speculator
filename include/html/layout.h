@@ -64,6 +64,35 @@ typedef enum : unsigned char
     LAYOUT_MARKER /* the triangle of a summary, which is its tag */
 } layout_type;
 
+typedef enum : unsigned char
+{
+    PARENT_ORDINARY,          /* sized by an ordinary block parent */
+    PARENT_FLEX_GRID_ITEM     /* sized by a flex or grid parent, directly */
+} layout_parent_relation;
+
+typedef enum : unsigned char
+{
+    TEXT_LINE_OWNS,            /* owns the line(s) of text beneath it */
+    TEXT_LINE_CONTENT,         /* is content placed on another node's line */
+    TEXT_LINE_NONE             /* neither -- an ordinary block box with block children */
+} layout_text_line_relation;
+
+typedef enum : unsigned char
+{
+    BEHAVIOR_BOX_ORDINARY_NONE,
+    BEHAVIOR_BOX_FLEXGRID_NONE,
+    BEHAVIOR_BOX_TEXT_LINE_CONTENT,
+    BEHAVIOR_TEXTRUN_ORDINARY_OWNS,
+    BEHAVIOR_TEXTRUN_FLEXGRID_OWNS,
+    BEHAVIOR_PLAINTEXT_TEXT_LINE_CONTENT,
+    BEHAVIOR_LINEBREAK_TEXT_LINE_CONTENT,
+    BEHAVIOR_LISTMARKER_TEXT_LINE_CONTENT
+} layout_behavior;
+
+/* identity decides which of parent/line actually vary; where only one value is ever
+   possible for an identity, that identity's case does not ask for the other argument. */
+[[nodiscard]] layout_behavior make_behavior(layout_type identity, layout_parent_relation parent, layout_text_line_relation line);
+
 /* The columns, or the rows, of a grid that an item takes up. */
 typedef struct
 {
@@ -75,6 +104,7 @@ struct layout_node{
     layout_rect layout;
     dom_node* tag;       /* nullptr for LAYOUT_RUN */
     layout_type type;
+    layout_behavior behavior; /* set once by make_behavior; read everywhere as the discriminant */
     double measuredWidth; /* as wide as its content, in a flex box this wide inside: */
     double measuredIn;
     bool measured;       /* the two above hold for this layout of the page */
