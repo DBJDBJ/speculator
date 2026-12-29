@@ -1,4 +1,3 @@
-#include "html/utils.h"
 #include "html/dom_node.h"
 #include "browser/tabs.h"
 #include "html/parser.h"

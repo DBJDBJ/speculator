@@ -1,6 +1,5 @@
 #include "html/parser.h"
 #include "html/dom_node.h"
-#include "html/utils.h"
 #include "CSS/parser.h"
 #include "CSS/selectors.h"
 #include "CSS/system_fonts.h"

@@ -11,6 +11,7 @@
 #include <dbj_result.h>
 #include <dbj_str.h>
 #include <SDL2/SDL.h>
+#include <string.h> /* strcmp, DBJ_IS_VOID_TAG */
 
 /* Longest name in html_element.c's name table is "blockquote", 10
    bytes. 8 (textarea's and !doctype's own length, with no room left
@@ -141,6 +142,20 @@ static_assert(sizeof(html_element) <= 32,
 
 DBJ_MAKERESULT_DECL(HtmlElement, html_element);
 typedef HtmlElementResult html_element_result; /* OK: r.ok.my_value. ERR: r.err.{code,location,message} */
+
+/* Is name (a tag name, e.g. from a dom_node's element.name, copied to a NUL-terminated
+   buffer first since this takes a C string) one of HTML's void elements -- no closing
+   tag, no children, ever? src/html/serialize.c is the one place this still matters: it
+   decides whether to write a closing "</name>" when serializing a tag back out.
+   This is still the name-string dispatch the rest of this file's migration replaced
+   everywhere else (architecture/feasible/application/html_element/html_element.md's
+   Context section calls this macro out by name as the one pre-existing taxonomy, and
+   the one gap the migration didn't close): void-ness isn't yet a property looked up on
+   html_element_enum the way everything else here is. Converting it to a
+   switch (no default) over html_element_enum, so -Wswitch-enum catches a newly-added
+   void element the switch doesn't list, is a natural next step, not done here. */
+#define DBJ_IS_VOID_TAG(name_) \
+    ((name_) && (!strcmp((name_), "br") || !strcmp((name_), "meta") || !strcmp((name_), "hr") || !strcmp((name_), "img") || !strcmp((name_), "link") || !strcmp((name_), "input") || !strcmp((name_), "area") || !strcmp((name_), "base") || !strcmp((name_), "col") || !strcmp((name_), "embed") || !strcmp((name_), "source") || !strcmp((name_), "track") || !strcmp((name_), "wbr") || !strcmp((name_), "param")) ? 1 : 0)
 
 /* The one place a tag name is mapped to its html_element_enum -- every
    site this roadmap migrates switches on the resulting kind instead
