@@ -304,7 +304,20 @@ double box_content_height(const layout_node *node, double contentHeight)
 
 [[nodiscard]] static bool is_in_line(const layout_node *node)
 {
-    return node->parent && node->parent->type == LAYOUT_RUN;
+    switch (node->behavior)
+    {
+    case BEHAVIOR_BOX_TEXT_LINE_CONTENT:
+    case BEHAVIOR_PLAINTEXT_TEXT_LINE_CONTENT:
+    case BEHAVIOR_LINEBREAK_TEXT_LINE_CONTENT:
+    case BEHAVIOR_LISTMARKER_TEXT_LINE_CONTENT:
+        return true;
+    case BEHAVIOR_BOX_ORDINARY_NONE:
+    case BEHAVIOR_BOX_FLEXGRID_NONE:
+    case BEHAVIOR_TEXTRUN_ORDINARY_OWNS:
+    case BEHAVIOR_TEXTRUN_FLEXGRID_OWNS:
+        return false;
+    }
+    __builtin_unreachable(); /* no fake return; the switch has no default */
 }
 
 /* The left margin; auto ones share the space left over, which centres the box. Inside a
