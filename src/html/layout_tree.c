@@ -37,7 +37,8 @@ static bool isReplaced(const dom_node *tag)
 {
     html_element_enum kind = tag->element.html.enum_;
     return kind == HTML_ELEMENT_IMG || kind == HTML_ELEMENT_SVG || kind == HTML_ELEMENT_CANVAS ||
-           kind == HTML_ELEMENT_IFRAME || kind == HTML_ELEMENT_VIDEO || kind == HTML_ELEMENT_AUDIO;
+           kind == HTML_ELEMENT_IFRAME || kind == HTML_ELEMENT_VIDEO || kind == HTML_ELEMENT_AUDIO ||
+           kind == HTML_ELEMENT_SELECT;
 }
 
 static bool isWhiteSpace(dbj_str_slice text)
