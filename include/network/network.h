@@ -1,5 +1,4 @@
-#ifndef NETWORK_H
-#define NETWORK_H
+#pragma once
 
 #include <dbj_result.h>
 
@@ -7,21 +6,22 @@
 
 /* a bare char* return can't be pasted into an identifier, so it is
    given a name first. */
-typedef char *ResolvedUrlPtr;
-DBJ_MAKERESULT_DECL(ResolvedUrlPtr, ResolvedUrlPtr);
+typedef char *resolved_url_ptr;
+DBJ_MAKERESULT_DECL(ResolvedUrlPtr, resolved_url_ptr);
+typedef ResolvedUrlPtrResult resolved_url_ptr_result;
 
 typedef enum : unsigned short
 {
     RESOLVE_ERR_NONE = 0,
     RESOLVE_ERR_ALLOC_FAILED,
     RESOLVE_ERR_CURL_FAILED,
-} ResolveUrlErrorCode;
+} resolve_url_error_code;
 
-void networkInit(void);
-void networkShutdown(void);
+void network_init(void);
+void network_shutdown(void);
 /* To be called at the end of every thread that fetched something. */
-void networkThreadEnd(void);
-ResolvedUrlPtrResult resolveURL(const char *base, const char *href);
+void network_thread_end(void);
+[[nodiscard]] resolved_url_ptr_result resolve_url(const char *base, const char *href);
 /* Not converted to a result type: every failure path here (file not
    found, connection failure, non-200 status) already returns a
    rendered "failed to load" HTML page rather than signaling an error,
@@ -29,16 +29,16 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href);
    every caller having to special-case a fetch failure. nullptr remains
    only for the cancelled/invalid-input guard, which every caller
    already treats as a silent no-op. */
-char *fetchUrlSync(const char *url, const atomic_bool *cancelled);
+[[nodiscard]] char *fetch_url_sync(const char *url, const atomic_bool *cancelled);
 
 /* A minimal "<html><body>Failed to load URL<br>DETAIL</body></html>" page,
    so a failure (network, or an HTML parse error) renders through the normal
    page pipeline instead of needing its own UI. Caller frees the result;
    nullptr only on allocation failure. */
-char *errorPage(const char *url, const char *detail);
+[[nodiscard]] char *error_page(const char *url, const char *detail);
 
 /* data/size of a resource fetched without assuming it is text: unlike
-   fetchUrlSync's char*, size is the real byte count, not something a
+   fetch_url_sync's char*, size is the real byte count, not something a
    caller has to recover with strlen -- a binary resource (an image)
    can contain zero bytes before its real end. data is nullptr (size
    0) on any failure; there is no "failed to load" page to render
@@ -48,8 +48,6 @@ typedef struct
 {
     char *data;
     size_t size;
-} BinaryFetch;
+} binary_fetch;
 
-BinaryFetch fetchUrlSyncBinary(const char *url, const atomic_bool *cancelled);
-
-#endif
+[[nodiscard]] binary_fetch fetch_url_sync_binary(const char *url, const atomic_bool *cancelled);

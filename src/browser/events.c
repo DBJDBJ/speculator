@@ -13,19 +13,19 @@
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
 
-static int draggingScrollbar = 0;
-static int dragStartMouseY = 0;
-static int dragStartScrollY = 0;
+static bool dragging_scrollbar = false;
+static int drag_start_mouse_y = 0;
+static int drag_start_scroll_y = 0;
 
 /* One-level undo for the address bar: holds the text as it was just
    before the edit in progress, so Ctrl+Z can swap it back in (and,
    pressed again, swap forward -- a toggle rather than a full stack). */
-static char *addressUndoText = nullptr;
+static char *address_undo_text = nullptr;
 
 /* search_bar.cursor is a byte offset; these step it a whole UTF-8
    codepoint at a time so Left/Right/Backspace never land inside a
    multi-byte character. */
-static size_t utf8PrevBoundary(const char *text, size_t pos)
+[[nodiscard]] static size_t utf8_prev_boundary(const char *text, size_t pos)
 {
     if (pos == 0)
         return 0;
@@ -35,7 +35,7 @@ static size_t utf8PrevBoundary(const char *text, size_t pos)
     return pos;
 }
 
-static size_t utf8NextBoundary(const char *text, size_t pos)
+[[nodiscard]] static size_t utf8_next_boundary(const char *text, size_t pos)
 {
     size_t len = strlen(text);
     if (pos >= len)
@@ -46,16 +46,16 @@ static size_t utf8NextBoundary(const char *text, size_t pos)
     return pos;
 }
 
-static void pushAddressUndo(void)
+static void push_address_undo(void)
 {
     char *copy = DBJ_STRDUP(search_bar.text ? search_bar.text : "");
     if (!copy)
         return;
-    DBJ_FREE(addressUndoText);
-    addressUndoText = copy;
+    DBJ_FREE(address_undo_text);
+    address_undo_text = copy;
 }
 
-static void updateAddressTexture(void)
+static void update_address_texture(void)
 {
     if (search_bar.text[0] == '\0')
     {
@@ -85,30 +85,30 @@ static void updateAddressTexture(void)
     selectedSuggestion = -1;
 }
 
-static tab_t *lastSyncedTab = nullptr;
-static const char *lastSyncedSrc = nullptr;
+static tab_t *last_synced_tab = nullptr;
+static const char *last_synced_src = nullptr;
 
 void sync_address_bar_text(void)
 {
     if (!current_tab)
         return;
 
-    if (current_tab == lastSyncedTab && current_tab->src == lastSyncedSrc)
+    if (current_tab == last_synced_tab && current_tab->src == last_synced_src)
         return;
 
     char *copy = DBJ_STRDUP(current_tab->src ? current_tab->src : "");
     if (!copy)
         return;
 
-    lastSyncedTab = current_tab;
-    lastSyncedSrc = current_tab->src;
+    last_synced_tab = current_tab;
+    last_synced_src = current_tab->src;
 
     DBJ_FREE(search_bar.text);
     search_bar.text = copy;
     search_bar.r1 = false;
     search_bar.selected = false;
     search_bar.cursor = (int)strlen(copy);
-    updateAddressTexture();
+    update_address_texture();
     SHOW_SEARCH_SUGGESTION = false;
 }
 
@@ -144,7 +144,7 @@ static void wheel(SDL_Event event, int mouseY)
     }
 }
 
-static void clearSearchBarText(void)
+static void clear_search_bar_text(void)
 {
     char *empty = DBJ_CALLOC(1, 1);
     if (!empty)
@@ -160,14 +160,14 @@ static void clearSearchBarText(void)
     selectedSuggestion = -1;
 }
 
-static void textInput(SDL_Event event)
+static void text_input(SDL_Event event)
 {
     SDL_Keymod mods = SDL_GetModState();
     if (search_bar.r1 && !(mods & KMOD_CTRL))
     {
-        pushAddressUndo();
+        push_address_undo();
         if (search_bar.selected)
-            clearSearchBarText();
+            clear_search_bar_text();
 
         size_t len = strlen(search_bar.text);
         size_t len2 = strlen(event.text.text);
@@ -183,13 +183,13 @@ static void textInput(SDL_Event event)
         DBJ_FREE(search_bar.text);
         search_bar.text = txt;
         search_bar.cursor = (int)(cursor + len2);
-        updateAddressTexture();
+        update_address_texture();
     }
 }
 
 /* Address-bar edit actions, shared by their Ctrl+key shortcuts and by
    the address-bar right-click context menu. */
-static void addressBarSelectAll(void)
+static void address_bar_select_all(void)
 {
     if (search_bar.text && search_bar.text[0])
     {
@@ -198,29 +198,29 @@ static void addressBarSelectAll(void)
     }
 }
 
-static void addressBarCopy(void)
+static void address_bar_copy(void)
 {
     if (search_bar.text)
         SDL_SetClipboardText(search_bar.text);
 }
 
-static void addressBarCut(void)
+static void address_bar_cut(void)
 {
     if (search_bar.text)
         SDL_SetClipboardText(search_bar.text);
-    pushAddressUndo();
-    clearSearchBarText();
+    push_address_undo();
+    clear_search_bar_text();
 }
 
-static void addressBarPaste(void)
+static void address_bar_paste(void)
 {
     char *clip = SDL_GetClipboardText();
     defer { SDL_free(clip); }
     if (clip && clip[0])
     {
-        pushAddressUndo();
+        push_address_undo();
         if (search_bar.selected)
-            clearSearchBarText();
+            clear_search_bar_text();
 
         size_t len = strlen(search_bar.text);
         size_t clipLen = strlen(clip);
@@ -236,46 +236,46 @@ static void addressBarPaste(void)
             DBJ_FREE(search_bar.text);
             search_bar.text = txt;
             search_bar.cursor = (int)(cursor + clipLen);
-            updateAddressTexture();
+            update_address_texture();
         }
     }
 }
 
-static void addressBarUndo(void)
+static void address_bar_undo(void)
 {
-    if (addressUndoText)
+    if (address_undo_text)
     {
         char *previous = DBJ_STRDUP(search_bar.text ? search_bar.text : "");
         DBJ_FREE(search_bar.text);
-        search_bar.text = addressUndoText;
-        addressUndoText = previous;
+        search_bar.text = address_undo_text;
+        address_undo_text = previous;
         search_bar.selected = false;
         search_bar.cursor = (int)strlen(search_bar.text);
-        updateAddressTexture();
+        update_address_texture();
     }
 }
 
-static void copyParsedHTML(void);
-static void closeContextMenu(void);
+static void copy_parsed_html(void);
+static void close_context_menu(void);
 
-static void keyDown(SDL_Event event, bool *running)
+static void key_down(SDL_Event event, bool *running)
 {
     SDL_KeyCode key = event.key.keysym.sym;
     if ((event.key.keysym.mod & KMOD_CTRL) &&
         (event.key.keysym.mod & KMOD_SHIFT) &&
         key == SDLK_c)
     {
-        copyParsedHTML();
+        copy_parsed_html();
     }
 
     if (search_bar.r1)
     {
         if (event.key.keysym.scancode == SDL_SCANCODE_BACKSPACE)
         {
-            pushAddressUndo();
+            push_address_undo();
             if (search_bar.selected)
             {
-                clearSearchBarText();
+                clear_search_bar_text();
             }
             else
             {
@@ -286,11 +286,11 @@ static void keyDown(SDL_Event event, bool *running)
 
                 if (cursor > 0)
                 {
-                    size_t deleteFrom = utf8PrevBoundary(search_bar.text, cursor);
+                    size_t deleteFrom = utf8_prev_boundary(search_bar.text, cursor);
                     if (event.key.keysym.mod & KMOD_CTRL)
                     {
                         while (deleteFrom > 0 && search_bar.text[deleteFrom - 1] != ' ')
-                            deleteFrom = utf8PrevBoundary(search_bar.text, deleteFrom);
+                            deleteFrom = utf8_prev_boundary(search_bar.text, deleteFrom);
                     }
 
                     size_t tailLen = len - cursor;
@@ -306,7 +306,7 @@ static void keyDown(SDL_Event event, bool *running)
                     }
                     else
                     {
-                        updateAddressTexture();
+                        update_address_texture();
                     }
                 }
             }
@@ -321,7 +321,7 @@ static void keyDown(SDL_Event event, bool *running)
             }
             else
             {
-                search_bar.cursor = (int)utf8PrevBoundary(search_bar.text, (size_t)search_bar.cursor);
+                search_bar.cursor = (int)utf8_prev_boundary(search_bar.text, (size_t)search_bar.cursor);
             }
         }
         else if (key == SDLK_RIGHT)
@@ -333,7 +333,7 @@ static void keyDown(SDL_Event event, bool *running)
             }
             else
             {
-                search_bar.cursor = (int)utf8NextBoundary(search_bar.text, (size_t)search_bar.cursor);
+                search_bar.cursor = (int)utf8_next_boundary(search_bar.text, (size_t)search_bar.cursor);
             }
         }
         else if (key == SDLK_HOME)
@@ -374,20 +374,20 @@ static void keyDown(SDL_Event event, bool *running)
         }
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_a)
-            addressBarSelectAll();
+            address_bar_select_all();
 
         if ((event.key.keysym.mod & KMOD_CTRL) && !(event.key.keysym.mod & KMOD_SHIFT) &&
             key == SDLK_c)
-            addressBarCopy();
+            address_bar_copy();
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_x)
-            addressBarCut();
+            address_bar_cut();
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_v)
-            addressBarPaste();
+            address_bar_paste();
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_z)
-            addressBarUndo();
+            address_bar_undo();
     }
 
     if (key == SDLK_ESCAPE)
@@ -397,7 +397,7 @@ static void keyDown(SDL_Event event, bool *running)
         SHOW_SEARCH_SUGGESTION = false;
         selectedSuggestion = -1;
         SHOW_SETTINGS_MENU = false;
-        closeContextMenu();
+        close_context_menu();
     }
 
     if ((event.key.keysym.mod & KMOD_CTRL) &&
@@ -459,7 +459,7 @@ static void keyDown(SDL_Event event, bool *running)
     }
 }
 
-static void openGithub(void)
+static void open_github(void)
 {
     if (!current_tab)
         return;
@@ -468,7 +468,7 @@ static void openGithub(void)
         navigate_tab(current_tab, url);
 }
 
-static void openHelp(void)
+static void open_help(void)
 {
     if (!current_tab)
         return;
@@ -477,7 +477,7 @@ static void openHelp(void)
         navigate_tab(current_tab, url);
 }
 
-static void printHistory(void)
+static void print_history(void)
 {
     if (!current_tab)
         return;
@@ -489,7 +489,7 @@ static void printHistory(void)
         DBJ_LOG("  %s", current_tab->forwardStack[k]);
 }
 
-static void copyParsedHTML(void)
+static void copy_parsed_html(void)
 {
     if (!current_tab || current_tab->state != TAB_READY)
     {
@@ -516,14 +516,14 @@ static void copyParsedHTML(void)
 /* Right-click context menus: one shared renderer/hit-test for a small
    list of text rows, fed by whichever "open" function matches where
    the right-click landed (address bar vs. page content). */
-typedef enum
+typedef enum : unsigned char
 {
     CONTEXT_MENU_NONE,
     CONTEXT_MENU_ADDRESS,
     CONTEXT_MENU_PAGE
-} ContextMenuKind;
+} context_menu_kind_t;
 
-typedef enum
+typedef enum : unsigned char
 {
     CTX_ACTION_NONE,
     CTX_CUT,
@@ -535,35 +535,35 @@ typedef enum
     CTX_RELOAD,
     CTX_COPY_LINK,
     CTX_VIEW_SOURCE
-} ContextMenuAction;
+} context_menu_action;
 
 #define MAX_CONTEXT_MENU_ITEMS 5
 #define CONTEXT_MENU_WIDTH 170
 #define CONTEXT_MENU_ROW_HEIGHT 32
 
-static ContextMenuKind contextMenuKind = CONTEXT_MENU_NONE;
-static int contextMenuX = 0;
-static int contextMenuY = 0;
-static int contextMenuHoveredRow = -1;
-static int contextMenuItemCount = 0;
-static const char *contextMenuLabels[MAX_CONTEXT_MENU_ITEMS];
-static ContextMenuAction contextMenuActions[MAX_CONTEXT_MENU_ITEMS];
-static SDL_Texture *contextMenuTextures[MAX_CONTEXT_MENU_ITEMS];
-static char *contextMenuLinkHref = nullptr;
+static context_menu_kind_t context_menu_kind = CONTEXT_MENU_NONE;
+static int context_menu_x = 0;
+static int context_menu_y = 0;
+static int context_menu_hovered_row = -1;
+static int context_menu_item_count = 0;
+static const char *context_menu_labels[MAX_CONTEXT_MENU_ITEMS];
+static context_menu_action context_menu_actions[MAX_CONTEXT_MENU_ITEMS];
+static SDL_Texture *context_menu_textures[MAX_CONTEXT_MENU_ITEMS];
+static char *context_menu_link_href = nullptr;
 
-static void closeContextMenu(void)
+static void close_context_menu(void)
 {
-    contextMenuKind = CONTEXT_MENU_NONE;
-    contextMenuHoveredRow = -1;
-    DBJ_FREE(contextMenuLinkHref);
-    contextMenuLinkHref = nullptr;
+    context_menu_kind = CONTEXT_MENU_NONE;
+    context_menu_hovered_row = -1;
+    DBJ_FREE(context_menu_link_href);
+    context_menu_link_href = nullptr;
 }
 
-static SDL_Rect contextMenuRect(void)
+[[nodiscard]] static SDL_Rect context_menu_rect(void)
 {
-    int height = contextMenuItemCount * CONTEXT_MENU_ROW_HEIGHT;
-    int x = contextMenuX;
-    int y = contextMenuY;
+    int height = context_menu_item_count * CONTEXT_MENU_ROW_HEIGHT;
+    int x = context_menu_x;
+    int y = context_menu_y;
     if (x + CONTEXT_MENU_WIDTH > WINDOW_W)
         x = WINDOW_W - CONTEXT_MENU_WIDTH;
     if (y + height > WINDOW_H)
@@ -571,52 +571,52 @@ static SDL_Rect contextMenuRect(void)
     return (SDL_Rect){x, y, CONTEXT_MENU_WIDTH, height};
 }
 
-static void rebuildContextMenuTextures(void)
+static void rebuild_context_menu_textures(void)
 {
     for (int row = 0; row < MAX_CONTEXT_MENU_ITEMS; row++)
     {
-        SDL_DestroyTexture(contextMenuTextures[row]);
-        contextMenuTextures[row] = nullptr;
+        SDL_DestroyTexture(context_menu_textures[row]);
+        context_menu_textures[row] = nullptr;
     }
-    for (int row = 0; row < contextMenuItemCount; row++)
+    for (int row = 0; row < context_menu_item_count; row++)
     {
         dbj_ttf_lock();
-        SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, contextMenuLabels[row],
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, context_menu_labels[row],
                                                       (SDL_Color){225, 225, 225, 255});
         dbj_ttf_unlock();
         if (!surface)
             continue;
         defer { SDL_FreeSurface(surface); }
-        contextMenuTextures[row] = SDL_CreateTextureFromSurface(renderer, surface);
+        context_menu_textures[row] = SDL_CreateTextureFromSurface(renderer, surface);
     }
 }
 
-static void openAddressContextMenu(int x, int y)
+static void open_address_context_menu(int x, int y)
 {
-    contextMenuKind = CONTEXT_MENU_ADDRESS;
-    contextMenuX = x;
-    contextMenuY = y;
-    contextMenuHoveredRow = -1;
+    context_menu_kind = CONTEXT_MENU_ADDRESS;
+    context_menu_x = x;
+    context_menu_y = y;
+    context_menu_hovered_row = -1;
 
     int row = 0;
-    contextMenuLabels[row] = "Cut";
-    contextMenuActions[row++] = CTX_CUT;
-    contextMenuLabels[row] = "Copy";
-    contextMenuActions[row++] = CTX_COPY;
-    contextMenuLabels[row] = "Paste";
-    contextMenuActions[row++] = CTX_PASTE;
-    contextMenuLabels[row] = "Select All";
-    contextMenuActions[row++] = CTX_SELECT_ALL;
-    contextMenuItemCount = row;
-    rebuildContextMenuTextures();
+    context_menu_labels[row] = "Cut";
+    context_menu_actions[row++] = CTX_CUT;
+    context_menu_labels[row] = "Copy";
+    context_menu_actions[row++] = CTX_COPY;
+    context_menu_labels[row] = "Paste";
+    context_menu_actions[row++] = CTX_PASTE;
+    context_menu_labels[row] = "Select All";
+    context_menu_actions[row++] = CTX_SELECT_ALL;
+    context_menu_item_count = row;
+    rebuild_context_menu_textures();
 
     search_bar.r1 = true;
 }
 
-/* tag's "href" attribute, as a fresh NUL-terminated copy for resolveURL() --
+/* tag's "href" attribute, as a fresh NUL-terminated copy for resolve_url() --
    dom_attr's value is a slice into the page source, never NUL-terminated.
    nullptr if tag is not an <a> or has no "href". Caller DBJ_FREE()s the result. */
-static char *hrefAttrCopy(const dom_node *tag)
+[[nodiscard]] static char *href_attr_copy(const dom_node *tag)
 {
     if (!tag)
         return nullptr;
@@ -632,69 +632,69 @@ static char *hrefAttrCopy(const dom_node *tag)
     return copy;
 }
 
-static void openPageContextMenu(int x, int y)
+static void open_page_context_menu(int x, int y)
 {
-    contextMenuKind = CONTEXT_MENU_PAGE;
-    contextMenuX = x;
-    contextMenuY = y;
-    contextMenuHoveredRow = -1;
+    context_menu_kind = CONTEXT_MENU_PAGE;
+    context_menu_x = x;
+    context_menu_y = y;
+    context_menu_hovered_row = -1;
 
-    DBJ_FREE(contextMenuLinkHref);
-    contextMenuLinkHref = nullptr;
-    char *href = current_tab ? hrefAttrCopy(current_tab->hoveredLink) : nullptr;
+    DBJ_FREE(context_menu_link_href);
+    context_menu_link_href = nullptr;
+    char *href = current_tab ? href_attr_copy(current_tab->hoveredLink) : nullptr;
     defer { DBJ_FREE(href); }
     if (href)
     {
-        ResolvedUrlPtrResult resolved = resolveURL(current_tab->src, href);
+        ResolvedUrlPtrResult resolved = resolve_url(current_tab->src, href);
         if (DBJ_RESULT_IS_FATAL(resolved))
         {
-            DBJ_FATAL_LOG("Out of memory: openPageContextMenu: resolveURL failed: %s", resolved.err.message);
+            DBJ_FATAL_LOG("Out of memory: open_page_context_menu: resolve_url failed: %s", resolved.err.message);
             exit(1);
         }
         if (DBJ_RESULT_IS_OK(resolved))
-            contextMenuLinkHref = resolved.ok.my_value;
+            context_menu_link_href = resolved.ok.my_value;
         else
-            DBJ_WARN_LOG("openPageContextMenu: resolveURL failed: %s", resolved.err.message);
+            DBJ_WARN_LOG("open_page_context_menu: resolve_url failed: %s", resolved.err.message);
     }
 
     int row = 0;
-    contextMenuLabels[row] = "Back";
-    contextMenuActions[row++] = CTX_BACK;
-    contextMenuLabels[row] = "Forward";
-    contextMenuActions[row++] = CTX_FORWARD;
-    contextMenuLabels[row] = "Reload";
-    contextMenuActions[row++] = CTX_RELOAD;
-    if (contextMenuLinkHref)
+    context_menu_labels[row] = "Back";
+    context_menu_actions[row++] = CTX_BACK;
+    context_menu_labels[row] = "Forward";
+    context_menu_actions[row++] = CTX_FORWARD;
+    context_menu_labels[row] = "Reload";
+    context_menu_actions[row++] = CTX_RELOAD;
+    if (context_menu_link_href)
     {
-        contextMenuLabels[row] = "Copy Link";
-        contextMenuActions[row++] = CTX_COPY_LINK;
+        context_menu_labels[row] = "Copy Link";
+        context_menu_actions[row++] = CTX_COPY_LINK;
     }
-    contextMenuLabels[row] = "View Source";
-    contextMenuActions[row++] = CTX_VIEW_SOURCE;
-    contextMenuItemCount = row;
-    rebuildContextMenuTextures();
+    context_menu_labels[row] = "View Source";
+    context_menu_actions[row++] = CTX_VIEW_SOURCE;
+    context_menu_item_count = row;
+    rebuild_context_menu_textures();
 }
 
-static void activateContextMenuRow(int row)
+static void activate_context_menu_row(int row)
 {
-    if (row < 0 || row >= contextMenuItemCount)
+    if (row < 0 || row >= context_menu_item_count)
         return;
 
-    switch (contextMenuActions[row])
+    switch (context_menu_actions[row])
     {
     case CTX_ACTION_NONE:
         break;
     case CTX_CUT:
-        addressBarCut();
+        address_bar_cut();
         break;
     case CTX_COPY:
-        addressBarCopy();
+        address_bar_copy();
         break;
     case CTX_PASTE:
-        addressBarPaste();
+        address_bar_paste();
         break;
     case CTX_SELECT_ALL:
-        addressBarSelectAll();
+        address_bar_select_all();
         break;
     case CTX_BACK:
         go_back_tab(current_tab);
@@ -706,50 +706,50 @@ static void activateContextMenuRow(int row)
         reload_tab(current_tab);
         break;
     case CTX_COPY_LINK:
-        if (contextMenuLinkHref)
-            SDL_SetClipboardText(contextMenuLinkHref);
+        if (context_menu_link_href)
+            SDL_SetClipboardText(context_menu_link_href);
         break;
     case CTX_VIEW_SOURCE:
-        copyParsedHTML();
+        copy_parsed_html();
         break;
     }
 }
 
 void draw_context_menu(void)
 {
-    if (contextMenuKind == CONTEXT_MENU_NONE)
+    if (context_menu_kind == CONTEXT_MENU_NONE)
         return;
 
-    SDL_Rect menu = contextMenuRect();
+    SDL_Rect menu = context_menu_rect();
 
     roundedBoxRGBA(renderer, menu.x, menu.y, menu.x + menu.w, menu.y + menu.h, 6,
                    MAIN_COLOR.r, MAIN_COLOR.g, MAIN_COLOR.b, MAIN_COLOR.a);
     roundedRectangleRGBA(renderer, menu.x, menu.y, menu.x + menu.w, menu.y + menu.h, 6,
                          ACCENT_COLOR.r, ACCENT_COLOR.g, ACCENT_COLOR.b, ACCENT_COLOR.a);
 
-    for (int row = 0; row < contextMenuItemCount; row++)
+    for (int row = 0; row < context_menu_item_count; row++)
     {
         SDL_Rect rowRect = {menu.x + 2, menu.y + row * CONTEXT_MENU_ROW_HEIGHT, menu.w - 4, CONTEXT_MENU_ROW_HEIGHT};
-        if (row == contextMenuHoveredRow)
+        if (row == context_menu_hovered_row)
         {
             SDL_SetRenderDrawColor(renderer, 71, 71, 71, 255);
             SDL_RenderFillRect(renderer, &rowRect);
         }
 
-        if (!contextMenuTextures[row])
+        if (!context_menu_textures[row])
             continue;
         int textWidth, textHeight;
-        SDL_QueryTexture(contextMenuTextures[row], nullptr, nullptr, &textWidth, &textHeight);
+        SDL_QueryTexture(context_menu_textures[row], nullptr, nullptr, &textWidth, &textHeight);
         SDL_Rect textRect = {
             rowRect.x + BORDER_PADDING * 2,
             rowRect.y + (CONTEXT_MENU_ROW_HEIGHT - textHeight) / 2,
             textWidth,
             textHeight};
-        SDL_RenderCopy(renderer, contextMenuTextures[row], nullptr, &textRect);
+        SDL_RenderCopy(renderer, context_menu_textures[row], nullptr, &textRect);
     }
 }
 
-static bool handleSettingsMenuClick(int x, int y, bool *running)
+[[nodiscard]] static bool handle_settings_menu_click(int x, int y, bool *running)
 {
     if (!SHOW_SETTINGS_MENU)
         return false;
@@ -771,16 +771,16 @@ static bool handleSettingsMenuClick(int x, int y, bool *running)
         add_tab("New Tab", "");
         break;
     case 1:
-        printHistory();
+        print_history();
         break;
     case 2:
-        openGithub();
+        open_github();
         break;
     case 3:
-        copyParsedHTML();
+        copy_parsed_html();
         break;
     case 4:
-        openHelp();
+        open_help();
         break;
     case 5:
         break;
@@ -793,7 +793,7 @@ static bool handleSettingsMenuClick(int x, int y, bool *running)
     return true;
 }
 
-static void mouseDown(SDL_Event event, bool *running)
+static void mouse_down(SDL_Event event, bool *running)
 {
     int x = event.motion.x, y = event.motion.y;
 
@@ -803,32 +803,32 @@ static void mouseDown(SDL_Event event, bool *running)
         if (y > BORDER_HEIGHT && y < 2 * BORDER_HEIGHT &&
             x > addressRect.x && x < addressRect.x + addressRect.w &&
             y > addressRect.y && y < addressRect.y + addressRect.h)
-            openAddressContextMenu(x, y);
+            open_address_context_menu(x, y);
         else if (current_tab && y > 2 * BORDER_HEIGHT)
-            openPageContextMenu(x, y);
+            open_page_context_menu(x, y);
         else
-            closeContextMenu();
+            close_context_menu();
         return;
     }
 
-    if (contextMenuKind != CONTEXT_MENU_NONE)
+    if (context_menu_kind != CONTEXT_MENU_NONE)
     {
-        SDL_Rect menu = contextMenuRect();
+        SDL_Rect menu = context_menu_rect();
         if (x >= menu.x && x < menu.x + menu.w && y >= menu.y && y < menu.y + menu.h)
-            activateContextMenuRow((y - menu.y) / CONTEXT_MENU_ROW_HEIGHT);
-        closeContextMenu();
+            activate_context_menu_row((y - menu.y) / CONTEXT_MENU_ROW_HEIGHT);
+        close_context_menu();
         return;
     }
 
     is_mouse_down = true;
 
-    if (handleSettingsMenuClick(x, y, running))
+    if (handle_settings_menu_click(x, y, running))
         return;
 
     char *suggestion = suggestion_at(x, y);
     if (suggestion)
     {
-        int taken = current_tab != nullptr;
+        bool taken = current_tab != nullptr;
         defer { if (!taken) DBJ_FREE(suggestion); }
         if (taken)
             navigate_tab(current_tab, suggestion);
@@ -842,9 +842,9 @@ static void mouseDown(SDL_Event event, bool *running)
         x >= scrollThumb.x && x < scrollThumb.x + scrollThumb.w &&
         y >= scrollThumb.y && y < scrollThumb.y + scrollThumb.h)
     {
-        draggingScrollbar = 1;
-        dragStartMouseY = y;
-        dragStartScrollY = current_tab->scrollY;
+        dragging_scrollbar = true;
+        drag_start_mouse_y = y;
+        drag_start_scroll_y = current_tab->scrollY;
         return;
     }
 
@@ -979,21 +979,21 @@ static void mouseDown(SDL_Event event, bool *running)
     {
         if (current_tab && current_tab->hoveredLink)
         {
-            char *href = hrefAttrCopy(current_tab->hoveredLink);
+            char *href = href_attr_copy(current_tab->hoveredLink);
             defer { DBJ_FREE(href); }
             if (href)
             {
                 char *url = nullptr;
-                ResolvedUrlPtrResult resolved = resolveURL(current_tab->src, href);
+                ResolvedUrlPtrResult resolved = resolve_url(current_tab->src, href);
                 if (DBJ_RESULT_IS_FATAL(resolved))
                 {
-                    DBJ_FATAL_LOG("Out of memory: mouseDown: resolveURL failed: %s", resolved.err.message);
+                    DBJ_FATAL_LOG("Out of memory: mouse_down: resolve_url failed: %s", resolved.err.message);
                     exit(1);
                 }
                 if (DBJ_RESULT_IS_OK(resolved))
                     url = resolved.ok.my_value;
                 else
-                    DBJ_WARN_LOG("mouseDown: resolveURL failed: %s", resolved.err.message);
+                    DBJ_WARN_LOG("mouse_down: resolve_url failed: %s", resolved.err.message);
 
                 if (url)
                 {
@@ -1007,13 +1007,13 @@ static void mouseDown(SDL_Event event, bool *running)
     }
 }
 
-static void mouseMotion(SDL_Event event)
+static void mouse_motion(SDL_Event event)
 {
     int x = event.motion.x, y = event.motion.y;
     mouse_x = x;
     mouse_y = y;
 
-    if (draggingScrollbar && current_tab)
+    if (dragging_scrollbar && current_tab)
     {
         SDL_Rect thumb;
         if (vertical_scrollbar_rect(current_tab, &thumb))
@@ -1023,8 +1023,8 @@ static void mouseMotion(SDL_Event event)
             int scrollRange = current_tab->MAXHEIGHT - viewHeight;
             if (trackRange > 0 && scrollRange > 0)
             {
-                int deltaY = y - dragStartMouseY;
-                int newScrollY = dragStartScrollY + (int)((double)deltaY / trackRange * scrollRange);
+                int deltaY = y - drag_start_mouse_y;
+                int newScrollY = drag_start_scroll_y + (int)((double)deltaY / trackRange * scrollRange);
                 if (newScrollY < 0)
                     newScrollY = 0;
                 if (newScrollY > scrollRange)
@@ -1063,13 +1063,13 @@ static void mouseMotion(SDL_Event event)
         hoveredSettingsRow = -1;
     }
 
-    if (contextMenuKind != CONTEXT_MENU_NONE)
+    if (context_menu_kind != CONTEXT_MENU_NONE)
     {
-        SDL_Rect menu = contextMenuRect();
+        SDL_Rect menu = context_menu_rect();
         if (x >= menu.x && x < menu.x + menu.w && y >= menu.y && y < menu.y + menu.h)
-            contextMenuHoveredRow = (y - menu.y) / CONTEXT_MENU_ROW_HEIGHT;
+            context_menu_hovered_row = (y - menu.y) / CONTEXT_MENU_ROW_HEIGHT;
         else
-            contextMenuHoveredRow = -1;
+            context_menu_hovered_row = -1;
     }
 
     if (y > BORDER_HEIGHT && y < 2 * BORDER_HEIGHT)
@@ -1156,20 +1156,20 @@ void handle_event(SDL_Event event, bool *running)
         wheel(event, mouse_y);
         break;
     case SDL_TEXTINPUT:
-        textInput(event);
+        text_input(event);
         break;
     case SDL_KEYDOWN:
-        keyDown(event, running);
+        key_down(event, running);
         break;
     case SDL_MOUSEBUTTONDOWN:
-        mouseDown(event, running);
+        mouse_down(event, running);
         break;
     case SDL_MOUSEBUTTONUP:
         is_mouse_down = false;
-        draggingScrollbar = 0;
+        dragging_scrollbar = false;
         break;
     case SDL_MOUSEMOTION:
-        mouseMotion(event);
+        mouse_motion(event);
         break;
     case SDL_WINDOWEVENT:
         if (event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||

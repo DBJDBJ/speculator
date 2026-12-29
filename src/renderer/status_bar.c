@@ -30,7 +30,7 @@ void set_status_message(const char *message, bool isWarning)
     statusMessageIsWarning = isWarning;
 }
 
-static void drawStatusBarText(const char *text, SDL_Color fg, SDL_Rect clip)
+static void draw_status_bar_text(const char *text, SDL_Color fg, SDL_Rect clip)
 {
     if (!text[0])
         return;
@@ -75,7 +75,7 @@ void draw_status_bar(void)
 
     double capacityMb = (double)dbj_alloc_capacity_bytes() / (1024.0 * 1024.0);
     double usedMb = (double)dbj_alloc_used_bytes() / (1024.0 * 1024.0);
-    int lowHeadroom = (capacityMb - usedMb) < 1.0;
+    bool lowHeadroom = (capacityMb - usedMb) < 1.0;
     SDL_Color warnFg = {220, 40, 40, 255};
 
     char memoryLabel[32];
@@ -85,7 +85,7 @@ void draw_status_bar(void)
         barRect.y + BORDER_PADDING,
         dividerX - 3 * BORDER_PADDING,
         lineHeight};
-    drawStatusBarText(memoryLabel, lowHeadroom ? warnFg : tab_fg, memoryClip);
+    draw_status_bar_text(memoryLabel, lowHeadroom ? warnFg : tab_fg, memoryClip);
 
     SDL_Rect dividerRect = {dividerX, barRect.y + BORDER_PADDING / 2, 2, barHeight - BORDER_PADDING};
     SDL_SetRenderDrawColor(renderer, ACCENT_COLOR.r, ACCENT_COLOR.g, ACCENT_COLOR.b, ACCENT_COLOR.a);
@@ -100,5 +100,5 @@ void draw_status_bar(void)
         barRect.y + BORDER_PADDING,
         barRect.w - dividerX - 3 * BORDER_PADDING,
         lineHeight};
-    drawStatusBarText(message, messageFg, messageClip);
+    draw_status_bar_text(message, messageFg, messageClip);
 }

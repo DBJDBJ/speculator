@@ -6,6 +6,6 @@
 
 /* text: the address bar's content as typed, never nullptr. Returns a heap-allocated URL
    to navigate to, or nullptr on allocation failure. Caller takes ownership (DBJ_FREE),
-   same convention as resolveURL()/fetchUrlSync(). */
+   same convention as resolve_url()/fetch_url_sync(). */
 [[nodiscard]] char *resolve_address_bar_input(const char *text);
 

@@ -23,7 +23,7 @@ static void semver_constructor(void)
     snprintf(SPECULATOR_SEMVER_STR, sizeof SPECULATOR_SEMVER_STR, "%s", SPECULATOR_SEMVER_STR_LITERAL);
 }
 
-static void drawFrame(void)
+static void draw_frame(void)
 {
     update_tab_loads();
     update_window_size();
@@ -87,7 +87,7 @@ int main(int argc, char *argv[static argc + 1])
         return -1;
     }
 
-    networkInit();
+    network_init();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
 
 #if DBJ_DEBUG_BUILD
@@ -154,12 +154,12 @@ int main(int argc, char *argv[static argc + 1])
             break;
         if (!current_tab)
             running = false;
-        drawFrame();
+        draw_frame();
     }
 
     SDL_HideWindow(window);
     clear_tabs();
-    networkShutdown();
+    network_shutdown();
     shutdown_renderer();
 
     size_t capacityBytes = dbj_alloc_capacity_bytes();

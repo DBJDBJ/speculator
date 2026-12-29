@@ -132,7 +132,7 @@ void shutdown_renderer(void)
     SDL_Quit();
 }
 
-static void initElementTextures(image_elms *elements, TTF_Font *font, SDL_Color fg)
+static void init_element_textures(image_elms *elements, TTF_Font *font, SDL_Color fg)
 {
     struct
     {
@@ -173,10 +173,10 @@ static void initElementTextures(image_elms *elements, TTF_Font *font, SDL_Color 
 
 void init_image_elms(image_elms *elements)
 {
-    initElementTextures(elements, nullptr, (SDL_Color){0});
+    init_element_textures(elements, nullptr, (SDL_Color){0});
 }
 
 void init_text_elms(image_elms *elements, TTF_Font *font, SDL_Color fg)
 {
-    initElementTextures(elements, font, fg);
+    init_element_textures(elements, font, fg);
 }

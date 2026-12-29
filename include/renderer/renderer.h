@@ -79,7 +79,7 @@ extern TTF_Font* poppins_bold;
 /* Guards every SDL_ttf call (TTF_OpenFont/TTF_CloseFont/TTF_RenderUTF8_Blended/
    TTF_FontHeight/...) across the whole program: SDL_ttf/FreeType is not
    safe to call from more than one thread at a time, and each tab's page
-   load runs on its own background thread (src/browser/tabs.c's loadTab,
+   load runs on its own background thread (src/browser/tabs.c's load_tab,
    via create_dom -> buildDOM/build_layout) alongside whatever the main
    thread renders every frame. Not recursive: a function holding it must
    not call another function that takes it. */
@@ -119,7 +119,7 @@ void render_setting(void);
 [[nodiscard]] SDL_Rect address_bar_rect(void);
 [[nodiscard]] int address_text_start_x(void);
 /* Byte offset into text (search_bar.text) closest to clickX -- browser/
-   events.c's mouseDown uses this to place the cursor where the user
+   events.c's mouse_down uses this to place the cursor where the user
    clicked instead of always at the end. */
 [[nodiscard]] int address_cursor_from_x(char *text, int clickX);
 [[nodiscard]] char *suggestion_at(int x, int y);

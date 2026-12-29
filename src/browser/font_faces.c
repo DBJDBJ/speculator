@@ -25,7 +25,7 @@ typedef struct
     char *url;            /* nullptr when its src list had nothing fetchable */
     unsigned char *bytes; /* nullptr when there was no url, or the fetch failed */
     size_t size;
-} FontFaceFetch;
+} font_face_fetch;
 
 /* The fetch thread fills in one fetch after the other, and then counts it in arrived.
    The main thread only looks at those already counted, so there is nothing to lock --
@@ -38,13 +38,13 @@ struct font_face_load
     int placed; /* how many of those the page has already */
     int count;
     struct font_face_load *next;
-    FontFaceFetch fetches[];
+    font_face_fetch fetches[];
 };
 
-static font_face_load *cancelledFontFaces;
+static font_face_load *cancelled_font_faces;
 
 /* cur is just after a '(': returns its matching ')', or end if it never closes. */
-static const char *closeParen(const char *cur, const char *end)
+[[nodiscard]] static const char *close_paren(const char *cur, const char *end)
 {
     for (; cur < end; cur++)
     {
@@ -63,7 +63,7 @@ static const char *closeParen(const char *cur, const char *end)
 
 /* The first comma of src's own list that is outside quotes and parens; end if there is
    none, meaning cur to end is the list's last (or only) entry. */
-static const char *nextEntry(const char *cur, const char *end)
+[[nodiscard]] static const char *next_entry(const char *cur, const char *end)
 {
     for (; cur < end; cur++)
     {
@@ -75,21 +75,21 @@ static const char *nextEntry(const char *cur, const char *end)
                     cur++;
         }
         else if (*cur == '(')
-            cur = closeParen(cur + 1, end);
+            cur = close_paren(cur + 1, end);
         else if (*cur == ',')
             return cur;
     }
     return end;
 }
 
-static bool startsWord(const char *cur, const char *end, const char *word)
+[[nodiscard]] static bool starts_word(const char *cur, const char *end, const char *word)
 {
     size_t len = strlen(word);
     return (size_t)(end - cur) >= len && strncasecmp(cur, word, len) == 0;
 }
 
 /* The argument between a url()/local()'s parens, quotes and surrounding space stripped. */
-static dbj_str_slice functionArg(const char *cur, const char *end)
+[[nodiscard]] static dbj_str_slice function_arg(const char *cur, const char *end)
 {
     while (cur < end && isspace((unsigned char)*cur))
         cur++;
@@ -108,19 +108,19 @@ static dbj_str_slice functionArg(const char *cur, const char *end)
    font already installed rather than something to fetch. No filtering by format() hint or
    file extension: fonts_solution.md's step 6 found this machine's FreeType reads WOFF2
    directly, so the simplest thing is to just try opening whatever the first url() gives. */
-static char *firstLoadableUrl(dbj_str_slice srcList)
+[[nodiscard]] static char *first_loadable_url(dbj_str_slice srcList)
 {
     const char *cur = slice_ptr(srcList);
     const char *end = cur + slice_len(srcList);
     while (cur < end)
     {
-        const char *comma = nextEntry(cur, end);
+        const char *comma = next_entry(cur, end);
         const char *entry = cur;
         while (entry < comma && isspace((unsigned char)*entry))
             entry++;
-        if (startsWord(entry, comma, "url("))
+        if (starts_word(entry, comma, "url("))
         {
-            dbj_str_slice arg = functionArg(entry + 4, closeParen(entry + 4, comma));
+            dbj_str_slice arg = function_arg(entry + 4, close_paren(entry + 4, comma));
             if (!slice_len(arg))
                 return nullptr;
             char *url = DBJ_MALLOC(slice_len(arg) + 1);
@@ -136,32 +136,32 @@ static char *firstLoadableUrl(dbj_str_slice srcList)
     return nullptr;
 }
 
-static char *fontFaceUrl(const tab_t *tab, const char *raw)
+[[nodiscard]] static char *font_face_url(const tab_t *tab, const char *raw)
 {
-    ResolvedUrlPtrResult resolved = resolveURL(tab->src, raw);
+    ResolvedUrlPtrResult resolved = resolve_url(tab->src, raw);
     if (DBJ_RESULT_IS_FATAL(resolved))
     {
-        DBJ_FATAL_LOG("Out of memory: fontFaceUrl: resolveURL failed: %s", resolved.err.message);
+        DBJ_FATAL_LOG("Out of memory: font_face_url: resolve_url failed: %s", resolved.err.message);
         exit(1);
     }
     if (DBJ_RESULT_IS_OK(resolved))
         return resolved.ok.my_value;
-    DBJ_WARN_LOG("fontFaceUrl: resolveURL failed: %s", resolved.err.message);
+    DBJ_WARN_LOG("font_face_url: resolve_url failed: %s", resolved.err.message);
     return nullptr;
 }
 
-static int loadFontFaces(void *arg)
+static int load_font_faces(void *arg)
 {
     font_face_load *load = arg;
-    defer { networkThreadEnd(); }
+    defer { network_thread_end(); }
 
     /* When cancelled the rest is still counted, which tells that the thread is done. */
     for (int index = 0; index < load->count; index++)
     {
-        FontFaceFetch *fetch = &load->fetches[index];
+        font_face_fetch *fetch = &load->fetches[index];
         if (fetch->url)
         {
-            BinaryFetch fetched = fetchUrlSyncBinary(fetch->url, &load->cancelled);
+            binary_fetch fetched = fetch_url_sync_binary(fetch->url, &load->cancelled);
             fetch->bytes = (unsigned char *)fetched.data;
             fetch->size = fetched.size;
         }
@@ -170,7 +170,7 @@ static int loadFontFaces(void *arg)
     return 0;
 }
 
-static void freeFontFaces(font_face_load *load)
+static void free_font_faces(font_face_load *load)
 {
     SDL_WaitThread(load->thread, nullptr);
     for (int index = 0; index < load->count; index++)
@@ -198,17 +198,17 @@ void start_font_faces(tab_t *tab)
     atomic_init(&load->arrived, 0);
     for (css_font_face *face = tab->fontFaces; face; face = face->next)
     {
-        char *rawUrl = firstLoadableUrl(face->srcList);
-        char *url = rawUrl ? fontFaceUrl(tab, rawUrl) : nullptr;
+        char *rawUrl = first_loadable_url(face->srcList);
+        char *url = rawUrl ? font_face_url(tab, rawUrl) : nullptr;
         DBJ_FREE(rawUrl);
-        load->fetches[load->count++] = (FontFaceFetch){.face = face, .url = url};
+        load->fetches[load->count++] = (font_face_fetch){.face = face, .url = url};
     }
 
-    load->thread = SDL_CreateThread(loadFontFaces, "font faces", load);
+    load->thread = SDL_CreateThread(load_font_faces, "font faces", load);
     if (!load->thread)
     {
         DBJ_ERR_LOG("start_font_faces: no thread: %s", SDL_GetError());
-        freeFontFaces(load);
+        free_font_faces(load);
         return;
     }
     tab->fontFaceLoad = load;
@@ -226,7 +226,7 @@ void update_font_faces(tab_t *tab)
         bool anyLoaded = false;
         for (; load->placed < arrived; load->placed++)
         {
-            FontFaceFetch *fetch = &load->fetches[load->placed];
+            font_face_fetch *fetch = &load->fetches[load->placed];
             fetch->face->bytes = fetch->bytes;
             fetch->face->size = fetch->bytes ? fetch->size : 0;
             anyLoaded = anyLoaded || fetch->bytes != nullptr;
@@ -240,7 +240,7 @@ void update_font_faces(tab_t *tab)
     if (load->placed == load->count)
     {
         tab->fontFaceLoad = nullptr;
-        freeFontFaces(load);
+        free_font_faces(load);
     }
 }
 
@@ -252,19 +252,19 @@ void cancel_font_faces(tab_t *tab)
 
     tab->fontFaceLoad = nullptr;
     atomic_store(&load->cancelled, true);
-    load->next = cancelledFontFaces;
-    cancelledFontFaces = load;
+    load->next = cancelled_font_faces;
+    cancelled_font_faces = load;
 }
 
 void collect_cancelled_font_faces(bool wait)
 {
-    for (font_face_load **next = &cancelledFontFaces; *next;)
+    for (font_face_load **next = &cancelled_font_faces; *next;)
     {
         font_face_load *load = *next;
         if (wait || atomic_load(&load->arrived) == load->count)
         {
             *next = load->next;
-            freeFontFaces(load);
+            free_font_faces(load);
         }
         else
             next = &load->next;

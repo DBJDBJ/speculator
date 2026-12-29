@@ -48,7 +48,7 @@ void free_page(tab_t *tab)
 
 /* Attaches a new DOM_TEXT child of parent holding its own plain-malloc'd copy of
    text -- the allocator dom_free() frees every text node's 'owned' with, whatever
-   allocator the text originally came from (fetchUrlSync's result, used below, is
+   allocator the text originally came from (fetch_url_sync's result, used below, is
    DBJ_MALLOC'd: a different allocator that must not reach dom_free's plain free()).
    Does nothing (and succeeds) if text is nullptr, e.g. a failed fetch. */
 [[nodiscard]] static bool attach_text_child(dom_node *parent, const char *text)
@@ -104,20 +104,20 @@ void free_page(tab_t *tab)
                 hrefText[hrefLen] = '\0';
                 defer { DBJ_FREE(hrefText); }
 
-                ResolvedUrlPtrResult resolved = resolveURL(tab->src, hrefText);
+                ResolvedUrlPtrResult resolved = resolve_url(tab->src, hrefText);
                 if (DBJ_RESULT_IS_FATAL(resolved))
                 {
-                    DBJ_FATAL_LOG("Out of memory: collect_stylesheet: resolveURL failed: %s", resolved.err.message);
+                    DBJ_FATAL_LOG("Out of memory: collect_stylesheet: resolve_url failed: %s", resolved.err.message);
                     exit(1);
                 }
                 if (DBJ_RESULT_IS_OK(resolved))
                     url = resolved.ok.my_value;
                 else
-                    DBJ_WARN_LOG("collect_stylesheet: resolveURL failed: %s", resolved.err.message);
+                    DBJ_WARN_LOG("collect_stylesheet: resolve_url failed: %s", resolved.err.message);
             }
         }
 
-        char *fetched = url ? fetchUrlSync(url, cancelled) : nullptr;
+        char *fetched = url ? fetch_url_sync(url, cancelled) : nullptr;
         defer { DBJ_FREE(fetched); }
         if (!attach_text_child(tag, fetched))
             return false;
@@ -454,7 +454,7 @@ void create_dom(char *source, tab_t *tab, const atomic_bool *cancelled)
         if (!cancelled || !atomic_load(cancelled))
             DBJ_ERR_LOG("create_dom: dom_parse failed: %s", result.err.message);
 
-        char *page = errorPage(tab->src, result.err.message);
+        char *page = error_page(tab->src, result.err.message);
         if (page)
             create_dom(page, tab, cancelled);
         return;

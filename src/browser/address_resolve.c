@@ -9,7 +9,7 @@
 /* A scheme (file://, https://, ...), or one space-free word with a dot in it (bbc.com),
    is treated as a URL as-is. Everything else is a search query. Cheap and unambiguous,
    not a guess in the middle -- see search_from_address_bar.md's "Decision and reason". */
-static bool looksLikeUrl(const char *text)
+[[nodiscard]] static bool looks_like_url(const char *text)
 {
     if (strstr(text, "://"))
         return true;
@@ -21,7 +21,7 @@ static bool looksLikeUrl(const char *text)
 
 /* Percent-encodes text for use as one query-string value. '%' + two hex digits per byte
    outside the unreserved set, a literal '+' for space (the common search-engine form). */
-static char *percentEncode(const char *text)
+[[nodiscard]] static char *percent_encode(const char *text)
 {
     size_t len = strlen(text);
     char *out = DBJ_MALLOC(len * 3 + 1);
@@ -49,7 +49,7 @@ static char *percentEncode(const char *text)
 /* dbj_config.search_url with its one "%s" replaced by encodedQuery. Returns a copy of the
    template as-is if it has no "%s" -- a malformed speculator.ini value should not crash,
    just fail to search usefully, same spirit as the rest of dbj_config's "never a crash". */
-static char *buildSearchUrl(const char *encodedQuery)
+[[nodiscard]] static char *build_search_url(const char *encodedQuery)
 {
     const char *template_ = dbj_config.search_url;
     const char *placeholder = strstr(template_, "%s");
@@ -72,13 +72,13 @@ static char *buildSearchUrl(const char *encodedQuery)
 
 char *resolve_address_bar_input(const char *text)
 {
-    if (looksLikeUrl(text))
+    if (looks_like_url(text))
         return DBJ_STRDUP(text);
 
-    char *encoded = percentEncode(text);
+    char *encoded = percent_encode(text);
     if (!encoded)
         return nullptr;
     defer { DBJ_FREE(encoded); }
 
-    return buildSearchUrl(encoded);
+    return build_search_url(encoded);
 }

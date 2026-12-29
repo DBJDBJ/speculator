@@ -10,12 +10,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-void networkInit(void)
+void network_init(void)
 {
     curl_global_init(CURL_GLOBAL_DEFAULT);
 }
 
-void networkShutdown(void)
+void network_shutdown(void)
 {
     curl_global_cleanup();
 }
@@ -25,11 +25,11 @@ typedef struct
     char *data;
     size_t size;
     size_t capacity;
-} Response;
+} response_t;
 
-static size_t writeResponse(void *contents, size_t size, size_t nmemb, void *userp)
+static size_t write_response(void *contents, size_t size, size_t nmemb, void *userp)
 {
-    Response *response = userp;
+    response_t *response = userp;
     if (size && nmemb > SIZE_MAX / size)
         return 0;
     size_t total = size * nmemb;
@@ -58,7 +58,7 @@ static size_t writeResponse(void *contents, size_t size, size_t nmemb, void *use
     return total;
 }
 
-static int checkCancellation(void *context, curl_off_t downloadTotal, curl_off_t downloaded,
+static int check_cancellation(void *context, curl_off_t downloadTotal, curl_off_t downloaded,
                              curl_off_t uploadTotal, curl_off_t uploaded)
 {
     (void)downloadTotal;
@@ -71,38 +71,38 @@ static int checkCancellation(void *context, curl_off_t downloadTotal, curl_off_t
 
 /* Kept from one fetch to the next, for its open connections: a page with many pictures would
    otherwise connect again for each. One per thread, since libcurl allows no sharing. */
-static thread_local CURL *threadCurl = nullptr;
+static thread_local CURL *thread_curl = nullptr;
 
-void networkThreadEnd(void)
+void network_thread_end(void)
 {
-    curl_easy_cleanup(threadCurl);
-    threadCurl = nullptr;
+    curl_easy_cleanup(thread_curl);
+    thread_curl = nullptr;
 }
 
-static char *fetchSite(const char *url, const atomic_bool *cancelled, long *statusOut, size_t *sizeOut)
+[[nodiscard]] static char *fetch_site(const char *url, const atomic_bool *cancelled, long *statusOut, size_t *sizeOut)
 {
-    if (!threadCurl)
-        threadCurl = curl_easy_init();
-    CURL *curl = threadCurl;
+    if (!thread_curl)
+        thread_curl = curl_easy_init();
+    CURL *curl = thread_curl;
     if (!curl)
         return nullptr;
     curl_easy_reset(curl); /* the options only: connections stay open */
 
-    Response response = {
+    response_t response = {
         .data = nullptr,
         .size = 0
     };
-    int ok = 0;
+    bool ok = false;
     defer { if (!ok) DBJ_FREE(response.data); }
 
     curl_easy_setopt(curl, CURLOPT_URL, url);
-    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, writeResponse);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_response);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     if (cancelled)
     {
         curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
-        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, checkCancellation);
+        curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, check_cancellation);
         curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancelled);
     }
 
@@ -117,7 +117,7 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
     if (result != CURLE_OK)
         return nullptr;
 
-    ok = 1;
+    ok = true;
     *sizeOut = response.size;
     return response.data;
 }
@@ -128,7 +128,7 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
  * would just show up literally instead of being neutralized. Not static:
  * src/html/parser.c reuses it for a dom_parse() failure, the same "render the
  * failure through the normal pipeline instead of a special UI path" idea. */
-char *errorPage(const char *url, const char *detail)
+char *error_page(const char *url, const char *detail)
 {
     size_t len = strlen(url) + 1;
     char *safeUrl = DBJ_MALLOC(len);
@@ -149,7 +149,7 @@ char *errorPage(const char *url, const char *detail)
     return html;
 }
 
-ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
+ResolvedUrlPtrResult resolve_url(const char *base, const char *href)
 {
     if (strstr(href, "://"))
     {
@@ -160,7 +160,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
     }
 
     /* Speculator's own file:// convention (file://pages/box_model.html) is
-       not a valid RFC 8089 file URL -- fetchUrlSync() above loads it by
+       not a valid RFC 8089 file URL -- fetch_url_sync() above loads it by
        stripping the "file://" prefix and opening the rest as a plain
        relative path, so libcurl's strict URL parser rejects it as a base
        (CURLUE_BAD_FILE_URL) before it ever gets to resolve href against
@@ -198,7 +198,7 @@ ResolvedUrlPtrResult resolveURL(const char *base, const char *href)
     return DBJ_RESULT_OK(ResolvedUrlPtr, result);
 }
 
-static char *readLocalFile(const char *path)
+[[nodiscard]] static char *read_local_file(const char *path)
 {
     FILE *file = fopen(path, "r");
     if (!file)
@@ -222,7 +222,7 @@ static char *readLocalFile(const char *path)
     return content;
 }
 
-static char *readLocalFileSized(const char *path, size_t *sizeOut)
+[[nodiscard]] static char *read_local_file_sized(const char *path, size_t *sizeOut)
 {
     FILE *file = fopen(path, "rb");
     if (!file)
@@ -243,20 +243,20 @@ static char *readLocalFileSized(const char *path, size_t *sizeOut)
     return content;
 }
 
-BinaryFetch fetchUrlSyncBinary(const char *url, const atomic_bool *cancelled)
+binary_fetch fetch_url_sync_binary(const char *url, const atomic_bool *cancelled)
 {
-    BinaryFetch result = {.data = nullptr, .size = 0};
+    binary_fetch result = {.data = nullptr, .size = 0};
     if (!url || (cancelled && atomic_load(cancelled)))
         return result;
 
     if (!strncasecmp(url, "file://", 7))
     {
-        result.data = readLocalFileSized(url + 7, &result.size);
+        result.data = read_local_file_sized(url + 7, &result.size);
         return result;
     }
 
     long status = 0;
-    char *body = fetchSite(url, cancelled, &status, &result.size);
+    char *body = fetch_site(url, cancelled, &status, &result.size);
     if (!body || status != 200)
     {
         DBJ_FREE(body);
@@ -268,32 +268,32 @@ BinaryFetch fetchUrlSyncBinary(const char *url, const atomic_bool *cancelled)
     return result;
 }
 
-char *fetchUrlSync(const char *url, const atomic_bool *cancelled)
+char *fetch_url_sync(const char *url, const atomic_bool *cancelled)
 {
     if (!url || (cancelled && atomic_load(cancelled)))
         return nullptr;
 
     if (!strncasecmp(url, "file://", 7))
     {
-        char *content = readLocalFile(url + 7);
+        char *content = read_local_file(url + 7);
         if (!content)
-            return errorPage(url, "File not found");
+            return error_page(url, "File not found");
         return content;
     }
 
     long status = 0;
     size_t size = 0;
-    char *body = fetchSite(url, cancelled, &status, &size);
+    char *body = fetch_site(url, cancelled, &status, &size);
     if (!body)
-        return errorPage(url, "Could not connect");
-    int ok = status == 200;
+        return error_page(url, "Could not connect");
+    bool ok = status == 200;
     defer { if (!ok) DBJ_FREE(body); }
 
     if (!ok)
     {
         char detail[32];
         snprintf(detail, sizeof(detail), "HTTP %ld", status);
-        return errorPage(url, detail);
+        return error_page(url, detail);
     }
 
     return body;

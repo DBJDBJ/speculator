@@ -14,7 +14,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static const dom_node *linkAround(const dom_node *tag)
+[[nodiscard]] static const dom_node *link_around(const dom_node *tag)
 {
     for (; tag; tag = tag->parent)
         if (tag->kind == DOM_ELEMENT && tag->element.html.enum_ == HTML_ELEMENT_A &&
@@ -24,7 +24,7 @@ static const dom_node *linkAround(const dom_node *tag)
 }
 
 /* How much of tag shows: its opacity, and that of everything around it. */
-static double opacityOf(const dom_node *tag)
+[[nodiscard]] static double opacity_of(const dom_node *tag)
 {
     double opacity = 1;
     for (; tag; tag = tag->parent)
@@ -32,26 +32,26 @@ static double opacityOf(const dom_node *tag)
     return opacity;
 }
 
-static void setColor(SDL_Color color, double opacity)
+static void set_color(SDL_Color color, double opacity)
 {
     SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, (Uint8)lround(color.a * opacity));
 }
 
-static bool isMouseIn(SDL_Rect r)
+[[nodiscard]] static bool is_mouse_in(SDL_Rect r)
 {
     return mouse_initialized && mouse_x > r.x && mouse_x < r.x + r.w && mouse_y > r.y && mouse_y < r.y + r.h;
 }
 
 /* A link can be several words, on several lines; the part of it on this line is one area,
    spaces included. */
-static void hoverLinks(const line_node *line, tab_t *tab)
+static void hover_links(const line_node *line, tab_t *tab)
 {
     for (const positioned_word *item = line->text, *next; item; item = next)
     {
-        const dom_node *link = item->node->tag->style.hidden ? nullptr : linkAround(item->node->tag);
+        const dom_node *link = item->node->tag->style.hidden ? nullptr : link_around(item->node->tag);
         double left = item->layout.x, right = left + item->layout.w;
         double top = item->layout.y, bottom = top + item->layout.h;
-        for (next = item->next; next && link && linkAround(next->node->tag) == link; next = next->next)
+        for (next = item->next; next && link && link_around(next->node->tag) == link; next = next->next)
         {
             right = next->layout.x + next->layout.w;
             top = SDL_min(top, next->layout.y);
@@ -59,7 +59,7 @@ static void hoverLinks(const line_node *line, tab_t *tab)
         }
         SDL_Rect area = {(int)left, (int)top - tab->scrollY + 2 * BORDER_HEIGHT,
                          (int)(right - left), (int)(bottom - top)};
-        if (link && isMouseIn(area))
+        if (link && is_mouse_in(area))
         {
             tab->hoveredLink = link;
             tab->hoveredRect = area;
@@ -69,12 +69,12 @@ static void hoverLinks(const line_node *line, tab_t *tab)
 
 /* The triangle of a summary: pointing right, or down once its details is open. Every pixel
    is as solid as the part of it that is covered, which keeps the slanted sides smooth. */
-static void renderMarker(const positioned_word *item, const tab_t *tab)
+static void render_marker(const positioned_word *item, const tab_t *tab)
 {
     constexpr int steps = 4; /* each pixel is looked at in 4 x 4 places */
     bool open = is_open(item->node->tag->parent);
     SDL_Color color = item->node->tag->style.color;
-    double opacity = opacityOf(item->node->tag);
+    double opacity = opacity_of(item->node->tag);
     double size = item->layout.h, left = item->layout.x;
     double top = item->layout.y - tab->scrollY + 2 * BORDER_HEIGHT;
 
@@ -89,14 +89,14 @@ static void renderMarker(const positioned_word *item, const tab_t *tab)
                 double along = open ? down : across, side = open ? across : down;
                 covered += along >= 0 && along <= 1 - fabs(2 * side - 1);
             }
-            setColor(color, opacity * covered / (steps * steps));
+            set_color(color, opacity * covered / (steps * steps));
             SDL_RenderDrawPoint(renderer, x, y);
         }
 }
 
 /* The element whose underline runs below node: not only the one directly around it. An
    inline box, such as a button, keeps out the underlines around it. */
-static const dom_node *underlineAround(const layout_node *node)
+[[nodiscard]] static const dom_node *underline_around(const layout_node *node)
 {
     if (node->type != LAYOUT_TEXT || node->tag->style.hidden)
         return nullptr;
@@ -111,7 +111,7 @@ static const dom_node *underlineAround(const layout_node *node)
 }
 
 /* One stroke below all the words of the same element, and below the spaces between them. */
-static void renderUnderlines(const line_node *line, const tab_t *tab)
+static void render_underlines(const line_node *line, const tab_t *tab)
 {
     /* From the font files, as parts of the font size. FONT_SYSTEM and FONT_FACE borrow
        Poppins' own numbers as a placeholder, same reasoning as text_extent() in
@@ -124,9 +124,9 @@ static void renderUnderlines(const line_node *line, const tab_t *tab)
 
     for (const positioned_word *item = line->text, *next; item; item = next)
     {
-        const dom_node *tag = underlineAround(item->node);
+        const dom_node *tag = underline_around(item->node);
         double right = item->layout.x + item->layout.w;
-        for (next = item->next; next && tag && underlineAround(next->node) == tag; next = next->next)
+        for (next = item->next; next && tag && underline_around(next->node) == tag; next = next->next)
             right = next->layout.x + next->layout.w;
         if (!tag)
             continue;
@@ -140,23 +140,23 @@ static void renderUnderlines(const line_node *line, const tab_t *tab)
                            (int)round(line->baseline) + (int)lround(offset) - tab->scrollY + 2 * BORDER_HEIGHT,
                            (int)lround(right) - left,
                            SDL_max(1, (int)(metrics[family].thickness * size))};
-        setColor(tag->style.color, opacityOf(tag));
+        set_color(tag->style.color, opacity_of(tag));
         SDL_RenderFillRect(renderer, &stroke);
     }
 }
 
-static void renderInlineLines(const layout_node *node, tab_t *tab)
+static void render_inline_lines(const layout_node *node, tab_t *tab)
 {
     for (const line_node *line = node->lines; line; line = line->next)
     {
-        hoverLinks(line, tab);
-        renderUnderlines(line, tab);
+        hover_links(line, tab);
+        render_underlines(line, tab);
         for (const positioned_word *item = line->text; item; item = item->next)
         {
             if (item->node->tag->style.hidden)
                 continue;
             if (item->node->type == LAYOUT_MARKER)
-                renderMarker(item, tab);
+                render_marker(item, tab);
             text_word *word = item->word;
             if (!word || (!word->s && !word->t))
                 continue;
@@ -172,7 +172,7 @@ static void renderInlineLines(const layout_node *node, tab_t *tab)
                           word->width, word->height};
             if (word->t && r.x + r.w >= 0 && r.x <= WINDOW_W && r.y <= WINDOW_H && r.y + r.h >= 0)
             {
-                SDL_SetTextureAlphaMod(word->t, (Uint8)lround(255 * opacityOf(item->node->tag)));
+                SDL_SetTextureAlphaMod(word->t, (Uint8)lround(255 * opacity_of(item->node->tag)));
                 SDL_RenderCopy(renderer, word->t, nullptr, &r);
             }
         }
@@ -226,7 +226,7 @@ void draw_vertical_scrollbar(const tab_t *tab)
 /* Draws the svg element tag at this size. Its markup is still in the page source, but two
    things in it are not for the svg decoder: currentColor becomes the text colour of tag, and
    attributes without quotes, which HTML allows, get them. nullptr when it cannot be drawn. */
-static SDL_Texture *drawSvg(const dom_node *tag, int width, int height)
+[[nodiscard]] static SDL_Texture *draw_svg(const dom_node *tag, int width, int height)
 {
     static const char word[] = "currentColor";
     constexpr size_t wordLength = sizeof(word) - 1;
@@ -284,7 +284,7 @@ static SDL_Texture *drawSvg(const dom_node *tag, int width, int height)
 
 /* The picture of an img or svg, in its box r on the screen. Textures are made here, when
    something is first painted: they need the renderer, which only the main thread uses. */
-static void renderPicture(const layout_node *node, SDL_Rect r)
+static void render_picture(const layout_node *node, SDL_Rect r)
 {
     html_element *html = &node->tag->element.html;
     bool isSvg = html->enum_ == HTML_ELEMENT_SVG;
@@ -300,7 +300,7 @@ static void renderPicture(const layout_node *node, SDL_Rect r)
     if (isSvg && (html->svg.drawnWidth != r.w || html->svg.drawnHeight != r.h))
     {
         SDL_DestroyTexture(html->svg.texture);
-        html->svg.texture = drawSvg(node->tag, r.w, r.h);
+        html->svg.texture = draw_svg(node->tag, r.w, r.h);
         html->svg.drawnWidth = r.w;
         html->svg.drawnHeight = r.h;
     }
@@ -315,13 +315,13 @@ static void renderPicture(const layout_node *node, SDL_Rect r)
     SDL_Texture *texture = isSvg ? html->svg.texture : html->img.texture;
     if (texture)
     {
-        SDL_SetTextureAlphaMod(texture, (Uint8)lround(255 * opacityOf(node->tag)));
+        SDL_SetTextureAlphaMod(texture, (Uint8)lround(255 * opacity_of(node->tag)));
         SDL_RenderCopy(renderer, texture, nullptr, &r);
     }
 }
 
 /* All four sides are drawn solid. They do not overlap, since a colour may be see-through. */
-static void renderBorders(const dom_node *tag, SDL_Rect r, double opacity)
+static void render_borders(const dom_node *tag, SDL_Rect r, double opacity)
 {
     int top = (int)border_px(tag, SIDE_TOP), bottom = (int)border_px(tag, SIDE_BOTTOM);
     int left = (int)border_px(tag, SIDE_LEFT), right = (int)border_px(tag, SIDE_RIGHT);
@@ -336,27 +336,27 @@ static void renderBorders(const dom_node *tag, SDL_Rect r, double opacity)
         const css_border *border = &tag->style.border[side];
         if (sides[side].w <= 0 || sides[side].h <= 0)
             continue;
-        setColor(border->colored ? border->color : tag->style.color, opacity);
+        set_color(border->colored ? border->color : tag->style.color, opacity);
         SDL_RenderFillRect(renderer, &sides[side]);
     }
 }
 
-static void renderBox(const layout_node *node, SDL_Rect r)
+static void render_box(const layout_node *node, SDL_Rect r)
 {
-    double opacity = opacityOf(node->tag);
+    double opacity = opacity_of(node->tag);
 
-    setColor(node->tag->style.background, opacity);
+    set_color(node->tag->style.background, opacity);
     SDL_RenderFillRect(renderer, &r);
-    renderPicture(node, r);
-    renderBorders(node->tag, r, opacity);
+    render_picture(node, r);
+    render_borders(node->tag, r, opacity);
     if (node->tag->style.framed)
     {
-        setColor((SDL_Color){100, 100, 100, 100}, opacity);
+        set_color((SDL_Color){100, 100, 100, 100}, opacity);
         SDL_RenderDrawRect(renderer, &r);
     }
 }
 
-static const dom_node *childOfKind(const dom_node *parent, html_element_enum kind)
+[[nodiscard]] static const dom_node *child_of_kind(const dom_node *parent, html_element_enum kind)
 {
     for (const dom_node *tag = parent ? parent->first : nullptr; tag; tag = tag->next)
         if (tag->kind == DOM_ELEMENT && tag->element.html.enum_ == kind)
@@ -368,14 +368,14 @@ void render_page_background(const tab_t *tab)
 {
     const dom_node *html = tab->DOM;
     if (html && html->element.html.enum_ != HTML_ELEMENT_HTML)
-        html = childOfKind(html, HTML_ELEMENT_HTML);
-    const dom_node *body = childOfKind(html, HTML_ELEMENT_BODY);
+        html = child_of_kind(html, HTML_ELEMENT_HTML);
+    const dom_node *body = child_of_kind(html, HTML_ELEMENT_BODY);
     const dom_node *from = html && !html->style.background.a && body ? body : html;
     if (!from)
         return;
 
     SDL_Rect page = {0, 2 * BORDER_HEIGHT, WINDOW_W, WINDOW_H - 2 * BORDER_HEIGHT};
-    setColor(from->style.background, 1);
+    set_color(from->style.background, 1);
     SDL_RenderFillRect(renderer, &page);
 }
 
@@ -405,7 +405,7 @@ void render_layout(layout_node *root, tab_t *tab)
         }
         else if (ptr->type == LAYOUT_RUN)
         {
-            renderInlineLines(ptr, tab);
+            render_inline_lines(ptr, tab);
         }
         else
         {
@@ -419,16 +419,16 @@ void render_layout(layout_node *root, tab_t *tab)
                 continue;
             }
 
-            if (isMouseIn(r) && !ptr->tag->style.hidden)
+            if (is_mouse_in(r) && !ptr->tag->style.hidden)
             {
-                tab->hoveredLink = linkAround(ptr->tag);
+                tab->hoveredLink = link_around(ptr->tag);
                 tab->hoveredRect = r;
                 if (details_of(ptr->tag))
                     tab->hoveredDetails = details_of(ptr->tag);
             }
 
             if (!ptr->tag->style.hidden)
-                renderBox(ptr, r);
+                render_box(ptr, r);
         }
 
         if (ptr->child)

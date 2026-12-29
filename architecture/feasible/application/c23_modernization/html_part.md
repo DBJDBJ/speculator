@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: doing
+status: done
 uid: 2026-12-29-c23-html-headers
 ---
 

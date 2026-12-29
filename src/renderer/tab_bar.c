@@ -27,7 +27,7 @@ image_elms border_icons = {
     .r5 = false,
     .r6 = false};
 
-static void drawLoadingIndicator(SDL_Rect area)
+static void draw_loading_indicator(SDL_Rect area)
 {
     static SDL_Texture *glyph = nullptr;
     static int glyphW = 0, glyphH = 0;
@@ -143,7 +143,7 @@ void draw_border(tab_t *tab_head, int tab_offset)
 
         if (temp->state == TAB_LOADING || temp->pictures)
         {
-            drawLoadingIndicator(faviconRect);
+            draw_loading_indicator(faviconRect);
         }
 
         int wdth = w > TAB_WIDTH - 40 - FAVICON_WIDTH ? TAB_WIDTH - 40 - FAVICON_WIDTH : w;

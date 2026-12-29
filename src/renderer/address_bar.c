@@ -41,9 +41,9 @@ int selectedSuggestion = -1;
 
 constexpr size_t maxSuggestions = 6;
 
-static void renderSearchSuggestion(void);
+static void render_search_suggestion(void);
 
-static size_t visibleSuggestions(const char **filtered, size_t capacity, SDL_Rect *rectOut, int *heightOut)
+[[nodiscard]] static size_t visible_suggestions(const char **filtered, size_t capacity, SDL_Rect *rectOut, int *heightOut)
 {
     if (!SHOW_SEARCH_SUGGESTION || !search_bar.r1 || !search_bar.text || !search_bar.text[0])
         return 0;
@@ -70,7 +70,7 @@ char *suggestion_at(int x, int y)
     const char *filtered[maxSuggestions];
     SDL_Rect rect;
     int height;
-    size_t count = visibleSuggestions(filtered, maxSuggestions, &rect, &height);
+    size_t count = visible_suggestions(filtered, maxSuggestions, &rect, &height);
     if (!count)
         return nullptr;
 
@@ -89,7 +89,7 @@ size_t suggestion_count(void)
     const char *filtered[maxSuggestions];
     SDL_Rect rect;
     int height;
-    return visibleSuggestions(filtered, maxSuggestions, &rect, &height);
+    return visible_suggestions(filtered, maxSuggestions, &rect, &height);
 }
 
 char *suggestion_text_at(int index)
@@ -97,7 +97,7 @@ char *suggestion_text_at(int index)
     const char *filtered[maxSuggestions];
     SDL_Rect rect;
     int height;
-    size_t count = visibleSuggestions(filtered, maxSuggestions, &rect, &height);
+    size_t count = visible_suggestions(filtered, maxSuggestions, &rect, &height);
     if (index < 0 || (size_t)index >= count)
         return nullptr;
 
@@ -114,7 +114,7 @@ SDL_Rect address_bar_rect(void)
 }
 
 /* Pixel x where search_bar.text itself starts drawing -- shared by the
-   text/cursor rendering below and by mouseDown's click-to-cursor hit
+   text/cursor rendering below and by mouse_down's click-to-cursor hit
    test (browser/events.c), so the two never drift apart. */
 int address_text_start_x(void)
 {
@@ -125,7 +125,7 @@ int address_text_start_x(void)
    is search_bar's own buffer, not a literal) by poking a temporary
    nul at the boundary and restoring it right after. Single-threaded,
    synchronous: safe the same way address_cursor_from_x is. */
-static int addressTextWidthTo(char *text, size_t cursor)
+[[nodiscard]] static int address_text_width_to(char *text, size_t cursor)
 {
     char saved = text[cursor];
     text[cursor] = '\0';
@@ -138,7 +138,7 @@ static int addressTextWidthTo(char *text, size_t cursor)
 }
 
 /* Byte offset into text (search_bar's own buffer, not a literal, so
-   this may poke/restore a temporary nul the same way addressTextWidthTo
+   this may poke/restore a temporary nul the same way address_text_width_to
    does) whose glyph boundary is closest to clickX -- the inverse of
    measuring a prefix's width. 0 for an empty bar or a click at/before
    the text start, matching "click an empty address bar shows the
@@ -150,7 +150,7 @@ int address_cursor_from_x(char *text, int clickX)
     if (len == 0 || clickX <= textStart)
         return 0;
 
-    int fullWidth = addressTextWidthTo(text, len);
+    int fullWidth = address_text_width_to(text, len);
     if (clickX >= textStart + fullWidth)
         return (int)len;
 
@@ -162,7 +162,7 @@ int address_cursor_from_x(char *text, int clickX)
         while (next < len && (text[next] & 0xC0) == 0x80)
             next++;
 
-        int width = addressTextWidthTo(text, next);
+        int width = address_text_width_to(text, next);
         if (clickX < textStart + (prevWidth + width) / 2)
             return (int)pos;
 
@@ -265,7 +265,7 @@ void draw_search_bar()
         size_t cursor = (size_t)search_bar.cursor;
         if (cursor > textLen)
             cursor = textLen;
-        int cursorOffset = cursor == textLen ? search_bar.tw : addressTextWidthTo(search_bar.text, cursor);
+        int cursorOffset = cursor == textLen ? search_bar.tw : address_text_width_to(search_bar.text, cursor);
 
         SDL_Rect r = {
             address_text_start_x() + cursorOffset + 1,
@@ -287,16 +287,16 @@ void draw_search_bar()
 
     if (SHOW_SEARCH_SUGGESTION && search_bar.r1 && search_bar.text[0])
     {
-        renderSearchSuggestion();
+        render_search_suggestion();
     }
 }
 
-static void renderSearchSuggestion(void)
+static void render_search_suggestion(void)
 {
     const char *filtered[maxSuggestions];
     SDL_Rect suggestionRect;
     int suggestionHeight;
-    size_t count = visibleSuggestions(filtered, maxSuggestions, &suggestionRect, &suggestionHeight);
+    size_t count = visible_suggestions(filtered, maxSuggestions, &suggestionRect, &suggestionHeight);
     if (!count)
         return;
 

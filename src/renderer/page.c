@@ -5,22 +5,22 @@
 
 static SDL_Cursor *handCursor = nullptr;
 static SDL_Cursor *arrowCursor = nullptr;
-static int cursorIsHand = 0;
+static bool cursor_is_hand = false;
 
-static void setLinkCursor(int hovering)
+static void set_link_cursor(bool hovering)
 {
     if (!handCursor)
         handCursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
     if (!arrowCursor)
         arrowCursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_ARROW);
 
-    if (hovering == cursorIsHand)
+    if (hovering == cursor_is_hand)
         return;
 
     SDL_Cursor *next = hovering ? handCursor : arrowCursor;
     if (next)
         SDL_SetCursor(next);
-    cursorIsHand = hovering;
+    cursor_is_hand = hovering;
 }
 
 void render_page(tab_t *tab)
@@ -39,7 +39,7 @@ void render_page(tab_t *tab)
     render_layout(tab->LAYOUT, tab);
     draw_vertical_scrollbar(tab);
 
-    setLinkCursor(tab->hoveredLink || tab->hoveredDetails);
+    set_link_cursor(tab->hoveredLink || tab->hoveredDetails);
     if (tab->hoveredLink)
     {
         SDL_SetRenderDrawColor(renderer, 80, 110, 230, 255);
