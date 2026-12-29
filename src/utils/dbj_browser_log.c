@@ -20,10 +20,10 @@ FILE *dbj_log_file(void)
      is killed rather than exiting cleanly).
      */
     static FILE *file = nullptr;
-    static int tried = 0;
+    static bool tried = false;
     if (!tried)
     {
-        tried = 1;
+        tried = true;
         char logPath[DBJ_EXE_PATH_BUFFER_SIZE];
         dbj_exe_relative_path("speculator.log", logPath);
         file = fopen(logPath, dbj_config.reset_log_on_start ? "w" : "a");
