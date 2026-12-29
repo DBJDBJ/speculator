@@ -33,4 +33,4 @@ Application [`architecture/`](architecture/) is where `design` happens before co
 
 ## Licenses
 
-(c) 2026 by [dbj@dbj.org](https://dbj.org/) & [Claude](https://claude.ai/) as apprentice| [MIT license](LICENSE) | The bundled [Poppins](https://www.1001fonts.com/poppins-font.html) and [Montserrat](https://www.1001fonts.com/montserrat-font.html) fonts use the SIL Open Font License. The bundled [Ubuntu](https://design.ubuntu.com/font) font uses the [Ubuntu Font Licence](assets/Ubuntu/LICENCE.txt).
+(c) 2026 by [dbj@dbj.org](https://dbj.org/) & [Claude](https://claude.ai/) as apprentice| [MIT license](LICENSE) | The bundled [Ubuntu](https://design.ubuntu.com/font) font uses the [Ubuntu Font Licence](assets/Ubuntu/LICENCE.txt). Where no bundled font applies, Speculator opens whatever font this machine's own fontconfig resolves `"Noto Sans"` (or, failing that, the generic `"sans-serif"`) to — a file already covered by that machine's own install, not one Speculator ships.

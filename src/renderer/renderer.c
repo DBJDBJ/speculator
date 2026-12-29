@@ -1,6 +1,7 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 #include "browser/events.h"
+#include "css/system_fonts.h"
 
 #include <dbj_alloc.h>
 
@@ -31,8 +32,10 @@ int TAB_WIDTH = 250;
 int FAVICON_WIDTH = 20;
 int MENU_BUTTON_WIDTH = 35;
 
-TTF_Font *poppins_regular = nullptr;
-TTF_Font *poppins_bold = nullptr;
+TTF_Font *chrome_font_regular = nullptr;
+TTF_Font *chrome_font_bold = nullptr;
+char chrome_font_path[256] = {0};
+char chrome_font_bold_path[256] = {0};
 
 SDL_Color tab_fg = {214, 214, 214};
 
@@ -89,17 +92,20 @@ bool init_renderer(void)
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
 
+    const char *regularFile = system_default_font_path(false, chrome_font_path, sizeof chrome_font_path);
+    const char *boldFile = system_default_font_path(true, chrome_font_bold_path, sizeof chrome_font_bold_path);
+
     dbj_ttf_lock();
-    poppins_regular = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", BORDER_ICON_H + 1);
-    poppins_bold = TTF_OpenFont("assets/Poppins/Poppins-Bold.ttf", BORDER_ICON_H + 5);
+    chrome_font_regular = regularFile ? TTF_OpenFont(regularFile, BORDER_ICON_H + 1) : nullptr;
+    chrome_font_bold = boldFile ? TTF_OpenFont(boldFile, BORDER_ICON_H + 5) : nullptr;
     dbj_ttf_unlock();
 
-    if (!poppins_regular || !poppins_bold)
+    if (!chrome_font_regular || !chrome_font_bold)
         return false;
 
     SDL_Color color = {140, 140, 140};
     dbj_ttf_lock();
-    SDL_Surface *searchSurface = TTF_RenderUTF8_Blended(poppins_regular, search_bar.defaultText, color);
+    SDL_Surface *searchSurface = TTF_RenderUTF8_Blended(chrome_font_regular, search_bar.defaultText, color);
     dbj_ttf_unlock();
     if (!searchSurface)
         return false;
@@ -117,10 +123,10 @@ void shutdown_renderer(void)
 {
     DBJ_FREE(search_bar.text);
     dbj_ttf_lock();
-    if (poppins_regular)
-        TTF_CloseFont(poppins_regular);
-    if (poppins_bold)
-        TTF_CloseFont(poppins_bold);
+    if (chrome_font_regular)
+        TTF_CloseFont(chrome_font_regular);
+    if (chrome_font_bold)
+        TTF_CloseFont(chrome_font_bold);
     dbj_ttf_unlock();
 
     SDL_DestroyRenderer(renderer);

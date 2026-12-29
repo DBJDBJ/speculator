@@ -73,7 +73,7 @@ void render_setting(void)
     if (!settingsIcons.t1)
         init_image_elms(&settingsIcons);
     if (!settingsText.t1)
-        init_text_elms(&settingsText, poppins_regular, (SDL_Color){230, 230, 230});
+        init_text_elms(&settingsText, chrome_font_regular, (SDL_Color){230, 230, 230});
     int w, h;
     if (SDL_QueryTexture(settingsText.t1, nullptr, nullptr, &w, &h) < 0)
         return;

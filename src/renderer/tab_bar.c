@@ -35,7 +35,7 @@ static void draw_loading_indicator(SDL_Rect area)
     if (!glyph)
     {
         dbj_ttf_lock();
-        SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_bold, "*", tab_fg);
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(chrome_font_bold, "*", tab_fg);
         dbj_ttf_unlock();
         if (!surface)
             return;

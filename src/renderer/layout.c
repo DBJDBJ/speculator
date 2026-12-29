@@ -113,11 +113,11 @@ static void render_marker(const positioned_word *item, const tab_t *tab)
 /* One stroke below all the words of the same element, and below the spaces between them. */
 static void render_underlines(const line_node *line, const tab_t *tab)
 {
-    /* From the font files, as parts of the font size. FONT_SYSTEM and FONT_FACE borrow
-       Poppins' own numbers as a placeholder, same reasoning as text_extent() in
-       html/inline_layout.c. */
+    /* From the font files, as parts of the font size. FONT_DEFAULT, FONT_SYSTEM and
+       FONT_FACE borrow Noto Sans' own numbers as a placeholder, same reasoning as
+       text_extent() in html/inline_layout.c. */
     static const struct { double offset, thickness; } metrics[] = {
-        [FONT_POPPINS] = {0.075, 0.05},
+        [FONT_DEFAULT] = {0.075, 0.05},
         [FONT_UBUNTU] = {0.138, 0.079},
         [FONT_SYSTEM] = {0.075, 0.05},
         [FONT_FACE] = {0.075, 0.05}};

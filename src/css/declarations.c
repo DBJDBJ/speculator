@@ -244,10 +244,10 @@ static void apply_place_items(css_styles *style, const char *value)
    font in a list such as: "Segoe UI", Ubuntu, sans-serif -- or, if none of the list is
    bundled either, the list's own first choice matched against this machine's installed
    fonts (see architecture/feasible/application/fonts_solution/fonts_solution.md), falling
-   back to Poppins if fontconfig has no match either. */
+   back to this machine's own default sans-serif if fontconfig has no match either. */
 [[nodiscard]] static css_font_family read_font_family(const char *value, css_font_cache *fontCache)
 {
-    static const css_keyword bundled[] = {{"Poppins", FONT_POPPINS}, {"Ubuntu", FONT_UBUNTU}};
+    static const css_keyword bundled[] = {{"Ubuntu", FONT_UBUNTU}};
     static const char around[] = " \t\r\n\"'";
 
     const char *firstName = nullptr;
@@ -276,7 +276,7 @@ static void apply_place_items(css_styles *style, const char *value)
 
     const char *systemPath = firstName && fontCache ? system_font_match(fontCache, firstName, firstLen) : nullptr;
     return systemPath ? (css_font_family){.tag = FONT_SYSTEM, .systemFontPath = systemPath}
-                       : (css_font_family){.tag = FONT_POPPINS};
+                       : (css_font_family){.tag = FONT_DEFAULT};
 }
 
 /* False for a word that is no weight. */

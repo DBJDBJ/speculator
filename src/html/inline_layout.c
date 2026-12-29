@@ -177,10 +177,11 @@ static TTF_Font *open_page_font(const dom_node *tag, int scale)
 
     switch (tag->style.fontFamily.tag)
     {
-    case FONT_POPPINS:
-        font = TTF_OpenFontDPI(weight < 450   ? "assets/Poppins/Poppins-Regular.ttf"
-                            : weight < 600 ? "assets/Poppins/Poppins-Medium.ttf"
-                                           : "assets/Poppins/Poppins-Bold.ttf", point, dpi, dpi);
+    case FONT_DEFAULT:
+        /* The same file chrome_font_path/chrome_font_bold were opened from (see
+           init_renderer()): one fontconfig match per weight, not three bundled files, so
+           only a regular/bold split -- no separate medium cut to pick between. */
+        font = TTF_OpenFontDPI(weight < 600 ? chrome_font_path : chrome_font_bold_path, point, dpi, dpi);
         break;
     case FONT_UBUNTU:
     {
@@ -226,9 +227,9 @@ static TTF_Font *open_page_font(const dom_node *tag, int scale)
         return false;
     switch (was.tag)
     {
-    case FONT_POPPINS:
+    case FONT_DEFAULT:
     case FONT_UBUNTU:
-        return true; /* nothing else varies between two of the same bundled font */
+        return true; /* nothing else varies between two uses of the same fixed font */
     case FONT_SYSTEM:
         return was.systemFontPath == now.systemFontPath;
     case FONT_FACE:
@@ -282,13 +283,13 @@ typedef struct { double above, below; } extent_t;
    half above them and half below. */
 [[nodiscard]] static extent_t text_extent(const dom_node *tag)
 {
-    /* From the font files, as parts of the font size. FONT_SYSTEM and FONT_FACE borrow
-       Poppins' own numbers as a placeholder: the real ones are not known until the matched
-       or fetched file is actually opened -- reading them from it
+    /* From the font files, as parts of the font size. FONT_DEFAULT, FONT_SYSTEM and
+       FONT_FACE borrow Noto Sans' own numbers as a placeholder: the real ones are not
+       known until the matched or fetched file is actually opened -- reading them from it
        (TTF_FontAscent()/TTF_FontDescent()) is later work, not this step's; see
        fonts_solution.md. */
     static const struct { double ascent, descent, gap; } metrics[] = {
-        [FONT_POPPINS] = {1.05, 0.35, 0.1},
+        [FONT_DEFAULT] = {1.05, 0.35, 0.1},
         [FONT_UBUNTU] = {0.932, 0.189, 0},
         [FONT_SYSTEM] = {1.05, 0.35, 0.1},
         [FONT_FACE] = {1.05, 0.35, 0.1}};

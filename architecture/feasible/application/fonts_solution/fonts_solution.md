@@ -1,5 +1,5 @@
 ---
-version: 0.1
+version: 0.2
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -32,12 +32,15 @@ for it.
 | 6 | Decide: do we add WOFF2 support, or accept the bundled fallback on pages that only offer WOFF2 fonts? | Most real `@font-face` rules offer WOFF2 first; without it, step 2-3 may silently do nothing on most real pages. | **Decided: yes, and it needs no extra code.** Verified directly: this machine's FreeType (2.14.2) links Brotli and opens a real `.woff2` file, from a file and from memory, through plain `TTF_OpenFont`/`TTF_OpenFontDPIRW` -- no decoder of our own. A FreeType build without Brotli would not have this, so step 3 still tries first and falls back gracefully rather than assuming it always works. The bbc.com live run exercised exactly that fallback path end to end with no crash or stall. |
 | 7 | Decide: is this on by default, or behind a `render_fonts` switch in `speculator.ini`? | Network/CPU cost per page, same shape as `render_images` — needs the same off-by-default-or-not call. | **Decided: off by default**, same shape as `render_images`. A new `render_fonts` key in `speculator.ini` (see step 2-3 below). Confirmed live: `render_fonts` was left off (the default) during the bbc.com run, no font fetch was attempted, and the page still rendered correctly through the fallback path only, same as `render_images = false` would do for pictures. |
 | 8 | Multiple weights/styles per family. | Lower value than getting one weight working end to end first. | **Out of scope confirmed** |
+| 9 | Drop the bundled Poppins file. `FONT_POPPINS` becomes `FONT_DEFAULT`: the last-resort fallback (a page names no font, or names one nothing else matches) now resolves `"Noto Sans"` through fontconfig, same as any system-matched font-family, falling back further to the generic `"sans-serif"` alias. [ui_text_concept.md](../../concepts/ui_text_concept.md)'s CADR is superseded to match: Speculator's own chrome text (`chrome_font_regular`/`chrome_font_bold` in `renderer/renderer.c`, née `poppins_regular`/`poppins_bold`) resolves the same way instead of opening a bundled file, one path shared by both uses (`system_default_font_path()` in `css/system_fonts.c`). `assets/Poppins` (3.0 MB) removed; `assets/Ubuntu` untouched, still bundled, still `FONT_UBUNTU`. | **Done.** No rationale for Poppins specifically was ever on record (checked: present from the repo's very first commit, no design doc, no commit message). Verified on this machine: `fc-match "Noto Sans"`/`"Noto Sans:bold"` both resolve to a real `NotoSans-*.ttf`; a debug-build run rendered both chrome text (tab strip, address bar, status bar) and politika.rs's Cyrillic page content cleanly through the new path, no tofu, no crash, `speculator.log` free of errors. |
 
 > Diagramming tool to be used: drawio
 
 ![Stylesheet text parses into Tab.fontFaces. A page's own thread fetches the first loadable url() in it and writes the bytes back; once that happens the whole page is restyled. Looking a font-family up checks Tab.fontFaces first, falling through to a fontconfig match (cached in Tab.fontCache) and then to the bundled Poppins/Ubuntu, giving each element a FontFamily tagged union that render time opens a TTF_Font from, a file for the bundled and system fonts or memory for a fetched one.](fonts_solution.drawio.png)
 
-Diagram source: [fonts_solution.drawio](fonts_solution.drawio)
+Diagram source: [fonts_solution.drawio](fonts_solution.drawio) -- stale as of step 9 above: it
+still shows the last-resort fallback as "bundled Poppins/Ubuntu"; it is now a
+fontconfig-resolved default plus the still-bundled Ubuntu. Not redrawn yet.
 
 ## How steps 4-5 actually store the result
 

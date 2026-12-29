@@ -73,8 +73,14 @@ extern int TAB_WIDTH;
 extern int FAVICON_WIDTH;
 extern int MENU_BUTTON_WIDTH;
 
-extern TTF_Font* poppins_regular;
-extern TTF_Font* poppins_bold;
+extern TTF_Font* chrome_font_regular;
+extern TTF_Font* chrome_font_bold;
+/* The files chrome_font_regular/chrome_font_bold were opened from, kept so other threads
+   (src/html/parser.c's update_title, src/html/inline_layout.c's open_page_font for
+   FONT_DEFAULT) can open their own handle on the same faces instead of sharing these
+   across threads -- see dbj_ttf_lock below. */
+extern char chrome_font_path[256];
+extern char chrome_font_bold_path[256];
 
 /* Guards every SDL_ttf call (TTF_OpenFont/TTF_CloseFont/TTF_RenderUTF8_Blended/
    TTF_FontHeight/...) across the whole program: SDL_ttf/FreeType is not

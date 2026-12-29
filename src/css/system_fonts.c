@@ -100,3 +100,10 @@ const char *system_generic_font_path(const char *generic, char *path, size_t pat
 
     return resolve_via_fontconfig(generic, path, pathSize);
 }
+
+const char *system_default_font_path(bool bold, char *path, size_t pathSize)
+{
+    if (system_generic_font_path(bold ? "Noto Sans:bold" : "Noto Sans", path, pathSize))
+        return path;
+    return system_generic_font_path(bold ? "sans-serif:bold" : "sans-serif", path, pathSize);
+}

@@ -69,7 +69,7 @@ static void update_address_texture(void)
     }
 
     dbj_ttf_lock();
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, search_bar.text,
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(chrome_font_regular, search_bar.text,
                                                   (SDL_Color){205, 205, 205, 255});
     dbj_ttf_unlock();
     if (!surface)
@@ -581,7 +581,7 @@ static void rebuild_context_menu_textures(void)
     for (int row = 0; row < context_menu_item_count; row++)
     {
         dbj_ttf_lock();
-        SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, context_menu_labels[row],
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(chrome_font_regular, context_menu_labels[row],
                                                       (SDL_Color){225, 225, 225, 255});
         dbj_ttf_unlock();
         if (!surface)

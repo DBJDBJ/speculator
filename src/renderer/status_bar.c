@@ -36,7 +36,7 @@ static void draw_status_bar_text(const char *text, SDL_Color fg, SDL_Rect clip)
         return;
 
     dbj_ttf_lock();
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, text, fg);
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(chrome_font_regular, text, fg);
     dbj_ttf_unlock();
     if (!surface)
         return;
@@ -59,11 +59,11 @@ static void draw_status_bar_text(const char *text, SDL_Color fg, SDL_Rect clip)
 
 void draw_status_bar(void)
 {
-    if (!dbj_config.show_statusbar || !poppins_regular)
+    if (!dbj_config.show_statusbar || !chrome_font_regular)
         return;
 
     dbj_ttf_lock();
-    int lineHeight = TTF_FontHeight(poppins_regular);
+    int lineHeight = TTF_FontHeight(chrome_font_regular);
     dbj_ttf_unlock();
     int barHeight = lineHeight + 2 * BORDER_PADDING;
 

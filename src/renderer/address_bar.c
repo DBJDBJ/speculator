@@ -131,7 +131,7 @@ int address_text_start_x(void)
     text[cursor] = '\0';
     int width = 0;
     dbj_ttf_lock();
-    TTF_SizeUTF8(poppins_regular, text, &width, nullptr);
+    TTF_SizeUTF8(chrome_font_regular, text, &width, nullptr);
     dbj_ttf_unlock();
     text[cursor] = saved;
     return width;
@@ -336,7 +336,7 @@ static void render_search_suggestion(void)
         if (labels[i] != filtered[i])
         {
             dbj_ttf_lock();
-            SDL_Surface *surface = TTF_RenderUTF8_Blended(poppins_regular, filtered[i], tab_fg);
+            SDL_Surface *surface = TTF_RenderUTF8_Blended(chrome_font_regular, filtered[i], tab_fg);
             dbj_ttf_unlock();
             if (!surface)
                 continue;

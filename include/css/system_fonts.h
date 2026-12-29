@@ -29,3 +29,11 @@ void log_system_font_probe(void);
    same discipline as every other SDL_ttf/fontconfig call in this codebase. */
 [[nodiscard]] const char *system_generic_font_path(const char *generic, char *path, size_t pathSize);
 
+/* The file for Speculator's own default sans-serif face, used both for chrome UI text and
+   as page content's last-resort fallback: "Noto Sans" if this machine has it, else
+   fontconfig's own closest match for the generic "sans-serif" alias, which every machine
+   fontconfig runs on resolves to something (see log_system_font_probe() above). bold asks
+   for that face's bold cut the same way. Returns path, or nullptr only if FcInit() itself
+   fails. Takes dbj_ttf_lock() itself, via system_generic_font_path(). */
+[[nodiscard]] const char *system_default_font_path(bool bold, char *path, size_t pathSize);
+

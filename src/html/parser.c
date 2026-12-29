@@ -143,9 +143,9 @@ void free_page(tab_t *tab)
    behavior this replaces: a page whose title can't be rendered doesn't load. */
 
 /* true if font has a glyph for every codepoint in text (UTF-8); caller already
-   holds dbj_ttf_lock(). A title in a script the bundled Poppins font doesn't
-   cover (Cyrillic, CJK, ...) would otherwise render as tofu boxes in the tab
-   strip -- real browsers fall back to a system font for exactly this case. */
+   holds dbj_ttf_lock(). A title in a script the chrome font's one matched file
+   doesn't cover (Cyrillic, CJK, ...) would otherwise render as tofu boxes in the
+   tab strip -- real browsers fall back to a system font for exactly this case. */
 [[nodiscard]] static bool font_covers_text(TTF_Font *font, const char *text)
 {
     const unsigned char *scan = (const unsigned char *)text;
@@ -190,7 +190,7 @@ void free_page(tab_t *tab)
     text[len] = '\0';
 
     dbj_ttf_lock();
-    TTF_Font *font = TTF_OpenFont("assets/Poppins/Poppins-Regular.ttf", BORDER_ICON_H + 1);
+    TTF_Font *font = chrome_font_path[0] ? TTF_OpenFont(chrome_font_path, BORDER_ICON_H + 1) : nullptr;
     dbj_ttf_unlock();
     if (!font)
         return false;

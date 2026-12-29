@@ -185,7 +185,7 @@ void add_tab(const char *title, const char *logoSrc)
 
     tab->state = TAB_UNINITIALIZED;
     dbj_ttf_lock();
-    SDL_Surface *titleSurface = TTF_RenderUTF8_Blended(poppins_bold, title, tab_fg);
+    SDL_Surface *titleSurface = TTF_RenderUTF8_Blended(chrome_font_bold, title, tab_fg);
     dbj_ttf_unlock();
     tab->titleTexture = load_tab_texture(titleSurface);
     if (!tab->titleTexture)
