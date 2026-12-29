@@ -1,6 +1,6 @@
 #include "CSS/font_face.h"
-#include "HTML/formatting.h"
-#include "HTML/dom_node.h"
+#include "html/formatting.h"
+#include "html/dom_node.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
 
@@ -74,7 +74,7 @@ static SDL_Surface *renderSpaced(TTF_Font *font, TTF_Font *ruler, char *letters,
 
 /* The words of content, each rendered. A &nbsp; is part of its word, drawn as a space.
    ruler is only used, and only has to be there, when there is spacing between letters. */
-static Text *parseText(size_t len, const char content[static len], TTF_Font *font, TTF_Font *ruler,
+static text_word *parseText(size_t len, const char content[static len], TTF_Font *font, TTF_Font *ruler,
                        SDL_Color fg, double spacing)
 {
     /* The space keeps its fraction of a pixel, which adds up along a line. */
@@ -85,7 +85,7 @@ static Text *parseText(size_t len, const char content[static len], TTF_Font *fon
     double space = (double)width / (sizeof(spaces) - 1) + spacing;
     TTF_SetFontHinting(font, TTF_HINTING_LIGHT); /* as Firefox: letters keep their widths */
 
-    Text *first = nullptr, **tail = &first;
+    text_word *first = nullptr, **tail = &first;
     for (size_t i = 0; i < len;)
     {
         size_t start = i;
@@ -96,7 +96,7 @@ static Text *parseText(size_t len, const char content[static len], TTF_Font *fon
         while (i < len && !isspace((unsigned char)content[i]))
             i++;
 
-        Text *word = DBJ_CALLOC(1, sizeof(*word));
+        text_word *word = DBJ_CALLOC(1, sizeof(*word));
         char *letters = SDL_calloc(i - start + 1, 1);
         if (!word || !letters)
         {
@@ -132,11 +132,11 @@ static Text *parseText(size_t len, const char content[static len], TTF_Font *fon
     return first;
 }
 
-void freeText(Text *text)
+void free_text(text_word *text)
 {
     while (text)
     {
-        Text *next = text->next;
+        text_word *next = text->next;
         SDL_FreeSurface(text->s);
         SDL_DestroyTexture(text->t);
         SDL_free(text->content);
@@ -145,15 +145,15 @@ void freeText(Text *text)
     }
 }
 
-void clearLayoutLines(LayoutNode *node)
+void clear_layout_lines(layout_node *node)
 {
     while (node->lines)
     {
-        LineNode *line = node->lines;
+        line_node *line = node->lines;
         node->lines = line->next;
         while (line->text)
         {
-            PositionedWord *word = line->text;
+            positioned_word *word = line->text;
             line->text = word->next;
             DBJ_FREE(word);
         }
@@ -211,9 +211,9 @@ static TTF_Font *openPageFont(const dom_node *tag, int scale)
     return font;
 }
 
-static TextLook lookOf(const dom_node *tag)
+static text_look lookOf(const dom_node *tag)
 {
-    return (TextLook){.family = tag->style.fontFamily,
+    return (text_look){.family = tag->style.fontFamily,
                       .weight = tag->style.fontweight.value,
                       .size = CSSPX(tag, fontsize),
                       .spacing = CSSPX(tag, letterSpacing),
@@ -237,20 +237,20 @@ static bool sameFontFamily(FontFamily was, FontFamily now)
     return false;
 }
 
-void dropStaleTexts(dom_node *root)
+void drop_stale_texts(dom_node *root)
 {
     int depth = 0;
     for (dom_node *node = root; node; node = (dom_node *)dom_next(node, root, &depth))
     {
         if (node->kind != DOM_TEXT || !node->text.rendered)
             continue;
-        TextLook was = node->text.look, now = lookOf(node);
+        text_look was = node->text.look, now = lookOf(node);
         if (sameFontFamily(was.family, now.family) &&
             was.weight == now.weight && was.size == now.size && was.spacing == now.spacing &&
             was.color.r == now.color.r && was.color.g == now.color.g &&
             was.color.b == now.color.b && was.color.a == now.color.a)
             continue;
-        freeText(node->text.rendered);
+        free_text(node->text.rendered);
         node->text.rendered = nullptr;
     }
 }
@@ -278,7 +278,7 @@ static void loadText(dom_node *tag)
 /* How far something reaches above and below the baseline of its line. */
 typedef struct { double above, below; } Extent;
 
-/* Text takes up its line-height, whatever the size of its letters: what is left over goes
+/* text_word takes up its line-height, whatever the size of its letters: what is left over goes
    half above them and half below. */
 static Extent textExtent(const dom_node *tag)
 {
@@ -305,33 +305,33 @@ static Extent textExtent(const dom_node *tag)
 }
 
 /* The baseline of the last line of text in node, if it has one. */
-static bool lastBaseline(const LayoutNode *node, double *baseline)
+static bool lastBaseline(const layout_node *node, double *baseline)
 {
     if (node->lastLine)
         *baseline = node->lastLine->baseline;
     bool found = node->lastLine;
     if (node->type == LAYOUT_BOX)
-        for (const LayoutNode *child = node->child; child; child = child->next)
+        for (const layout_node *child = node->child; child; child = child->next)
             found |= lastBaseline(child, baseline);
     return found;
 }
 
 /* An inline box without text, such as an image, stands on the baseline. */
-static Extent boxExtent(const LayoutNode *node)
+static Extent boxExtent(const layout_node *node)
 {
     double height = node->layout.h, baseline;
     double above = lastBaseline(node, &baseline) ? baseline - node->layout.y : height;
     return (Extent){above + BOXPX(node, margintop), height - above + BOXPX(node, marginbottom)};
 }
 
-static Extent itemExtent(const PositionedWord *item)
+static Extent itemExtent(const positioned_word *item)
 {
     return item->node->type == LAYOUT_BOX ? boxExtent(item->node) : textExtent(item->node->tag);
 }
 
-static PositionedWord *addItem(PositionedWord ***tail, LayoutNode *node, Text *word)
+static positioned_word *addItem(positioned_word ***tail, layout_node *node, text_word *word)
 {
-    PositionedWord *item = DBJ_CALLOC(1, sizeof(*item));
+    positioned_word *item = DBJ_CALLOC(1, sizeof(*item));
     if (!item)
     {
         DBJ_FATAL_LOG("Out of memory: addItem");
@@ -350,26 +350,26 @@ static constexpr double markerAdvance = 0.89; /* from its left side to the text 
 static constexpr double markerRise = 0.08;    /* above the baseline */
 
 /* Everything that goes on the lines of run, in order and measured, but not placed yet. */
-static PositionedWord *collectItems(LayoutNode *run)
+static positioned_word *collectItems(layout_node *run)
 {
-    PositionedWord *first = nullptr, **tail = &first;
+    positioned_word *first = nullptr, **tail = &first;
     double space = 0; /* white space seen since the last item; more of it adds nothing */
     bool afterBox = false, afterMarker = false;
 
-    for (LayoutNode *node = run->child; node; node = node->next)
+    for (layout_node *node = run->child; node; node = node->next)
     {
         switch (node->type)
         {
         case LAYOUT_TEXT:
             if (!node->tag->text.rendered)
                 loadText(node->tag);
-            for (Text *word = node->tag->text.rendered; word; word = word->next)
+            for (text_word *word = node->tag->text.rendered; word; word = word->next)
             {
                 if (space == 0 && !afterMarker)
                     space = word->spaceBefore;
                 if (!word->content[0])
                     continue;
-                PositionedWord *item = addItem(&tail, node, word);
+                positioned_word *item = addItem(&tail, node, word);
                 item->layout.w = word->advance;
                 item->layout.h = word->height;
                 item->spaceBefore = space;
@@ -380,8 +380,8 @@ static PositionedWord *collectItems(LayoutNode *run)
             break;
         case LAYOUT_BOX:
         {
-            layoutInlineBox(node);
-            PositionedWord *item = addItem(&tail, node, nullptr);
+            layout_inline_box(node);
+            positioned_word *item = addItem(&tail, node, nullptr);
             item->layout.w = node->layout.w + BOXPX(node, marginleft) + BOXPX(node, marginright);
             item->layout.h = node->layout.h;
             item->spaceBefore = space;
@@ -398,7 +398,7 @@ static PositionedWord *collectItems(LayoutNode *run)
             break;
         case LAYOUT_MARKER: /* always first; it brings its own space */
         {
-            PositionedWord *item = addItem(&tail, node, nullptr);
+            positioned_word *item = addItem(&tail, node, nullptr);
             item->layout.w = markerAdvance * CSSPX(node->tag, fontsize);
             item->layout.h = markerSize * CSSPX(node->tag, fontsize);
             afterMarker = true;
@@ -411,9 +411,9 @@ static PositionedWord *collectItems(LayoutNode *run)
     return first;
 }
 
-static LineNode *addLine(LayoutNode *run)
+static line_node *addLine(layout_node *run)
 {
-    LineNode *line = DBJ_CALLOC(1, sizeof(*line));
+    line_node *line = DBJ_CALLOC(1, sizeof(*line));
     if (!line)
     {
         DBJ_FATAL_LOG("Out of memory: addLine");
@@ -429,10 +429,10 @@ static LineNode *addLine(LayoutNode *run)
 
 /* Lines up everything on line along one baseline. The line is at least as tall as text of
    the element around it. Returns its height. */
-static double alignLine(const LayoutNode *run, LineNode *line, double top)
+static double alignLine(const layout_node *run, line_node *line, double top)
 {
     Extent tallest = textExtent(run->parent->tag);
-    for (const PositionedWord *item = line->text; item; item = item->next)
+    for (const positioned_word *item = line->text; item; item = item->next)
     {
         Extent extent = itemExtent(item);
         tallest.above = fmax(tallest.above, extent.above);
@@ -440,9 +440,9 @@ static double alignLine(const LayoutNode *run, LineNode *line, double top)
     }
 
     line->baseline = top + tallest.above;
-    for (PositionedWord *item = line->text; item; item = item->next)
+    for (positioned_word *item = line->text; item; item = item->next)
     {
-        LayoutNode *node = item->node;
+        layout_node *node = item->node;
         if (item->word)
             item->layout.y = round(line->baseline) - item->word->ascent;
         else if (node->type == LAYOUT_MARKER)
@@ -450,23 +450,23 @@ static double alignLine(const LayoutNode *run, LineNode *line, double top)
         else if (node->type == LAYOUT_BOX)
         {
             item->layout.y = line->baseline - boxExtent(node).above + BOXPX(node, margintop);
-            moveLayout(node, item->layout.x + BOXPX(node, marginleft) - node->layout.x,
+            move_layout(node, item->layout.x + BOXPX(node, marginleft) - node->layout.x,
                        item->layout.y - node->layout.y);
         }
     }
     return tallest.above + tallest.below;
 }
 
-double IFCLayout(LayoutNode *run, double available)
+double ifc_layout(layout_node *run, double available)
 {
     double widest = 0;
-    LineNode *line = nullptr;
+    line_node *line = nullptr;
 
-    clearLayoutLines(run);
-    for (PositionedWord *item = collectItems(run), *rest; item; item = rest)
+    clear_layout_lines(run);
+    for (positioned_word *item = collectItems(run), *rest; item; item = rest)
     {
         /* From here up to the next place where the line may break. */
-        PositionedWord *last = item;
+        positioned_word *last = item;
         double width = item->layout.w;
         while (last->node->type != LAYOUT_BREAK && last->next && !last->next->breakBefore)
         {
@@ -489,7 +489,7 @@ double IFCLayout(LayoutNode *run, double available)
         else
             line->text = item;
         line->lastWord = last;
-        for (PositionedWord *placed = item; placed; placed = placed->next)
+        for (positioned_word *placed = item; placed; placed = placed->next)
         {
             placed->layout.x = run->layout.x + line->width;
             line->width += placed->layout.w;

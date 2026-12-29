@@ -81,7 +81,7 @@ extern TTF_Font* poppins_bold;
    TTF_FontHeight/...) across the whole program: SDL_ttf/FreeType is not
    safe to call from more than one thread at a time, and each tab's page
    load runs on its own background thread (src/browser/tabs.c's loadTab,
-   via createDOM -> buildDOM/buildLayout) alongside whatever the main
+   via create_dom -> buildDOM/build_layout) alongside whatever the main
    thread renders every frame. Not recursive: a function holding it must
    not call another function that takes it. */
 void dbj_ttf_lock(void);

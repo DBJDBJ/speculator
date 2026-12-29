@@ -6,7 +6,7 @@
     See architecture/feasible/application/css_values/css_values.md.
 */
 
-#include "HTML/dom_node.h"
+#include "html/dom_node.h"
 
 /* Room for one property's value, ending NUL included. */
 constexpr size_t cssValueSize = 1024;

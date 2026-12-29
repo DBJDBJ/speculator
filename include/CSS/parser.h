@@ -218,7 +218,7 @@ typedef struct
 } Border;
 
 /* maxHeight and borderRadius are read from the stylesheet but not used yet; position only
-   for what is hidden too, see addContent() in src/HTML/layout_tree.c. */
+   for what is hidden too, see addContent() in src/html/layout_tree.c. */
 typedef struct Styles
 {
     SDL_Color background;

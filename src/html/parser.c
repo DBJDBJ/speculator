@@ -1,6 +1,6 @@
-#include "HTML/parser.h"
-#include "HTML/dom_node.h"
-#include "HTML/utils.h"
+#include "html/parser.h"
+#include "html/dom_node.h"
+#include "html/utils.h"
 #include "CSS/parser.h"
 #include "CSS/selectors.h"
 #include "CSS/system_fonts.h"
@@ -16,9 +16,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-void freePage(Tab *tab)
+void free_page(Tab *tab)
 {
-    freeLayout(tab->layoutAllocations);
+    free_layout(tab->layoutAllocations);
     tab->layoutAllocations = nullptr;
     tab->LAYOUT = nullptr;
     tab->hoveredLink = nullptr;
@@ -231,7 +231,7 @@ static bool updateTitle(Tab *tab, dom_node *titleTag)
    token and tree were built together. dom_parse() builds the whole tree in one
    strict pass with no such hook, so this is a second pass straight after,
    visiting every element in the same document order collectStylesheet's
-   StyleNode-prepending relied on. Exhaustive over HtmlElementEnum, not a
+   StyleNode-prepending relied on. Exhaustive over html_element_enum, not a
    default: a new kind this should special-case, or shouldn't, is a build
    decision -Wswitch-enum catches, not a silent no-op. */
 static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancelled)
@@ -253,7 +253,7 @@ static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancel
             break;
         case HTML_ELEMENT_IMG: /* arrives once the page is shown, src/browser/pictures.c */
             if (!dom_attr_find(node->element.attrs, "src")) /* or never */
-                node->element.html.img.pixelWidth = node->element.html.img.pixelHeight = pictureFailed;
+                node->element.html.img.pixelWidth = node->element.html.img.pixelHeight = picture_failed;
             break;
         case HTML_ELEMENT_TITLE:
             if (!updateTitle(tab, node))
@@ -410,30 +410,30 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
 /* Styles and lays out tab's whole page again: for when something that changes a style
    decision -- a resize that flips an @media condition, an @font-face file arriving --
    needs every element re-evaluated, not just relaid-out. */
-void restylePage(Tab *tab)
+void restyle_page(Tab *tab)
 {
     /* The layout tree goes first: it points at what is cleared. */
-    freeLayout(tab->layoutAllocations);
+    free_layout(tab->layoutAllocations);
     tab->layoutAllocations = nullptr;
     dom_clear_styles(tab->DOM);
     matchStyles(tab);
-    dropStaleTexts(tab->DOM);
-    buildLayout(tab);
+    drop_stale_texts(tab->DOM);
+    build_layout(tab);
 }
 
-void fitPage(Tab *tab)
+void fit_page(Tab *tab)
 {
     if (tab->fittedWidth == WINDOW_W && tab->fittedHeight == WINDOW_H)
         return;
     if (!updateMedia(tab))
     {
-        layoutPage(tab);
+        layout_page(tab);
         return;
     }
-    restylePage(tab);
+    restyle_page(tab);
 }
 
-void createDOM(char *source, Tab *tab, const atomic_bool *cancelled)
+void create_dom(char *source, Tab *tab, const atomic_bool *cancelled)
 {
     DBJ_FREE(tab->source);
     tab->source = source;
@@ -444,11 +444,11 @@ void createDOM(char *source, Tab *tab, const atomic_bool *cancelled)
     if (DBJ_RESULT_IS_ERR(result))
     {
         if (!cancelled || !atomic_load(cancelled))
-            DBJ_ERR_LOG("createDOM: dom_parse failed: %s", result.err.message);
+            DBJ_ERR_LOG("create_dom: dom_parse failed: %s", result.err.message);
 
         char *page = errorPage(tab->src, result.err.message);
         if (page)
-            createDOM(page, tab, cancelled);
+            create_dom(page, tab, cancelled);
         return;
     }
 
@@ -457,12 +457,12 @@ void createDOM(char *source, Tab *tab, const atomic_bool *cancelled)
     if (!collectResources(tab, tab->DOM, cancelled))
     {
         if (!cancelled || !atomic_load(cancelled))
-            DBJ_ERR_LOG("createDOM: failed to collect resources");
-        freePage(tab);
+            DBJ_ERR_LOG("create_dom: failed to collect resources");
+        free_page(tab);
         return;
     }
 
     applyStyles(tab, cancelled);
     if (!cancelled || !atomic_load(cancelled))
-        buildLayout(tab);
+        build_layout(tab);
 }

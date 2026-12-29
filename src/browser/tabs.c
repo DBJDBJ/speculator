@@ -1,7 +1,7 @@
 #include "browser/tabs.h"
 #include "browser/font_faces.h"
 #include "browser/pictures.h"
-#include "HTML/parser.h"
+#include "html/parser.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
@@ -78,7 +78,7 @@ static void finishTabLoad(TabLoad *load, Tab *tab)
     }
     else
     {
-        freePage(&load->page);
+        free_page(&load->page);
     }
 }
 
@@ -155,7 +155,7 @@ static void clearHistory(char **stack, int *count)
 static void destroyTab(Tab *tab)
 {
     cancelTabLoad(tab);
-    freePage(tab);
+    free_page(tab);
     DBJ_FREE(tab->src);
     clearHistory(tab->backStack, &tab->backCount);
     DBJ_FREE(tab->backStack);
@@ -238,7 +238,7 @@ void navigateTab(Tab *tab, char *url)
     clearHistory(tab->forwardStack, &tab->forwardCount);
 
     cancelTabLoad(tab);
-    freePage(tab);
+    free_page(tab);
     taken = 1;
     tab->src = url;
     tab->state = TAB_UNINITIALIZED;
@@ -253,7 +253,7 @@ void goBackTab(Tab *tab)
     pushHistory(&tab->forwardStack, &tab->forwardCount, &tab->forwardCap, tab->src);
 
     cancelTabLoad(tab);
-    freePage(tab);
+    free_page(tab);
     tab->src = prevURL;
     tab->state = TAB_UNINITIALIZED;
 }
@@ -267,7 +267,7 @@ void goForwardTab(Tab *tab)
     pushHistory(&tab->backStack, &tab->backCount, &tab->backCap, tab->src);
 
     cancelTabLoad(tab);
-    freePage(tab);
+    free_page(tab);
     tab->src = nextURL;
     tab->state = TAB_UNINITIALIZED;
 }
@@ -278,7 +278,7 @@ void reloadTab(Tab *tab)
         return;
 
     cancelTabLoad(tab);
-    freePage(tab);
+    free_page(tab);
     tab->state = TAB_UNINITIALIZED;
 }
 
@@ -287,7 +287,7 @@ static int loadTab(void *arg)
     TabLoad *load = arg;
     defer { networkThreadEnd(); }
     char *source = fetchUrlSync(load->page.src, &load->cancelled);
-    createDOM(source, &load->page, &load->cancelled);
+    create_dom(source, &load->page, &load->cancelled);
     atomic_store(&load->finished, 1);
     return 0;
 }

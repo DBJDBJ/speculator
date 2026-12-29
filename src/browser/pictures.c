@@ -1,6 +1,6 @@
 #include "browser/pictures.h"
 #include "CSS/parser.h"
-#include "HTML/dom_node.h"
+#include "html/dom_node.h"
 #include "browser/tabs.h"
 #include "network/network.h"
 #include "utils/dbj_browser_log.h"
@@ -146,14 +146,14 @@ void updatePictures(Tab *tab)
         for (; load->placed < arrived; load->placed++)
         {
             const Picture *picture = &load->pictures[load->placed];
-            HtmlElement *html = &picture->tag->element.html;
+            html_element *html = &picture->tag->element.html;
             html->img.surface = picture->surface;
-            html->img.pixelWidth = picture->surface ? picture->surface->w : pictureFailed;
-            html->img.pixelHeight = picture->surface ? picture->surface->h : pictureFailed;
+            html->img.pixelWidth = picture->surface ? picture->surface->w : picture_failed;
+            html->img.pixelHeight = picture->surface ? picture->surface->h : picture_failed;
             if (!picture->surface)
                 parseStyle(picture->tag, &tab->fontCache); /* it gets a frame */
         }
-        layoutPage(tab);
+        layout_page(tab);
     }
 
     if (load->placed == load->count)

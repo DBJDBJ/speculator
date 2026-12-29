@@ -1,5 +1,4 @@
-#ifndef HTML_UTILS_H
-#define HTML_UTILS_H
+#pragma once
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,5 +14,3 @@ typedef struct TagNode TagNode;
 #ifdef PRINT_LIST_REQUIRED
 void printlist(TagNode *list, StyleNode *stylenodes, int x);
 #endif // PRINT_LIST_REQUIRED
-
-#endif

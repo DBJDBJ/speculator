@@ -1,7 +1,7 @@
 #include "renderer/renderer.h"
 #include "browser/tabs.h"
-#include "HTML/parser.h"
-#include "HTML/dom_node.h"
+#include "html/parser.h"
+#include "html/dom_node.h"
 
 static SDL_Cursor *handCursor = nullptr;
 static SDL_Cursor *arrowCursor = nullptr;
@@ -32,11 +32,11 @@ void renderPage(Tab *tab)
     if (tab->state != TAB_READY)
         return;
 
-    fitPage(tab);
+    fit_page(tab);
     tab->hoveredLink = nullptr;
     tab->hoveredDetails = nullptr;
-    renderPageBackground(tab);
-    renderLayout(tab->LAYOUT, tab);
+    render_page_background(tab);
+    render_layout(tab->LAYOUT, tab);
     drawVerticalScrollbar(tab);
 
     setLinkCursor(tab->hoveredLink || tab->hoveredDetails);

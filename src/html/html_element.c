@@ -1,11 +1,11 @@
-#include "HTML/html_element.h"
+#include "html/html_element.h"
 
 #include <strings.h> /* strcasecmp */
 
 typedef struct HtmlElementNameEnum
 {
     HtmlTagName     name;
-    HtmlElementEnum enum_;
+    html_element_enum enum_;
 } HtmlElementNameEnum;
 
 static const HtmlElementNameEnum htmlElementNames[] = {
@@ -60,14 +60,14 @@ constexpr static size_t HTML_ELEMENT_NAMES_SIZE = sizeof(htmlElementNames) / siz
 
 static_assert( HTML_ELEMENT_NAMES_SIZE > 1) ;
 
-Html_element_return_t htmlElementFromName(const char *name)
+html_element_result html_element_from_name(const char *name)
 {
     if (!name)
         return DBJ_RESULT_ERR(HtmlElement, DBJ_ERR_USER, __func__, "name is NULL");
 
     for (size_t idx = 0; idx < HTML_ELEMENT_NAMES_SIZE ; ++idx)
         if (!strcasecmp(name, DBJ_CSTR(htmlElementNames[idx].name)))
-            return DBJ_RESULT_OK(HtmlElement, (HtmlElement){.enum_ = htmlElementNames[idx].enum_});
+            return DBJ_RESULT_OK(HtmlElement, (html_element){.enum_ = htmlElementNames[idx].enum_});
 
-    return DBJ_RESULT_OK(HtmlElement, (HtmlElement){.enum_ = HTML_ELEMENT_UNKNOWN});
+    return DBJ_RESULT_OK(HtmlElement, (html_element){.enum_ = HTML_ELEMENT_UNKNOWN});
 }

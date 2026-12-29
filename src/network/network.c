@@ -126,7 +126,7 @@ static char *fetchSite(const char *url, const atomic_bool *cancelled, long *stat
  * the normal page pipeline. Strips '<'/'>' from the interpolated text since
  * the tokenizer has no entity-decoding support, so escaping to &lt;/&gt;
  * would just show up literally instead of being neutralized. Not static:
- * src/HTML/parser.c reuses it for a dom_parse() failure, the same "render the
+ * src/html/parser.c reuses it for a dom_parse() failure, the same "render the
  * failure through the normal pipeline instead of a special UI path" idea. */
 char *errorPage(const char *url, const char *detail)
 {

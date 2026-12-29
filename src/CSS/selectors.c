@@ -39,7 +39,7 @@ static bool hasClass(const dom_node *node, dbj_str_slice name)
     return false;
 }
 
-/* Text between elements does not count for :first-child and :last-child. */
+/* text_word between elements does not count for :first-child and :last-child. */
 static bool isFirstChild(const dom_node *node)
 {
     for (const dom_node *other = node->prev; other; other = other->prev)

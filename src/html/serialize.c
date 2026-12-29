@@ -1,7 +1,7 @@
-#include "HTML/utils.h"
-#include "HTML/dom_node.h"
+#include "html/utils.h"
+#include "html/dom_node.h"
 #include "browser/tabs.h"
-#include "HTML/parser.h"
+#include "html/parser.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
@@ -141,7 +141,7 @@ static int isStylesheetLink(const dom_node *tag)
            tag->first && tag->first->kind == DOM_TEXT;
 }
 
-static int hasChildElement(const dom_node *tag, HtmlElementEnum kind)
+static int hasChildElement(const dom_node *tag, html_element_enum kind)
 {
     for (const dom_node *child = tag ? tag->first : nullptr; child; child = child->next)
     {
@@ -151,7 +151,7 @@ static int hasChildElement(const dom_node *tag, HtmlElementEnum kind)
     return 0;
 }
 
-static int containsTagElement(const dom_node *nodes, HtmlElementEnum kind)
+static int containsTagElement(const dom_node *nodes, html_element_enum kind)
 {
     for (const dom_node *node = nodes; node; node = node->next)
     {
@@ -222,7 +222,7 @@ static int appendParsedNode(HtmlBuffer *buffer, const dom_node *node,
     return 1;
 }
 
-SerializedHtmlPtrResult serializeParsedHTML(const Tab *tab)
+serialized_html_ptr_result serialize_parsed_html(const Tab *tab)
 {
     if (!tab || !tab->DOM)
         return DBJ_RESULT_ERR(SerializedHtmlPtr, SERIALIZE_ERR_NULL_TAB, __func__, "null tab or DOM");

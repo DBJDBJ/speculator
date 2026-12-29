@@ -1,7 +1,7 @@
 #ifndef BROWSER_TABS_H
 #define BROWSER_TABS_H
 
-#include "HTML/layout.h"
+#include "html/layout.h"
 
 typedef struct dom_node dom_node;
 typedef struct css_rule css_rule;
@@ -43,8 +43,8 @@ typedef struct Tab{
     css_font_face* fontFaces; /* this page's own @font-face rules */
     int fittedWidth;   /* the window size the page is styled and laid out for */
     int fittedHeight;
-    LayoutNode* LAYOUT;
-    LayoutNode* layoutAllocations;
+    layout_node* LAYOUT;
+    layout_node* layoutAllocations;
     char** backStack;
     int backCount;
     int backCap;

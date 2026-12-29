@@ -1,13 +1,12 @@
-#ifndef HTML_ELEMENT_H
-#define HTML_ELEMENT_H
+#pragma once
 
 /* Roadmap step 1 of architecture/feasible/application/html_element/html_element.md: the tagged
    union that step 3 onward migrates every tag->name dispatch chain
-   (CSS/style.c, CSS/selectors.c, CSS/parser.c, HTML/layout.c,
-   HTML/serialize.c, HTML/parser.c, renderer/page.c, browser/events.c)
+   (CSS/style.c, CSS/selectors.c, CSS/parser.c, html/layout.c,
+   html/serialize.c, html/parser.c, renderer/page.c, browser/events.c)
    onto. Unused by anything else yet -- this header and html_element.c
    compile standalone; nothing under src/ constructs or switches on an
-   HtmlElement until a later step wires it in. */
+   html_element until a later step wires it in. */
 
 #include <dbj_result.h>
 #include <dbj_str.h>
@@ -86,14 +85,14 @@ typedef enum : unsigned short
     HTML_ELEMENT_TITLE,
     HTML_ELEMENT_BR,
     HTML_ELEMENT_DOCTYPE,
-} HtmlElementEnum;
+} html_element_enum;
 
-static_assert(sizeof(HtmlElementEnum) == sizeof(unsigned short),
-              "HtmlElementEnum's underlying size changed -- "
+static_assert(sizeof(html_element_enum) == sizeof(unsigned short),
+              "html_element_enum's underlying size changed -- "
               "architecture/feasible/application/html_element/html_element.md assumes unsigned short");
 
 /* The pixel size of an img whose picture could not be loaded. */
-constexpr int pictureFailed = -1;
+constexpr int picture_failed = -1;
 
 /* kind plus a payload arm only for kinds that carry data beyond their
    identity: img (the real decoded content and pixel size, filled in when
@@ -102,14 +101,14 @@ constexpr int pictureFailed = -1;
    click changed it).
    Every other kind carries no payload -- UNKNOWN and the rest are pure
    identity. */
-typedef struct HtmlElement
+typedef struct html_element
 {
-    HtmlElementEnum enum_;
+    html_element_enum enum_;
     union
     {
         struct
         {
-            int pixelWidth; /* 0 until it has arrived, then maybe pictureFailed */
+            int pixelWidth; /* 0 until it has arrived, then maybe picture_failed */
             int pixelHeight;
             SDL_Surface *surface;
             SDL_Texture *texture;
@@ -130,24 +129,22 @@ typedef struct HtmlElement
             bool toggled; /* clicked open or closed: the opposite of its open attribute */
         } details;
     };
-} HtmlElement;
+} html_element;
 
 /* A union arm that quietly grows past this budget is a build break
    here, not something found later by measuring -- see
    architecture/feasible/application/html_element/html_element.md's Architecture section. */
-static_assert(sizeof(HtmlElement) <= 32,
-              "HtmlElement grew past its budget -- "
+static_assert(sizeof(html_element) <= 32,
+              "html_element grew past its budget -- "
               "rethink before adding another union arm "
               "(see architecture/feasible/application/html_element/html_element.md)");
 
-DBJ_MAKERESULT_DECL(HtmlElement, HtmlElement);
-typedef HtmlElementResult Html_element_return_t;
+DBJ_MAKERESULT_DECL(HtmlElement, html_element);
+typedef HtmlElementResult html_element_result; /* OK: r.ok.my_value. ERR: r.err.{code,location,message} */
 
-/* The one place a tag name is mapped to its HtmlElementEnum -- every
+/* The one place a tag name is mapped to its html_element_enum -- every
    site this roadmap migrates switches on the resulting kind instead
    of repeating this mapping itself. Payload fields start zeroed;
    filling img/svg/canvas's payload is a later step, done where that
-   data is already collected (src/HTML/parser.c). */
-Html_element_return_t htmlElementFromName(const char *name);
-
-#endif
+   data is already collected (src/html/parser.c). */
+[[nodiscard]] html_element_result html_element_from_name(const char *name);

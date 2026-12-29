@@ -1,5 +1,5 @@
-#include "HTML/formatting.h"
-#include "HTML/dom_node.h"
+#include "html/formatting.h"
+#include "html/dom_node.h"
 #include "browser/tabs.h"
 #include "utils/dbj_browser_log.h"
 
@@ -8,9 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-static LayoutNode *appendLayoutNode(Tab *tab, LayoutNode *parent, LayoutType type, dom_node *tag)
+static layout_node *appendLayoutNode(Tab *tab, layout_node *parent, layout_type type, dom_node *tag)
 {
-    LayoutNode *node = DBJ_CALLOC(1, sizeof(*node));
+    layout_node *node = DBJ_CALLOC(1, sizeof(*node));
     if (!node)
     {
         DBJ_FATAL_LOG("Out of memory: appendLayoutNode");
@@ -35,7 +35,7 @@ static LayoutNode *appendLayoutNode(Tab *tab, LayoutNode *parent, LayoutType typ
 /* Elements drawn from something other than their children. */
 static bool isReplaced(const dom_node *tag)
 {
-    HtmlElementEnum kind = tag->element.html.enum_;
+    html_element_enum kind = tag->element.html.enum_;
     return kind == HTML_ELEMENT_IMG || kind == HTML_ELEMENT_SVG || kind == HTML_ELEMENT_CANVAS ||
            kind == HTML_ELEMENT_IFRAME || kind == HTML_ELEMENT_VIDEO || kind == HTML_ELEMENT_AUDIO;
 }
@@ -45,7 +45,7 @@ static bool isWhiteSpace(dbj_str_slice text)
     return !slice_len(slice_next_word(&text));
 }
 
-bool isOpen(const dom_node *tag)
+bool is_open(const dom_node *tag)
 {
     return (dom_attr_find(tag->element.attrs, "open") != nullptr) != tag->element.html.details.toggled;
 }
@@ -64,7 +64,7 @@ static const dom_node *summaryOf(const dom_node *details)
     return tag;
 }
 
-dom_node *detailsOf(const dom_node *tag)
+dom_node *details_of(const dom_node *tag)
 {
     return isDetails(tag->parent) && summaryOf(tag->parent) == tag ? tag->parent : nullptr;
 }
@@ -80,14 +80,14 @@ static bool takesNoSpace(const dom_node *tag)
    nullptr when the next inline thing starts a new one. An inline element gets no node of
    its own: its content goes straight into the run, and finds its style and its link
    through the DOM. */
-static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, LayoutNode **run)
+static void addContent(Tab *tab, const dom_node *parent, layout_node *box, layout_node **run)
 {
     bool ofItems = parent == box->tag && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
                                           box->tag->style.displayInner == DISPLAY_INNER_GRID);
-    bool closed = isDetails(parent) && !isOpen(parent);
+    bool closed = isDetails(parent) && !is_open(parent);
     const dom_node *summary = closed ? summaryOf(parent) : nullptr;
 
-    if (parent == box->tag && parent->style.marker && detailsOf(parent))
+    if (parent == box->tag && parent->style.marker && details_of(parent))
     {
         *run = appendLayoutNode(tab, box, LAYOUT_RUN, nullptr);
         appendLayoutNode(tab, *run, LAYOUT_MARKER, box->tag);
@@ -97,7 +97,7 @@ static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, Layout
     {
         if (closed && tag != summary)
             continue;
-        LayoutType type = LAYOUT_BOX;
+        layout_type type = LAYOUT_BOX;
         bool ownBox = false, inLine = true;
         if (tag->kind == DOM_TEXT)
         {
@@ -126,60 +126,60 @@ static void addContent(Tab *tab, const dom_node *parent, LayoutNode *box, Layout
             addContent(tab, tag, box, run);
             continue;
         }
-        LayoutNode *node = appendLayoutNode(tab, inLine ? *run : box, type, tag);
+        layout_node *node = appendLayoutNode(tab, inLine ? *run : box, type, tag);
         if (ownBox && !isReplaced(tag))
         {
-            LayoutNode *inner = nullptr;
+            layout_node *inner = nullptr;
             addContent(tab, tag, node, &inner);
         }
     }
 }
 
-void layoutPage(Tab *tab)
+void layout_page(Tab *tab)
 {
-    for (LayoutNode *node = tab->layoutAllocations; node; node = node->nextAllocation)
+    for (layout_node *node = tab->layoutAllocations; node; node = node->nextAllocation)
         node->measured = node->settled = false;
 
     double width = 0, height = 0;
-    BFCLayout(tab->LAYOUT, 0, 0, &width, &height, 0, 0);
-    translateBoxes(tab->LAYOUT);
+    bfc_layout(tab->LAYOUT, 0, 0, &width, &height, false, false);
+    translate_boxes(tab->LAYOUT);
     tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
 }
 
-void buildLayout(Tab *tab)
+void build_layout(Tab *tab)
 {
     tab->LAYOUT = nullptr;
     if (tab->DOM && tab->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
     {
-        LayoutNode *run = nullptr;
+        layout_node *run = nullptr;
         tab->LAYOUT = appendLayoutNode(tab, nullptr, LAYOUT_BOX, tab->DOM);
         addContent(tab, tab->DOM, tab->LAYOUT, &run);
     }
-    layoutPage(tab);
+    layout_page(tab);
 }
 
 /* What shows is decided when the layout tree is built, so that is built again. Styles stay:
    rules for details[open] keep going by the attribute in the page. */
-void toggleDetails(Tab *tab, dom_node *details)
+void toggle_details(Tab *tab, dom_node *details)
 {
     details->element.html.details.toggled = !details->element.html.details.toggled;
-    freeLayout(tab->layoutAllocations);
+    free_layout(tab->layoutAllocations);
     tab->layoutAllocations = nullptr;
-    buildLayout(tab);
+    build_layout(tab);
 }
 
-void freeLayout(LayoutNode *nodes)
+void free_layout(layout_node *nodes)
 {
     while (nodes)
     {
-        LayoutNode *next = nodes->nextAllocation;
-        clearLayoutLines(nodes);
+        layout_node *next = nodes->nextAllocation;
+        clear_layout_lines(nodes);
         DBJ_FREE(nodes);
         nodes = next;
     }
 }
 
-void printLayoutTree(LayoutNode *root, int off)
+void print_layout_tree(layout_node *root, int off)
 {
     if (!root)
         return;
@@ -193,12 +193,12 @@ void printLayoutTree(LayoutNode *root, int off)
     if (root->type == LAYOUT_RUN)
     {
         DBJ_LOG("%s<Anonymous Tag %.1f %.1f %.1f %.1f>", indent, root->layout.x, root->layout.y, root->layout.w, root->layout.h);
-        LineNode *line = root->lines;
+        line_node *line = root->lines;
         while (line)
         {
             char words[512];
             words[0] = '\0';
-            PositionedWord *word = line->text;
+            positioned_word *word = line->text;
             while (word)
             {
                 strncat(words, " ", sizeof(words) - strlen(words) - 1);
@@ -223,6 +223,6 @@ void printLayoutTree(LayoutNode *root, int off)
     }
     else
         DBJ_LOG("%s<nullptr>", indent);
-    printLayoutTree(root->child, off + 1);
-    printLayoutTree(root->next, off);
+    print_layout_tree(root->child, off + 1);
+    print_layout_tree(root->next, off);
 }

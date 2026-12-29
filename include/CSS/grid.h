@@ -5,7 +5,7 @@
     Reading the grid properties. See architecture/feasible/application/css_grid/css_grid.md.
 */
 
-#include "HTML/dom_node.h"
+#include "html/dom_node.h"
 
 typedef enum
 {

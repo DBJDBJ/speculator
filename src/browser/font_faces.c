@@ -1,7 +1,7 @@
 #include "browser/font_faces.h"
 #include "CSS/font_face.h"
-#include "HTML/dom_node.h"
-#include "HTML/parser.h"
+#include "html/dom_node.h"
+#include "html/parser.h"
 #include "browser/tabs.h"
 #include "network/network.h"
 #include "utils/dbj_browser_log.h"
@@ -232,9 +232,9 @@ void updateFontFaces(Tab *tab)
             anyLoaded = anyLoaded || fetch->bytes != nullptr;
         }
         /* A fetched font can change which family every matching element uses, not just one
-           box's size, so this needs the same full restyle fitPage() does for @media. */
+           box's size, so this needs the same full restyle fit_page() does for @media. */
         if (anyLoaded)
-            restylePage(tab);
+            restyle_page(tab);
     }
 
     if (load->placed == load->count)

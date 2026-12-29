@@ -3,8 +3,8 @@
 #include "renderer/chrome.h"
 #include "browser/tabs.h"
 #include "browser/address_resolve.h"
-#include "HTML/parser.h"
-#include "HTML/dom_node.h"
+#include "html/parser.h"
+#include "html/dom_node.h"
 #include "network/network.h"
 #include "utils/mouse.h"
 #include "utils/dbj_browser_log.h"
@@ -496,7 +496,7 @@ static void copyParsedHTML(void)
         DBJ_WARN_LOG("Cannot copy parsed HTML: no page is ready");
         return;
     }
-    SerializedHtmlPtrResult htmlResult = serializeParsedHTML(currentTab);
+    serialized_html_ptr_result htmlResult = serialize_parsed_html(currentTab);
     if (DBJ_RESULT_IS_FATAL(htmlResult))
     {
         DBJ_FATAL_LOG("Out of memory: failed to serialize parsed HTML: %s", htmlResult.err.message);
@@ -1003,7 +1003,7 @@ static void mouseDown(SDL_Event event, int *running)
             }
         }
         else if (currentTab && currentTab->hoveredDetails)
-            toggleDetails(currentTab, currentTab->hoveredDetails);
+            toggle_details(currentTab, currentTab->hoveredDetails);
     }
 }
 
@@ -1176,7 +1176,7 @@ void handleEvent(SDL_Event event, int *running)
             event.window.event == SDL_WINDOWEVENT_MAXIMIZED ||
             event.window.event == SDL_WINDOWEVENT_RESTORED)
         {
-            updateWindowSize(); /* pages follow when they are drawn: fitPage() */
+            updateWindowSize(); /* pages follow when they are drawn: fit_page() */
         }
         break;
     }

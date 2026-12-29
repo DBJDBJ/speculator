@@ -3,7 +3,7 @@
 #include "CSS/style.h"
 #include "CSS/system_fonts.h"
 #include "CSS/values.h"
-#include "HTML/dom_node.h"
+#include "html/dom_node.h"
 #include "utils/dbj_browser_log.h"
 
 #include <ctype.h>

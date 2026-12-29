@@ -6,7 +6,7 @@
     See architecture/feasible/application/css_media/css_media.md.
 */
 
-#include "HTML/dom_node.h" /* dbj_str_slice */
+#include "html/dom_node.h" /* dbj_str_slice */
 
 typedef enum : unsigned char
 {

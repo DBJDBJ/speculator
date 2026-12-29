@@ -1,7 +1,7 @@
 /*
  dom_parse.c -- simple HTML straight into dom_node. C23.
- Built as an ordinary translation unit of this project; include HTML's dom_node.h
- header to call it, same as any other src/HTML .c file.
+ Built as an ordinary translation unit of this project; include html's dom_node.h
+ header to call it, same as any other src/html .c file.
 
    dom_result r = dom_parse(len, text);   // DBJ_RESULT_IS_OK(r): r.ok.my_value
                                            // DBJ_RESULT_IS_ERR(r): r.err.message
@@ -28,8 +28,8 @@
    1. styles: 'style' is zeroed here. dom_next() visits a parent before its
       children, so one pass is enough for inheritance.
 */
-#include "HTML/dom_node.h"
-#include "HTML/layout.h"        /* freeText() */
+#include "html/dom_node.h"
+#include "html/layout.h"        /* free_text() */
 #include <dbj_defer.h>
 #include "CSS/grid.h"            /* css_grid_tracks_free() */
 #include "CSS/values.h"          /* css_custom_properties_free() */
@@ -77,7 +77,7 @@ typedef enum
 static const char *errorMessage(HtmlParseError error)
 {
     /* Assigned in the switch below, returned once after it -- same shape as
-       openPageFont()'s switch in src/HTML/inline_layout.c, so -Wreturn-type does not
+       openPageFont()'s switch in src/html/inline_layout.c, so -Wreturn-type does not
        need a default case added to this exhaustive switch to see every path return. */
     const char *message = "";
     switch (error)
@@ -375,7 +375,7 @@ void dom_free(dom_node *root)
         dom_node *up = n == root ? nullptr : n->parent;
         if (n->kind == DOM_TEXT) {
             free(n->text.owned);
-            freeText(n->text.rendered);
+            free_text(n->text.rendered);
         } else {
             for (dom_attr *a = n->element.attrs, *next; a; a = next) {
                 next = a->next;

@@ -1,5 +1,4 @@
-#ifndef HTML_LAYOUT_H
-#define HTML_LAYOUT_H
+#pragma once
 
 #include "CSS/parser.h"
 
@@ -17,13 +16,13 @@ typedef struct{
     double w;
     double h;
     SDL_Rect r;
-} Layout;
+} layout_rect;
 
-typedef struct LayoutNode LayoutNode;
+typedef struct layout_node layout_node;
 
 /* One word of a text node. The last one has no letters when the text ends in white
    space: it only carries that space. */
-typedef struct Text{
+typedef struct text_word{
     SDL_Surface* s;
     SDL_Texture* t;
     char* content;
@@ -32,30 +31,30 @@ typedef struct Text{
     double advance;     /* what it takes up on its line: width, or more with letter-spacing */
     int ascent;         /* from the top of the picture down to the baseline */
     double spaceBefore; /* width of the white space before the word; 0 for none */
-    struct Text* next;
-} Text;
+    struct text_word* next;
+} text_word;
 
 /* A word, an inline box or a line break, placed on a line. */
-typedef struct PositionedWord
+typedef struct positioned_word
 {
-    LayoutNode *node;
-    Text *word;         /* for LAYOUT_TEXT only */
-    Layout layout;
+    layout_node *node;
+    text_word *word;         /* for LAYOUT_TEXT only */
+    layout_rect layout;
     double spaceBefore; /* dropped at the start of a line */
     bool breakBefore;   /* a new line may start here */
-    struct PositionedWord *next;
-} PositionedWord;
+    struct positioned_word *next;
+} positioned_word;
 
-typedef struct LineNode
+typedef struct line_node
 {
-    PositionedWord* text;
-    PositionedWord* lastWord;
-    struct LineNode* next;
+    positioned_word* text;
+    positioned_word* lastWord;
+    struct line_node* next;
     double width;
     double baseline;
-} LineNode;
+} line_node;
 
-typedef enum
+typedef enum : unsigned char
 {
     LAYOUT_BOX,  /* an element with a box of its own */
     LAYOUT_RUN,  /* a stretch of inline content; its children are what is on its lines,
@@ -63,19 +62,19 @@ typedef enum
     LAYOUT_TEXT,
     LAYOUT_BREAK,
     LAYOUT_MARKER /* the triangle of a summary, which is its tag */
-} LayoutType;
+} layout_type;
 
 /* The columns, or the rows, of a grid that an item takes up. */
 typedef struct
 {
     int first; /* from 0 */
     int count;
-} GridSpan;
+} grid_span;
 
-struct LayoutNode{
-    Layout layout;
+struct layout_node{
+    layout_rect layout;
     dom_node* tag;       /* nullptr for LAYOUT_RUN */
-    LayoutType type;
+    layout_type type;
     double measuredWidth; /* as wide as its content, in a flex box this wide inside: */
     double measuredIn;
     bool measured;       /* the two above hold for this layout of the page */
@@ -84,36 +83,34 @@ struct LayoutNode{
     bool settled;        /* the two above hold for this layout of the page */
     bool outdated;       /* its size is known, but what is in it is not in place yet */
     bool startsLine;     /* first of its line in a flex box that wraps */
-    GridSpan area[gridAxes]; /* in a grid: its place, by GridAxis */
+    grid_span area[gridAxes]; /* in a grid: its place, by GridAxis */
     double areaWidth;
     int tracks[gridAxes]; /* of a grid box: how many columns and rows; 0 until it is laid out */
-    struct LineNode* lines;
-    struct LineNode* lastLine;
-    struct LayoutNode* next;
-    struct LayoutNode* parent;
-    struct LayoutNode* child;
-    struct LayoutNode* lastChild;
-    struct LayoutNode* nextAllocation;
+    struct line_node* lines;
+    struct line_node* lastLine;
+    struct layout_node* next;
+    struct layout_node* parent;
+    struct layout_node* child;
+    struct layout_node* lastChild;
+    struct layout_node* nextAllocation;
 };
 
-void buildLayout(Tab *tab);
+void build_layout(Tab *tab);
 /* Lays out the page again, for instance after the window changed size. */
-void layoutPage(Tab *tab);
-void freeLayout(LayoutNode *nodes);
-void clearLayoutLines(LayoutNode *node);
-void BFCLayout(LayoutNode *root, double x, double y, double *w, double *h, int fitContent, int onlyOne);
-void printLayoutTree(LayoutNode* root, int off);
+void layout_page(Tab *tab);
+void free_layout(layout_node *nodes);
+void clear_layout_lines(layout_node *node);
+void bfc_layout(layout_node *root, double x, double y, double *w, double *h, bool fitContent, bool onlyOne);
+void print_layout_tree(layout_node* root, int off);
 /* Whether tag, a details, shows more than its summary. */
-bool isOpen(const dom_node *tag);
+[[nodiscard]] bool is_open(const dom_node *tag);
 /* The details that a click on tag opens or closes; nullptr unless tag is its summary. */
-dom_node *detailsOf(const dom_node *tag);
-void toggleDetails(Tab *tab, dom_node *details);
-void freeText(Text *text);
+[[nodiscard]] dom_node *details_of(const dom_node *tag);
+void toggle_details(Tab *tab, dom_node *details);
+void free_text(text_word *text);
 /* After styling a page again: frees the texts in root's tree that now look different, so
    that layout renders them again. */
-void dropStaleTexts(dom_node *root);
-void renderLayout(LayoutNode *root, Tab *tab);
+void drop_stale_texts(dom_node *root);
+void render_layout(layout_node *root, Tab *tab);
 /* The background of html, or else of body, behind everything. */
-void renderPageBackground(const Tab *tab);
-
-#endif
+void render_page_background(const Tab *tab);

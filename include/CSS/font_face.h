@@ -8,7 +8,7 @@
     architecture/feasible/application/fonts_solution/fonts_solution.md.
 */
 
-#include "HTML/dom_node.h" /* dbj_str_slice */
+#include "html/dom_node.h" /* dbj_str_slice */
 
 typedef struct css_font_face css_font_face;
 struct css_font_face

@@ -1,7 +1,7 @@
 #include "CSS/grid.h"
 #include "CSS/style.h"
 #include "CSS/values.h"
-#include "HTML/dom_node.h"
+#include "html/dom_node.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
 
@@ -166,7 +166,7 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
     // instead of repeating a tag->name strcasecmp
     // chain. No default case: -Wswitch-enum makes a kind nothing here
     // handles yet a build break. A kind with no special styling --
-    // UNKNOWN (any tag htmlElementFromName doesn't recognize), and
+    // UNKNOWN (any tag html_element_from_name doesn't recognize), and
     // link/html/li/title/br/!doctype, none of which this chain
     // special-cased before either -- just breaks, leaving the default
     // style set above untouched.
@@ -309,12 +309,12 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
     /* What these do not say about their size, layout knows: see naturalSize() in
-       src/HTML/layout.c. */
+       src/html/layout.c. */
     case HTML_ELEMENT_IMG:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.width = sizeAttr(tag, "width");
         tag->style.height = sizeAttr(tag, "height");
-        if (!dbj_config.render_images || tag->element.html.img.pixelWidth == pictureFailed)
+        if (!dbj_config.render_images || tag->element.html.img.pixelWidth == picture_failed)
             setPlaceholder(tag);
         break;
     case HTML_ELEMENT_SVG:

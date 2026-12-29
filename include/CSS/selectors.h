@@ -12,7 +12,7 @@
 
 #include "CSS/font_face.h"
 #include "CSS/media.h"
-#include "HTML/dom_node.h"
+#include "html/dom_node.h"
 #include <dbj_result.h>
 
 typedef enum : unsigned char
