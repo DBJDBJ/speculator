@@ -325,10 +325,7 @@ double box_content_height(const layout_node *node, double contentHeight)
 [[nodiscard]] static double left_margin(const layout_node *node)
 {
     const css_styles *style = &node->tag->style;
-    const layout_node *box = containing_box(node);
-    if (!css_length_is_auto(style->marginleft) || is_in_line(node) ||
-        (box && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
-                 box->tag->style.displayInner == DISPLAY_INNER_GRID)))
+    if (!css_length_is_auto(style->marginleft) || is_in_line(node) || node->behavior == BEHAVIOR_BOX_FLEXGRID_NONE)
         return BOXPX(node, marginleft);
 
     double space = containing_width(node) - node->layout.w - BOXPX(node, marginright);
