@@ -1,0 +1,31 @@
+<mxfile host="Electron">
+  <diagram id="layout-rethink-step3" name="Layout rethink -- Step 3: visitor pair">
+    <mxGraphModel grid="1" page="1" pageWidth="1000" pageHeight="640" background="#FFFFFF">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="worker" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;LayoutWorker&lt;/b&gt;&lt;br&gt;one of 8 fixed prototypes, selected by Behavior&lt;br&gt;holds one operation per visitor">
+          <mxGeometry x="370" y="60" width="260" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="builder" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;LayoutVisitorBuilder&lt;/b&gt;&lt;br&gt;walks the tree once per layout pass;&lt;br&gt;for each node, dispatches its Behavior's&lt;br&gt;build operation -- measures and settles geometry">
+          <mxGeometry x="60" y="280" width="340" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="user" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;LayoutVisitorWorkerUser&lt;/b&gt;&lt;br&gt;walks the already-built tree;&lt;br&gt;for each node, dispatches its Behavior's&lt;br&gt;use operation -- e.g. renders it">
+          <mxGeometry x="600" y="280" width="340" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=13;rounded=0;align=left;spacingLeft=10;" value="&lt;b&gt;Step 3&lt;/b&gt;&lt;br&gt;Two walks already exist in the system today: one that builds/measures the layout tree, one that&lt;br&gt;reads it to draw. Once Behavior and LayoutWorker exist, each walk becomes a visitor dispatching&lt;br&gt;through the same 8 workers -- one operation per visitor, not a third, separate thing.">
+          <mxGeometry x="60" y="460" width="880" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="key" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=13;rounded=0;align=left;spacingLeft=10;" value="&lt;b&gt;Key (logical level) -- Step 3: a visitor pair over LayoutWorker&lt;/b&gt;&lt;br&gt;box = a walker or the structure it dispatches through; arrow = dispatches via">
+          <mxGeometry x="60" y="570" width="880" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="builder" target="worker" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.2;entryY=1;" value="dispatches build via">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="user" target="worker" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.8;entryY=1;" value="dispatches use via">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

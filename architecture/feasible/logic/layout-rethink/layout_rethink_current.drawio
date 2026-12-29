@@ -1,0 +1,37 @@
+<mxfile host="Electron">
+  <diagram id="layout-rethink-current" name="Layout rethink -- current">
+    <mxGraphModel grid="1" page="1" pageWidth="1000" pageHeight="640" background="#FFFFFF">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="identity" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Identity&lt;/b&gt;&lt;br&gt;a declared classification&lt;br&gt;exhaustive: box, text run,&lt;br&gt;plain text, line break, list marker">
+          <mxGeometry x="60" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="parentrel" parent="1" vertex="1" style="whiteSpace=wrap;html=1;dashed=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Parent-relation&lt;/b&gt;&lt;br&gt;not a declared classification&lt;br&gt;ordinary node, or flex/grid item&lt;br&gt;-- only ever assumed">
+          <mxGeometry x="380" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="linerel" parent="1" vertex="1" style="whiteSpace=wrap;html=1;dashed=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Text-line-relation&lt;/b&gt;&lt;br&gt;not a declared classification&lt;br&gt;none, owns a text line, or is a text line's content&lt;br&gt;-- only ever assumed">
+          <mxGeometry x="700" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="node" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Layout node&lt;/b&gt;&lt;br&gt;one entity">
+          <mxGeometry x="370" y="260" width="260" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=13;rounded=0;align=left;spacingLeft=10;" value="&lt;b&gt;The logical error&lt;/b&gt;&lt;br&gt;Parent-relation and text-line-relation are independent of each other, as well as of identity -- a text&lt;br&gt;run standing directly in a flex box is, at once, a flex/grid item and the owner of a text line. Nothing&lt;br&gt;declares either classification, and nothing declares that both can hold on one node at once.">
+          <mxGeometry x="60" y="400" width="920" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="key" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=13;rounded=0;align=left;spacingLeft=10;" value="&lt;b&gt;Key (logical level) -- Current&lt;/b&gt;&lt;br&gt;solid box/arrow = a declared, checked classification; dashed = assumed by convention, never declared">
+          <mxGeometry x="60" y="520" width="920" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="identity" target="node" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.1;entryY=0;" value="classifies, exhaustively">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="parentrel" target="node" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="classifies, only by assumption">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="linerel" target="node" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.9;entryY=0;" value="classifies, only by assumption">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

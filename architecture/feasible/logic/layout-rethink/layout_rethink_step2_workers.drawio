@@ -1,0 +1,43 @@
+<mxfile host="Electron">
+  <diagram id="layout-rethink-step2" name="Layout rethink -- Step 2: LayoutWorker types">
+    <mxGraphModel grid="1" page="1" pageWidth="1000" pageHeight="760" background="#FFFFFF">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="identity" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Identity&lt;/b&gt;&lt;br&gt;a declared classification&lt;br&gt;exhaustive: box, text run,&lt;br&gt;plain text, line break, list marker">
+          <mxGeometry x="60" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="parentrel" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Parent-relation&lt;/b&gt;&lt;br&gt;a declared classification&lt;br&gt;ordinary node, flex/grid item,&lt;br&gt;or not applicable">
+          <mxGeometry x="380" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="linerel" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Text-line-relation&lt;/b&gt;&lt;br&gt;a declared classification&lt;br&gt;none, owns a text line,&lt;br&gt;or is a text line's content">
+          <mxGeometry x="700" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="behavior" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Behavior&lt;/b&gt;&lt;br&gt;one of 8 reachable -- declared&lt;br&gt;on LayoutNode since Step 1">
+          <mxGeometry x="370" y="260" width="260" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="worker" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;LayoutWorker&lt;/b&gt;&lt;br&gt;one of 8 fixed prototypes,&lt;br&gt;selected by its Behavior">
+          <mxGeometry x="370" y="430" width="260" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=13;rounded=0;align=left;spacingLeft=10;" value="&lt;b&gt;Step 2&lt;/b&gt;&lt;br&gt;Not object-oriented: LayoutWorker carries dispatch, the way a vtable would -- but there are&lt;br&gt;exactly 8 of them, fixed, chosen by looking up Behavior. No instances, no inheritance, no type hierarchy to walk.">
+          <mxGeometry x="60" y="570" width="920" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="key" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=13;rounded=0;align=left;spacingLeft=10;" value="&lt;b&gt;Key (logical level) -- Step 2: eight LayoutWorker types&lt;/b&gt;&lt;br&gt;box = a classification or the structure it determines; arrow = contributes to / identifies">
+          <mxGeometry x="60" y="680" width="920" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="identity" target="behavior" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.1;entryY=0;" value="part of">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="parentrel" target="behavior" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="part of">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="linerel" target="behavior" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.9;entryY=0;" value="part of">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" parent="1" edge="1" source="behavior" target="worker" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="identifies">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

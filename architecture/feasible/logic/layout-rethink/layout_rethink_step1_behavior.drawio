@@ -1,0 +1,43 @@
+<mxfile host="Electron">
+  <diagram id="layout-rethink-step1" name="Layout rethink -- Step 1: Behavior on LayoutNode">
+    <mxGraphModel grid="1" page="1" pageWidth="1000" pageHeight="760" background="#FFFFFF">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="identity" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Identity&lt;/b&gt;&lt;br&gt;a declared classification&lt;br&gt;exhaustive: box, text run,&lt;br&gt;plain text, line break, list marker">
+          <mxGeometry x="60" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="parentrel" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Parent-relation&lt;/b&gt;&lt;br&gt;a declared classification, too&lt;br&gt;ordinary node, flex/grid item,&lt;br&gt;or not applicable">
+          <mxGeometry x="380" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="linerel" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Text-line-relation&lt;/b&gt;&lt;br&gt;a declared classification, too&lt;br&gt;none, owns a text line,&lt;br&gt;or is a text line's content">
+          <mxGeometry x="700" y="60" width="280" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="behavior" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;Behavior&lt;/b&gt;&lt;br&gt;one of 8 reachable --&lt;br&gt;the triple (identity, parent-relation, text-line-relation)">
+          <mxGeometry x="370" y="260" width="260" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="node" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=14;rounded=0;" value="&lt;b&gt;LayoutNode&lt;/b&gt;&lt;br&gt;unchanged shape --&lt;br&gt;gains one declared field: Behavior">
+          <mxGeometry x="370" y="430" width="260" height="100" as="geometry"/>
+        </mxCell>
+        <mxCell id="note" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=13;rounded=0;align=left;spacingLeft=10;" value="&lt;b&gt;Step 1&lt;/b&gt;&lt;br&gt;The logical error Current records is closed: parent-relation and text-line-relation are now declared,&lt;br&gt;exhaustive, and checked, the same way identity already is, and their independence (a node can&lt;br&gt;carry one value from each at once) is represented, not lost. LayoutNode's shape is unchanged.">
+          <mxGeometry x="60" y="570" width="920" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="key" parent="1" vertex="1" style="whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontColor=#000000;fontSize=13;rounded=0;align=left;spacingLeft=10;" value="&lt;b&gt;Key (logical level) -- Step 1: Behavior declared on LayoutNode&lt;/b&gt;&lt;br&gt;box = a classification or the structure it determines; arrow = contributes to / declared on">
+          <mxGeometry x="60" y="680" width="920" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="e1" parent="1" edge="1" source="identity" target="behavior" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.1;entryY=0;" value="part of">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e2" parent="1" edge="1" source="parentrel" target="behavior" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="part of">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e3" parent="1" edge="1" source="linerel" target="behavior" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.9;entryY=0;" value="part of">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e4" parent="1" edge="1" source="behavior" target="node" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#000000;fontColor=#000000;fontSize=12;endArrow=classic;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" value="declared on">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
