@@ -51,7 +51,7 @@ void free_page(tab_t *tab)
    allocator the text originally came from (fetchUrlSync's result, used below, is
    DBJ_MALLOC'd: a different allocator that must not reach dom_free's plain free()).
    Does nothing (and succeeds) if text is nullptr, e.g. a failed fetch. */
-static bool attachTextChild(dom_node *parent, const char *text)
+[[nodiscard]] static bool attach_text_child(dom_node *parent, const char *text)
 {
     if (!text)
         return true;
@@ -77,13 +77,13 @@ static bool attachTextChild(dom_node *parent, const char *text)
 
 /* <link rel=stylesheet>: fetches "href" synchronously and attaches the fetched CSS
    as a text child, same shape as a <style> tag's own parsed text child, so
-   applyStyles() below and serialize.c's reserialization can treat both alike.
+   apply_styles() below and serialize.c's reserialization can treat both alike.
    <style>: no fetch, just records a css_style_node pointing at the tag that dom_parse()
    already gave a text child to. Any other tag: not a stylesheet, nothing to do.
    Speculator never executes scripts, so unlike a scripting browser it does NOT skip
    a stylesheet found inside <noscript> -- that content is exactly what should apply.
    An "alternate" stylesheet is still skipped: it only applies if the user picks it. */
-static bool collectStylesheet(tab_t *tab, dom_node *tag, const atomic_bool *cancelled)
+[[nodiscard]] static bool collect_stylesheet(tab_t *tab, dom_node *tag, const atomic_bool *cancelled)
 {
     if (tag->element.html.enum_ == HTML_ELEMENT_LINK)
     {
@@ -107,19 +107,19 @@ static bool collectStylesheet(tab_t *tab, dom_node *tag, const atomic_bool *canc
                 ResolvedUrlPtrResult resolved = resolveURL(tab->src, hrefText);
                 if (DBJ_RESULT_IS_FATAL(resolved))
                 {
-                    DBJ_FATAL_LOG("Out of memory: collectStylesheet: resolveURL failed: %s", resolved.err.message);
+                    DBJ_FATAL_LOG("Out of memory: collect_stylesheet: resolveURL failed: %s", resolved.err.message);
                     exit(1);
                 }
                 if (DBJ_RESULT_IS_OK(resolved))
                     url = resolved.ok.my_value;
                 else
-                    DBJ_WARN_LOG("collectStylesheet: resolveURL failed: %s", resolved.err.message);
+                    DBJ_WARN_LOG("collect_stylesheet: resolveURL failed: %s", resolved.err.message);
             }
         }
 
         char *fetched = url ? fetchUrlSync(url, cancelled) : nullptr;
         defer { DBJ_FREE(fetched); }
-        if (!attachTextChild(tag, fetched))
+        if (!attach_text_child(tag, fetched))
             return false;
     }
     else if (tag->element.html.enum_ != HTML_ELEMENT_STYLE)
@@ -146,7 +146,7 @@ static bool collectStylesheet(tab_t *tab, dom_node *tag, const atomic_bool *canc
    holds dbj_ttf_lock(). A title in a script the bundled Poppins font doesn't
    cover (Cyrillic, CJK, ...) would otherwise render as tofu boxes in the tab
    strip -- real browsers fall back to a system font for exactly this case. */
-static bool fontCoversText(TTF_Font *font, const char *text)
+[[nodiscard]] static bool font_covers_text(TTF_Font *font, const char *text)
 {
     const unsigned char *scan = (const unsigned char *)text;
     while (*scan)
@@ -176,7 +176,7 @@ static bool fontCoversText(TTF_Font *font, const char *text)
     return true;
 }
 
-static bool updateTitle(tab_t *tab, dom_node *titleTag)
+[[nodiscard]] static bool update_title(tab_t *tab, dom_node *titleTag)
 {
     if (!titleTag->first)
         return false;
@@ -197,7 +197,7 @@ static bool updateTitle(tab_t *tab, dom_node *titleTag)
     defer { dbj_ttf_lock(); TTF_CloseFont(font); dbj_ttf_unlock(); }
 
     dbj_ttf_lock();
-    bool covered = fontCoversText(font, text);
+    bool covered = font_covers_text(font, text);
     dbj_ttf_unlock();
 
     TTF_Font *fallback = nullptr;
@@ -229,11 +229,11 @@ static bool updateTitle(tab_t *tab, dom_node *titleTag)
    rendering the title -- tag by tag as it tokenized, since
    token and tree were built together. dom_parse() builds the whole tree in one
    strict pass with no such hook, so this is a second pass straight after,
-   visiting every element in the same document order collectStylesheet's
+   visiting every element in the same document order collect_stylesheet's
    css_style_node-prepending relied on. Exhaustive over html_element_enum, not a
    default: a new kind this should special-case, or shouldn't, is a build
    decision -Wswitch-enum catches, not a silent no-op. */
-static bool collectResources(tab_t *tab, dom_node *root, const atomic_bool *cancelled)
+[[nodiscard]] static bool collect_resources(tab_t *tab, dom_node *root, const atomic_bool *cancelled)
 {
     int depth = 0;
     for (dom_node *node = root; node; node = (dom_node *)dom_next(node, root, &depth))
@@ -247,7 +247,7 @@ static bool collectResources(tab_t *tab, dom_node *root, const atomic_bool *canc
         {
         case HTML_ELEMENT_LINK:
         case HTML_ELEMENT_STYLE:
-            if (!collectStylesheet(tab, node, cancelled))
+            if (!collect_stylesheet(tab, node, cancelled))
                 return false;
             break;
         case HTML_ELEMENT_IMG: /* arrives once the page is shown, src/browser/pictures.c */
@@ -255,7 +255,7 @@ static bool collectResources(tab_t *tab, dom_node *root, const atomic_bool *canc
                 node->element.html.img.pixelWidth = node->element.html.img.pixelHeight = picture_failed;
             break;
         case HTML_ELEMENT_TITLE:
-            if (!updateTitle(tab, node))
+            if (!update_title(tab, node))
                 return false;
             break;
         case HTML_ELEMENT_UNKNOWN:
@@ -317,7 +317,7 @@ static bool collectResources(tab_t *tab, dom_node *root, const atomic_bool *canc
 
 /* Overwrites every CSS comment with spaces, so nothing after this sees one.
    A comment mark inside a quoted string is text; a string ends at its line's end. */
-static void blankComments(char *css)
+static void blank_comments(char *css)
 {
     char quote = '\0';
     for (char *p = css; *p; p++)
@@ -342,25 +342,25 @@ static void blankComments(char *css)
 }
 
 /* True if the condition of an @media block changed. */
-static bool updateMedia(tab_t *tab)
+static bool update_media(tab_t *tab)
 {
     tab->fittedWidth = WINDOW_W;
     tab->fittedHeight = WINDOW_H;
     return css_media_update(tab->media, tab->fittedWidth, tab->fittedHeight - 2 * BORDER_HEIGHT);
 }
 
-static void matchStyles(tab_t *tab)
+static void match_styles(tab_t *tab)
 {
     if (!css_rules_match(tab->DOM, tab->CSOM))
     {
-        DBJ_FATAL_LOG("Out of memory: matchStyles: css_rules_match failed");
+        DBJ_FATAL_LOG("Out of memory: match_styles: css_rules_match failed");
         exit(1);
     }
     tab->fontCache.fontFaces = tab->fontFaces;
     parse_css(tab->DOM, &tab->fontCache);
 }
 
-static void applyStyles(tab_t *tab, const atomic_bool *cancelled)
+static void apply_styles(tab_t *tab, const atomic_bool *cancelled)
 {
     for (css_style_node *style = tab->stylenodes; style; style = style->next)
     {
@@ -377,7 +377,7 @@ static void applyStyles(tab_t *tab, const atomic_bool *cancelled)
             continue;
         memcpy(style->normalizedCSS, slice_ptr(text->text.content), len);
         style->normalizedCSS[len] = '\0';
-        blankComments(style->normalizedCSS);
+        blank_comments(style->normalizedCSS);
         for (char *p = style->normalizedCSS; *p; p++)
         {
             if (*p == '\n' || *p == '\r' || *p == '\t')
@@ -388,7 +388,7 @@ static void applyStyles(tab_t *tab, const atomic_bool *cancelled)
         css_rules_result parsed = css_rules_parse(len, style->normalizedCSS, media ? media->value : slice_make(0, ""));
         if (DBJ_RESULT_IS_FATAL(parsed))
         {
-            DBJ_FATAL_LOG("Out of memory: applyStyles: css_rules_parse failed: %s", parsed.err.message);
+            DBJ_FATAL_LOG("Out of memory: apply_styles: css_rules_parse failed: %s", parsed.err.message);
             exit(1);
         }
 
@@ -411,8 +411,8 @@ static void applyStyles(tab_t *tab, const atomic_bool *cancelled)
             tab->fontFaces = rules.fontFaces.first;
         }
     }
-    updateMedia(tab);
-    matchStyles(tab);
+    update_media(tab);
+    match_styles(tab);
 }
 
 /* css_styles and lays out tab's whole page again: for when something that changes a style
@@ -424,7 +424,7 @@ void restyle_page(tab_t *tab)
     free_layout(tab->layoutAllocations);
     tab->layoutAllocations = nullptr;
     dom_clear_styles(tab->DOM);
-    matchStyles(tab);
+    match_styles(tab);
     drop_stale_texts(tab->DOM);
     build_layout(tab);
 }
@@ -433,7 +433,7 @@ void fit_page(tab_t *tab)
 {
     if (tab->fittedWidth == WINDOW_W && tab->fittedHeight == WINDOW_H)
         return;
-    if (!updateMedia(tab))
+    if (!update_media(tab))
     {
         layout_page(tab);
         return;
@@ -462,7 +462,7 @@ void create_dom(char *source, tab_t *tab, const atomic_bool *cancelled)
 
     tab->DOM = result.ok.my_value;
 
-    if (!collectResources(tab, tab->DOM, cancelled))
+    if (!collect_resources(tab, tab->DOM, cancelled))
     {
         if (!cancelled || !atomic_load(cancelled))
             DBJ_ERR_LOG("create_dom: failed to collect resources");
@@ -470,7 +470,7 @@ void create_dom(char *source, tab_t *tab, const atomic_bool *cancelled)
         return;
     }
 
-    applyStyles(tab, cancelled);
+    apply_styles(tab, cancelled);
     if (!cancelled || !atomic_load(cancelled))
         build_layout(tab);
 }

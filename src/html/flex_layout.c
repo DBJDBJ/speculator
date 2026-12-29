@@ -19,13 +19,13 @@ double vertical_margins(const layout_node *item)
 static double grow(const layout_node *item)   { return item->tag ? item->tag->style.flexGrow : 0; }
 static double shrink(const layout_node *item) { return item->tag ? item->tag->style.flexShrink : 1; }
 
-static bool isAuto(const layout_node *item, css_length length)
+[[nodiscard]] static bool is_auto(const layout_node *item, css_length length)
 {
     return item->tag && css_length_is_auto(length);
 }
 
 /* The first item of the next line, or nullptr. */
-static layout_node *lineEnd(layout_node *item)
+[[nodiscard]] static layout_node *line_end(layout_node *item)
 {
     do
         item = item->next;
@@ -34,7 +34,7 @@ static layout_node *lineEnd(layout_node *item)
 }
 
 /* What to write as an item's width or height so that its whole box comes to size. */
-static css_length sizeForBox(const layout_node *item, double size, double insets)
+[[nodiscard]] static css_length size_for_box(const layout_node *item, double size, double insets)
 {
     if (!item->tag->style.borderBox)
         size -= insets;
@@ -43,7 +43,7 @@ static css_length sizeForBox(const layout_node *item, double size, double insets
 
 /* Lays out item at 0, 0; move_item() puts it in place. INFINITY for width makes it as wide
    as its content or its own style asks for, NAN for height as tall. */
-static void layoutItem(layout_node *item, double width, double height)
+static void layout_item(layout_node *item, double width, double height)
 {
     if (!item->tag)
     {
@@ -55,11 +55,11 @@ static void layoutItem(layout_node *item, double width, double height)
     css_styles saved = *style;
     if (isfinite(width))
     {
-        style->width = sizeForBox(item, width, box_inset(item, SIDE_LEFT) + box_inset(item, SIDE_RIGHT));
+        style->width = size_for_box(item, width, box_inset(item, SIDE_LEFT) + box_inset(item, SIDE_RIGHT));
         style->fitContent = 0;
     }
     if (isfinite(height))
-        style->height = sizeForBox(item, height, box_inset(item, SIDE_TOP) + box_inset(item, SIDE_BOTTOM));
+        style->height = size_for_box(item, height, box_inset(item, SIDE_TOP) + box_inset(item, SIDE_BOTTOM));
 
     double ignoredWidth = 0, ignoredHeight = 0;
     bfc_layout(item, 0, 0, &ignoredWidth, &ignoredHeight, isinf(width), true);
@@ -76,7 +76,7 @@ void measure_width(layout_node *item, double available)
                              has_percent(style->paddingleft) || has_percent(style->paddingright));
     if (!item->measured || (depends && item->measuredIn != available))
     {
-        layoutItem(item, INFINITY, NAN);
+        layout_item(item, INFINITY, NAN);
         item->measured = true;
         item->measuredIn = available;
         item->measuredWidth = item->layout.w;
@@ -100,7 +100,7 @@ void settle_item(layout_node *item, double width)
         item->layout.h = item->settledHeight;
         return;
     }
-    layoutItem(item, width, NAN);
+    layout_item(item, width, NAN);
     item->settled = true;
     item->settledWidth = width;
     item->settledHeight = item->layout.h;
@@ -109,7 +109,7 @@ void settle_item(layout_node *item, double width)
 void finish_item(layout_node *item)
 {
     if (item->outdated)
-        layoutItem(item, item->settledWidth, NAN);
+        layout_item(item, item->settledWidth, NAN);
     item->outdated = false;
 }
 
@@ -119,7 +119,7 @@ void stretch_item(layout_node *item, double height)
     display_inner inner = item->tag->style.displayInner;
     if (inner == DISPLAY_INNER_FLEX || inner == DISPLAY_INNER_GRID || height < item->layout.h)
     {
-        layoutItem(item, item->layout.w, height);
+        layout_item(item, item->layout.w, height);
         item->outdated = false;
         return;
     }
@@ -138,7 +138,7 @@ void move_item(layout_node *item, double x, double y)
 }
 
 /* flex-basis, as the size of the whole box. False when the content decides. */
-static bool basisSize(const layout_node *item, double available, double insets, double *size)
+[[nodiscard]] static bool basis_size(const layout_node *item, double available, double insets, double *size)
 {
     if (!item->tag || !css_length_has_numeric_value(item->tag->style.flexBasis))
         return false;
@@ -149,10 +149,10 @@ static bool basisSize(const layout_node *item, double available, double insets, 
 }
 
 /* An item's width before spare space is shared out. It has been measured already. */
-static double baseWidth(const layout_node *item, double available)
+[[nodiscard]] static double base_width(const layout_node *item, double available)
 {
     double size;
-    if (basisSize(item, available, item->tag ? box_inset(item, SIDE_LEFT) + box_inset(item, SIDE_RIGHT) : 0, &size))
+    if (basis_size(item, available, item->tag ? box_inset(item, SIDE_LEFT) + box_inset(item, SIDE_RIGHT) : 0, &size))
         return box_clamp_width(item, size);
     return item->layout.w;
 }
@@ -168,26 +168,26 @@ static double baseWidth(const layout_node *item, double available)
    only means such text does not shrink as far as it correctly could -- never that it
    is crushed, the bug this exists to stop. The narrower, spec-exact figure needs a
    dedicated min-content pass through the layout tree, deferred to the C23 refactor. */
-static double shrinkFloor(const layout_node *item)
+[[nodiscard]] static double shrink_floor(const layout_node *item)
 {
     return item->tag ? item->measuredWidth : 0;
 }
 
 /* The same for its height, which is never less than its content takes. */
-static double baseHeight(const layout_node *root, const layout_node *item)
+[[nodiscard]] static double base_height(const layout_node *root, const layout_node *item)
 {
     double available, size;
     bool known = box_height(root, &available);
     if (!item->tag || (item->tag->style.flexBasis.unit == CSS_PERCENT && !known))
         return item->layout.h;
     available = known ? available - box_inset(root, SIDE_TOP) - box_inset(root, SIDE_BOTTOM) : 0;
-    if (!basisSize(item, available, box_inset(item, SIDE_TOP) + box_inset(item, SIDE_BOTTOM), &size))
+    if (!basis_size(item, available, box_inset(item, SIDE_TOP) + box_inset(item, SIDE_BOTTOM), &size))
         return item->layout.h;
-    return isAuto(item, item->tag->style.height) ? fmax(size, item->layout.h) : size;
+    return is_auto(item, item->tag->style.height) ? fmax(size, item->layout.h) : size;
 }
 
 /* What an item of this size becomes when spare space, or a shortage below 0, is shared. */
-static double flexedSize(const layout_node *item, double size, double spare, double grows, double shrinks)
+[[nodiscard]] static double flexed_size(const layout_node *item, double size, double spare, double grows, double shrinks)
 {
     if (spare > 0 && grows > 0)
         return size + spare * grow(item) / fmax(grows, 1);
@@ -242,25 +242,25 @@ double align_offset(align_items align, double spare, bool autoBefore, bool autoA
 }
 
 /* Gives the items from first up to end their final widths. */
-static void flexLine(layout_node *first, const layout_node *end, double available, double gap)
+static void flex_line(layout_node *first, const layout_node *end, double available, double gap)
 {
     double used = -gap, grows = 0, shrinks = 0;
     for (const layout_node *item = first; item != end; item = item->next)
     {
-        double width = baseWidth(item, available);
+        double width = base_width(item, available);
         used += gap + width + horizontal_margins(item);
         grows += grow(item);
         shrinks += shrink(item) * width;
     }
     for (layout_node *item = first; item != end; item = item->next)
     {
-        double size = flexedSize(item, baseWidth(item, available), available - used, grows, shrinks);
-        settle_item(item, fmax(size, shrinkFloor(item)));
+        double size = flexed_size(item, base_width(item, available), available - used, grows, shrinks);
+        settle_item(item, fmax(size, shrink_floor(item)));
     }
 }
 
 /* Places the items from first up to end side by side. They share a line this tall. */
-static void placeLine(const layout_node *root, layout_node *first, const layout_node *end, double y, double height)
+static void place_line(const layout_node *root, layout_node *first, const layout_node *end, double y, double height)
 {
     double gap = BOXPX(root, columnGap), used = -gap, between;
     int items = 0, autos = 0;
@@ -297,7 +297,7 @@ static void placeLine(const layout_node *root, layout_node *first, const layout_
     }
 }
 
-static double lineHeight(const layout_node *first, const layout_node *end)
+[[nodiscard]] static double line_height(const layout_node *first, const layout_node *end)
 {
     double height = 0;
     for (const layout_node *item = first; item != end; item = item->next)
@@ -305,7 +305,7 @@ static double lineHeight(const layout_node *first, const layout_node *end)
     return height;
 }
 
-static double layoutFlexRow(layout_node *root, bool intrinsicWidth)
+[[nodiscard]] static double layout_flex_row(layout_node *root, bool intrinsicWidth)
 {
     double gap = BOXPX(root, columnGap), total = -gap;
     for (layout_node *item = root->child; item; item = item->next)
@@ -323,7 +323,7 @@ static double layoutFlexRow(layout_node *root, bool intrinsicWidth)
     int lines = 0;
     for (layout_node *item = root->child; item; item = item->next)
     {
-        double width = baseWidth(item, available) + horizontal_margins(item);
+        double width = base_width(item, available) + horizontal_margins(item);
         item->startsLine = !lines || (root->tag->style.flexWrap && used + gap + width > available + 0.01);
         used = item->startsLine ? width : used + gap + width;
         lines += item->startsLine;
@@ -332,9 +332,9 @@ static double layoutFlexRow(layout_node *root, bool intrinsicWidth)
     double rowGap = BOXPX(root, rowGap), height = lines ? rowGap * (lines - 1) : 0;
     for (layout_node *first = root->child, *end; first; first = end)
     {
-        end = lineEnd(first);
-        flexLine(first, end, available, gap);
-        height += lineHeight(first, end);
+        end = line_end(first);
+        flex_line(first, end, available, gap);
+        height += line_height(first, end);
     }
 
     /* A flex box taller than its lines makes each of them taller. */
@@ -342,15 +342,15 @@ static double layoutFlexRow(layout_node *root, bool intrinsicWidth)
     double y = root->layout.y + box_inset(root, SIDE_TOP);
     for (layout_node *first = root->child, *end; first; first = end)
     {
-        end = lineEnd(first);
-        double tall = lineHeight(first, end) + extra;
-        placeLine(root, first, end, y, tall);
+        end = line_end(first);
+        double tall = line_height(first, end) + extra;
+        place_line(root, first, end, y, tall);
         y += tall + rowGap;
     }
     return height;
 }
 
-static double layoutFlexColumn(layout_node *root, bool intrinsicWidth)
+[[nodiscard]] static double layout_flex_column(layout_node *root, bool intrinsicWidth)
 {
     double insets = box_inset(root, SIDE_LEFT) + box_inset(root, SIDE_RIGHT);
     if (intrinsicWidth)
@@ -378,11 +378,11 @@ static double layoutFlexColumn(layout_node *root, bool intrinsicWidth)
         measure_width(item, available);
         settle_item(item, stretched || (!ownWidth && item->layout.w > room) ? room : item->layout.w);
 
-        double size = baseHeight(root, item);
+        double size = base_height(root, item);
         height += gap + size + vertical_margins(item);
         grows += grow(item);
         /* content does not shrink; only a height the style asks for does */
-        shrinks += isAuto(item, style ? style->height : (css_length){}) || !style ? 0 : shrink(item) * size;
+        shrinks += is_auto(item, style ? style->height : (css_length){}) || !style ? 0 : shrink(item) * size;
         items++;
         if (style)
             autos += css_length_is_auto(style->margintop) + css_length_is_auto(style->marginbottom);
@@ -393,12 +393,12 @@ static double layoutFlexColumn(layout_node *root, bool intrinsicWidth)
     double spare = box_content_height(root, height) - height, used = -gap;
     for (layout_node *item = root->child; item; item = item->next)
     {
-        double size = baseHeight(root, item);
+        double size = base_height(root, item);
         bool rigid = spare < 0 && (!item->tag || css_length_is_auto(item->tag->style.height));
-        double flexed = rigid ? size : flexedSize(item, size, spare, grows, shrinks);
+        double flexed = rigid ? size : flexed_size(item, size, spare, grows, shrinks);
         if (item->tag && fabs(flexed - item->layout.h) > 0.01)
         {
-            layoutItem(item, item->layout.w, flexed);
+            layout_item(item, item->layout.w, flexed);
             item->outdated = false;
         }
         finish_item(item);
@@ -428,6 +428,6 @@ static double layoutFlexColumn(layout_node *root, bool intrinsicWidth)
 
 double flex_layout(layout_node *root, bool fitContent)
 {
-    return root->tag->style.flexDirection ? layoutFlexColumn(root, fitContent)
-                                          : layoutFlexRow(root, fitContent);
+    return root->tag->style.flexDirection ? layout_flex_column(root, fitContent)
+                                          : layout_flex_row(root, fitContent);
 }

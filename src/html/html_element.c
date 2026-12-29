@@ -2,13 +2,13 @@
 
 #include <strings.h> /* strcasecmp */
 
-typedef struct HtmlElementNameEnum
+typedef struct html_element_name_enum
 {
     HtmlTagName     name;
     html_element_enum enum_;
-} HtmlElementNameEnum;
+} html_element_name_enum;
 
-static const HtmlElementNameEnum htmlElementNames[] = {
+static const html_element_name_enum html_element_names[] = {
     {HTML_TAG_NAME_LITERAL("a"), HTML_ELEMENT_A},
     {HTML_TAG_NAME_LITERAL("head"), HTML_ELEMENT_HEAD},
     {HTML_TAG_NAME_LITERAL("style"), HTML_ELEMENT_STYLE},
@@ -65,7 +65,7 @@ static const HtmlElementNameEnum htmlElementNames[] = {
     {HTML_TAG_NAME_LITERAL("param"), HTML_ELEMENT_PARAM},
 };
 
-constexpr static size_t HTML_ELEMENT_NAMES_SIZE = sizeof(htmlElementNames) / sizeof(htmlElementNames[0]); 
+constexpr static size_t HTML_ELEMENT_NAMES_SIZE = sizeof(html_element_names) / sizeof(html_element_names[0]);
 
 static_assert( HTML_ELEMENT_NAMES_SIZE > 1) ;
 
@@ -75,8 +75,8 @@ html_element_result html_element_from_name(const char *name)
         return DBJ_RESULT_ERR(HtmlElement, DBJ_ERR_USER, __func__, "name is NULL");
 
     for (size_t idx = 0; idx < HTML_ELEMENT_NAMES_SIZE ; ++idx)
-        if (!strcasecmp(name, DBJ_CSTR(htmlElementNames[idx].name)))
-            return DBJ_RESULT_OK(HtmlElement, (html_element){.enum_ = htmlElementNames[idx].enum_});
+        if (!strcasecmp(name, DBJ_CSTR(html_element_names[idx].name)))
+            return DBJ_RESULT_OK(HtmlElement, (html_element){.enum_ = html_element_names[idx].enum_});
 
     return DBJ_RESULT_OK(HtmlElement, (html_element){.enum_ = HTML_ELEMENT_UNKNOWN});
 }

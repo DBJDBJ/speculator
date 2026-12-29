@@ -321,7 +321,7 @@ void parse_style(dom_node *tag, css_font_cache *fontCache)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
-    /* What these do not say about their size, layout knows: see naturalSize() in
+    /* What these do not say about their size, layout knows: see natural_size() in
        src/html/layout.c. */
     case HTML_ELEMENT_IMG:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;

@@ -8,12 +8,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-static layout_node *appendLayoutNode(tab_t *tab, layout_node *parent, layout_type type, dom_node *tag)
+static layout_node *append_layout_node(tab_t *tab, layout_node *parent, layout_type type, dom_node *tag)
 {
     layout_node *node = DBJ_CALLOC(1, sizeof(*node));
     if (!node)
     {
-        DBJ_FATAL_LOG("Out of memory: appendLayoutNode");
+        DBJ_FATAL_LOG("Out of memory: append_layout_node");
         exit(1);
     }
     node->nextAllocation = tab->layoutAllocations;
@@ -33,7 +33,7 @@ static layout_node *appendLayoutNode(tab_t *tab, layout_node *parent, layout_typ
 }
 
 /* Elements drawn from something other than their children. */
-static bool isReplaced(const dom_node *tag)
+[[nodiscard]] static bool is_replaced(const dom_node *tag)
 {
     html_element_enum kind = tag->element.html.enum_;
     return kind == HTML_ELEMENT_IMG || kind == HTML_ELEMENT_SVG || kind == HTML_ELEMENT_CANVAS ||
@@ -41,7 +41,7 @@ static bool isReplaced(const dom_node *tag)
            kind == HTML_ELEMENT_SELECT;
 }
 
-static bool isWhiteSpace(dbj_str_slice text)
+[[nodiscard]] static bool is_white_space(dbj_str_slice text)
 {
     return !slice_len(slice_next_word(&text));
 }
@@ -51,13 +51,13 @@ bool is_open(const dom_node *tag)
     return (dom_attr_find(tag->element.attrs, "open") != nullptr) != tag->element.html.details.toggled;
 }
 
-static bool isDetails(const dom_node *tag)
+[[nodiscard]] static bool is_details(const dom_node *tag)
 {
     return tag && tag->element.html.enum_ == HTML_ELEMENT_DETAILS;
 }
 
 /* The one child of details that shows when it is closed; nullptr if there is none. */
-static const dom_node *summaryOf(const dom_node *details)
+[[nodiscard]] static const dom_node *summary_of(const dom_node *details)
 {
     const dom_node *tag = details->first;
     while (tag && (tag->kind != DOM_ELEMENT || tag->element.html.enum_ != HTML_ELEMENT_SUMMARY))
@@ -67,12 +67,12 @@ static const dom_node *summaryOf(const dom_node *details)
 
 dom_node *details_of(const dom_node *tag)
 {
-    return isDetails(tag->parent) && summaryOf(tag->parent) == tag ? tag->parent : nullptr;
+    return is_details(tag->parent) && summary_of(tag->parent) == tag ? tag->parent : nullptr;
 }
 
 /* These leave the space to the others. Placing them where they say comes later, so until
    then the ones that can be seen are laid out as if they were not positioned. */
-static bool takesNoSpace(const dom_node *tag)
+[[nodiscard]] static bool takes_no_space(const dom_node *tag)
 {
     return tag->style.position == POSITION_ABSOLUTE || tag->style.position == POSITION_FIXED;
 }
@@ -81,17 +81,17 @@ static bool takesNoSpace(const dom_node *tag)
    nullptr when the next inline thing starts a new one. An inline element gets no node of
    its own: its content goes straight into the run, and finds its style and its link
    through the DOM. */
-static void addContent(tab_t *tab, const dom_node *parent, layout_node *box, layout_node **run)
+static void add_content(tab_t *tab, const dom_node *parent, layout_node *box, layout_node **run)
 {
     bool ofItems = parent == box->tag && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
                                           box->tag->style.displayInner == DISPLAY_INNER_GRID);
-    bool closed = isDetails(parent) && !is_open(parent);
-    const dom_node *summary = closed ? summaryOf(parent) : nullptr;
+    bool closed = is_details(parent) && !is_open(parent);
+    const dom_node *summary = closed ? summary_of(parent) : nullptr;
 
     if (parent == box->tag && parent->style.marker && details_of(parent))
     {
-        *run = appendLayoutNode(tab, box, LAYOUT_RUN, nullptr);
-        appendLayoutNode(tab, *run, LAYOUT_MARKER, box->tag);
+        *run = append_layout_node(tab, box, LAYOUT_RUN, nullptr);
+        append_layout_node(tab, *run, LAYOUT_MARKER, box->tag);
     }
 
     for (dom_node *tag = parent->first; tag; tag = tag->next)
@@ -102,11 +102,11 @@ static void addContent(tab_t *tab, const dom_node *parent, layout_node *box, lay
         bool ownBox = false, inLine = true;
         if (tag->kind == DOM_TEXT)
         {
-            if (!*run && isWhiteSpace(tag->text.content))
+            if (!*run && is_white_space(tag->text.content))
                 continue;
             type = LAYOUT_TEXT;
         }
-        else if (tag->style.displayOuter == DISPLAY_OUTER_NONE || (takesNoSpace(tag) && tag->style.hidden))
+        else if (tag->style.displayOuter == DISPLAY_OUTER_NONE || (takes_no_space(tag) && tag->style.hidden))
             continue;
         else if (tag->element.html.enum_ == HTML_ELEMENT_BR)
             type = LAYOUT_BREAK;
@@ -114,24 +114,24 @@ static void addContent(tab_t *tab, const dom_node *parent, layout_node *box, lay
         {
             /* every element directly in a flex or grid box is laid out as a block */
             inLine = tag->style.displayOuter == DISPLAY_OUTER_INLINE && !ofItems;
-            ownBox = !inLine || isReplaced(tag) || tag->style.displayInner != DISPLAY_INNER_FLOW;
+            ownBox = !inLine || is_replaced(tag) || tag->style.displayInner != DISPLAY_INNER_FLOW;
         }
 
         if (!inLine)
             *run = nullptr;
         else if (!*run)
-            *run = appendLayoutNode(tab, box, LAYOUT_RUN, nullptr);
+            *run = append_layout_node(tab, box, LAYOUT_RUN, nullptr);
 
         if (type == LAYOUT_BOX && !ownBox)
         {
-            addContent(tab, tag, box, run);
+            add_content(tab, tag, box, run);
             continue;
         }
-        layout_node *node = appendLayoutNode(tab, inLine ? *run : box, type, tag);
-        if (ownBox && !isReplaced(tag))
+        layout_node *node = append_layout_node(tab, inLine ? *run : box, type, tag);
+        if (ownBox && !is_replaced(tag))
         {
             layout_node *inner = nullptr;
-            addContent(tab, tag, node, &inner);
+            add_content(tab, tag, node, &inner);
         }
     }
 }
@@ -153,8 +153,8 @@ void build_layout(tab_t *tab)
     if (tab->DOM && tab->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
     {
         layout_node *run = nullptr;
-        tab->LAYOUT = appendLayoutNode(tab, nullptr, LAYOUT_BOX, tab->DOM);
-        addContent(tab, tab->DOM, tab->LAYOUT, &run);
+        tab->LAYOUT = append_layout_node(tab, nullptr, LAYOUT_BOX, tab->DOM);
+        add_content(tab, tab->DOM, tab->LAYOUT, &run);
     }
     layout_page(tab);
 }

@@ -48,7 +48,7 @@ enum : unsigned short { DOM_ERR_PARSE = DBJ_ERR_USER };
 /* One tag per distinct condition dom_parse() can meet -- the full list, and which of
    these actually abort the parse (HTML_ERR_NO_ROOT, HTML_ERR_OUT_OF_MEMORY only) versus
    which recover in place, is the table in malformed_html.md's "Per-error handling". */
-typedef enum
+typedef enum : unsigned char
 {
     HTML_ERR_NONE = 0,
     HTML_ERR_NAME_EXPECTED,
@@ -70,14 +70,14 @@ typedef enum
     HTML_ERR_ELEMENT_UNCLOSED,
     HTML_ERR_NO_ROOT,
     HTML_ERR_OUT_OF_MEMORY,
-} HtmlParseError;
+} html_parse_error;
 
 /* No default case: -Wswitch-enum catches a tag added here without a message added
    below, the same discipline this repo's core principles ask for everywhere else. */
-static const char *errorMessage(HtmlParseError error)
+[[nodiscard]] static const char *error_message(html_parse_error error)
 {
     /* Assigned in the switch below, returned once after it -- same shape as
-       openPageFont()'s switch in src/html/inline_layout.c, so -Wreturn-type does not
+       open_page_font()'s switch in src/html/inline_layout.c, so -Wreturn-type does not
        need a default case added to this exhaustive switch to see every path return. */
     const char *message = "";
     switch (error)
@@ -114,9 +114,9 @@ typedef struct { const char *ptr; size_t len; } view;
 static view          to_view(dbj_str_slice s) { return (view){ slice_ptr(s), slice_len(s) }; }
 static dbj_str_slice to_slice(view v)         { return slice_make(v.len, v.ptr); }
 
-typedef struct { const char *beg, *cur, *end; HtmlParseError error; } parser;
+typedef struct { const char *beg, *cur, *end; html_parse_error error; } parser;
 
-static size_t lineAt(const parser *p)
+[[nodiscard]] static size_t line_at(const parser *p)
 {
     size_t line = 1;
     for (const char *at = p->beg; at < p->cur; ++at) line += *at == '\n';
@@ -125,7 +125,7 @@ static size_t lineAt(const parser *p)
 
 /* The first real failure wins: a parse that reaches HTML_ERR_NO_ROOT or
    HTML_ERR_OUT_OF_MEMORY stays failed even if one happened first. */
-static bool fail(parser *p, HtmlParseError error)
+static bool fail(parser *p, html_parse_error error)
 {
     if (!p->error) p->error = error;
     return false;
@@ -134,9 +134,9 @@ static bool fail(parser *p, HtmlParseError error)
 /* Every recovery calls this instead of fail(): p->error stays HTML_ERR_NONE (the parse
    is not failing), but the decision is still visible, in speculator.log, named by the
    same tag malformed_html.md's table uses -- never a silent patch. */
-static void recover(const parser *p, HtmlParseError error)
+static void recover(const parser *p, html_parse_error error)
 {
-    DBJ_WARN_LOG("recovered from malformed HTML, line %zu: %s", lineAt(p), errorMessage(error));
+    DBJ_WARN_LOG("recovered from malformed HTML, line %zu: %s", line_at(p), error_message(error));
 }
 
 static bool view_eq(view a, view b)
@@ -624,7 +624,7 @@ dom_result dom_parse(size_t len, const char src[static len])
 
     dom_free(root);
     char msg[96];
-    snprintf(msg, sizeof msg, "line %zu: %s", lineAt(&p), errorMessage(p.error));
+    snprintf(msg, sizeof msg, "line %zu: %s", line_at(&p), error_message(p.error));
     const char *msg_text = msg;    /* decayed to a pointer: msg_ ? msg_ : "" in the macro below then tests a value, not an array address */
 
     dom_result result;

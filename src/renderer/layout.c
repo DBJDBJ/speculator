@@ -114,7 +114,7 @@ static const dom_node *underlineAround(const layout_node *node)
 static void renderUnderlines(const line_node *line, const tab_t *tab)
 {
     /* From the font files, as parts of the font size. FONT_SYSTEM and FONT_FACE borrow
-       Poppins' own numbers as a placeholder, same reasoning as textExtent() in
+       Poppins' own numbers as a placeholder, same reasoning as text_extent() in
        html/inline_layout.c. */
     static const struct { double offset, thickness; } metrics[] = {
         [FONT_POPPINS] = {0.075, 0.05},

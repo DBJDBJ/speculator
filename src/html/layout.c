@@ -7,12 +7,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-static double tagFontSizePx(const dom_node *tag)
+static double tag_font_size_px(const dom_node *tag)
 {
     if (!tag)
         return 16;
 
-    double parentFontSize = tagFontSizePx(tag->parent);
+    double parentFontSize = tag_font_size_px(tag->parent);
     css_length size = tag->style.fontsize;
     if (css_length_is_auto(size))
         return parentFontSize;
@@ -26,17 +26,17 @@ double tag_length_px(const dom_node *tag, css_length length, const char *propert
     if (!tag)
         return 0;
 
-    double parentFontSize = tagFontSizePx(tag->parent);
+    double parentFontSize = tag_font_size_px(tag->parent);
     double basis = !strcmp(property, "fontsize") ? parentFontSize : WINDOW_W;
 
     /* em is this element's own font size, except where that is what is being set. */
-    double fontSize = !strcmp(property, "fontsize") ? parentFontSize : tagFontSizePx(tag);
+    double fontSize = !strcmp(property, "fontsize") ? parentFontSize : tag_font_size_px(tag);
     return css_length_to_pixels(length, basis, WINDOW_W, WINDOW_H, fontSize, 16);
 }
 
 double tag_length_of(const dom_node *tag, css_length length, double whole)
 {
-    return css_length_to_pixels(length, has_percent(length) ? whole : 0, WINDOW_W, WINDOW_H, tagFontSizePx(tag), 16);
+    return css_length_to_pixels(length, has_percent(length) ? whole : 0, WINDOW_W, WINDOW_H, tag_font_size_px(tag), 16);
 }
 
 bool css_length_has_numeric_value(css_length length)
@@ -64,7 +64,7 @@ bool css_length_has_numeric_value(css_length length)
 }
 
 /* The nearest box around node that stands for an element, not an anonymous wrapper. */
-static const layout_node *containingBox(const layout_node *node)
+[[nodiscard]] static const layout_node *containing_box(const layout_node *node)
 {
     const layout_node *box = node->parent;
     while (box && !box->tag)
@@ -79,9 +79,9 @@ double box_content_width(const layout_node *box)
     return width > 0 ? width : 0;
 }
 
-static double containingWidth(const layout_node *node)
+[[nodiscard]] static double containing_width(const layout_node *node)
 {
-    const layout_node *box = containingBox(node);
+    const layout_node *box = containing_box(node);
     if (box && box == node->parent && box->tag->style.displayInner == DISPLAY_INNER_GRID)
         return node->areaWidth;
     return box ? box_content_width(box) : WINDOW_W;
@@ -94,8 +94,8 @@ bool has_percent(css_length length)
 
 double box_length_px(const layout_node *node, css_length length)
 {
-    return css_length_to_pixels(length, has_percent(length) ? containingWidth(node) : 0,
-                             WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
+    return css_length_to_pixels(length, has_percent(length) ? containing_width(node) : 0,
+                             WINDOW_W, WINDOW_H, tag_font_size_px(node->tag), 16);
 }
 
 double border_px(const dom_node *tag, box_side side)
@@ -127,34 +127,34 @@ double box_inset(const layout_node *node, box_side side)
 }
 
 /* A width or height as written, to the size of the whole box. */
-static double wholeBox(const layout_node *node, double size, double insets)
+[[nodiscard]] static double whole_box(const layout_node *node, double size, double insets)
 {
     if (!node->tag->style.borderBox)
         return size + insets;
     return size > insets ? size : insets;
 }
 
-static double horizontalInsets(const layout_node *node)
+[[nodiscard]] static double horizontal_insets(const layout_node *node)
 {
     return box_inset(node, SIDE_LEFT) + box_inset(node, SIDE_RIGHT);
 }
 
-static double verticalInsets(const layout_node *node)
+[[nodiscard]] static double vertical_insets(const layout_node *node)
 {
     return box_inset(node, SIDE_TOP) + box_inset(node, SIDE_BOTTOM);
 }
 
 /* A percentage of a width that is still being measured counts as not set. */
-static bool widthIsKnown(const layout_node *node, css_length length)
+[[nodiscard]] static bool width_is_known(const layout_node *node, css_length length)
 {
-    return css_length_has_numeric_value(length) && (!has_percent(length) || containingWidth(node) > 0);
+    return css_length_has_numeric_value(length) && (!has_percent(length) || containing_width(node) > 0);
 }
 
 double box_clamp_width(const layout_node *node, double width)
 {
-    if (!widthIsKnown(node, node->tag->style.maxWidth))
+    if (!width_is_known(node, node->tag->style.maxWidth))
         return width;
-    double limit = wholeBox(node, BOXPX(node, maxWidth), horizontalInsets(node));
+    double limit = whole_box(node, BOXPX(node, maxWidth), horizontal_insets(node));
     return width < limit ? width : limit;
 }
 
@@ -166,20 +166,20 @@ bool box_height(const layout_node *node, double *height)
 
     /* A percentage needs a box around it whose own height does not depend on its content. */
     double basis = WINDOW_H;
-    const layout_node *box = containingBox(node);
+    const layout_node *box = containing_box(node);
     if (has_percent(length) && box)
     {
         if (!box_height(box, &basis))
             return false;
-        basis -= verticalInsets(box);
+        basis -= vertical_insets(box);
     }
-    double size = css_length_to_pixels(length, basis, WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
-    *height = wholeBox(node, size, verticalInsets(node));
+    double size = css_length_to_pixels(length, basis, WINDOW_W, WINDOW_H, tag_font_size_px(node->tag), 16);
+    *height = whole_box(node, size, vertical_insets(node));
     return true;
 }
 
 /* The number an attribute starts with, or fallback when there is none above 0. */
-static double numberAttr(const dom_node *tag, const char *name, double fallback)
+[[nodiscard]] static double number_attr(const dom_node *tag, const char *name, double fallback)
 {
     const dom_attr *attr = dom_attr_find(tag->element.attrs, name);
     char text[16] = {0};
@@ -190,7 +190,7 @@ static double numberAttr(const dom_node *tag, const char *name, double fallback)
 }
 
 /* Width divided by height of an svg's viewBox="left top width height"; 0 without one. */
-static double viewBoxRatio(const dom_node *tag)
+[[nodiscard]] static double view_box_ratio(const dom_node *tag)
 {
     const dom_attr *attr = dom_attr_find(tag->element.attrs, "viewBox");
     char text[64] = {0};
@@ -210,24 +210,24 @@ typedef struct
 {
     double width, height;
     double ratio; /* width / height, kept when CSS sets only one of them; 0 for none */
-} NaturalSize;
+} natural_size_t;
 
-static bool naturalSize(const dom_node *tag, NaturalSize *size)
+[[nodiscard]] static bool natural_size(const dom_node *tag, natural_size_t *size)
 {
     if (tag->kind != DOM_ELEMENT)
         return false;
-    *size = (NaturalSize){300, 150, 0}; /* what HTML gives to those that do not say */
+    *size = (natural_size_t){300, 150, 0}; /* what HTML gives to those that do not say */
     const html_element *html = &tag->element.html;
     if (html->enum_ == HTML_ELEMENT_IMG)
     {
         if (html->img.pixelWidth > 0 && html->img.pixelHeight > 0)
-            *size = (NaturalSize){html->img.pixelWidth, html->img.pixelHeight, 0};
+            *size = (natural_size_t){html->img.pixelWidth, html->img.pixelHeight, 0};
         else if (html->img.pixelWidth == 0 && dbj_config.render_images)
         {
             /* Not here yet: only room the page itself asks for. */
-            double width = numberAttr(tag, "width", 0), height = numberAttr(tag, "height", 0);
+            double width = number_attr(tag, "width", 0), height = number_attr(tag, "height", 0);
             bool known = width > 0 && height > 0;
-            *size = known ? (NaturalSize){width, height, width / height} : (NaturalSize){};
+            *size = known ? (natural_size_t){width, height, width / height} : (natural_size_t){};
             return true;
         }
         size->ratio = size->width / size->height;
@@ -235,8 +235,8 @@ static bool naturalSize(const dom_node *tag, NaturalSize *size)
     }
     if (html->enum_ == HTML_ELEMENT_SVG || html->enum_ == HTML_ELEMENT_CANVAS)
     {
-        double ratio = html->enum_ == HTML_ELEMENT_SVG ? viewBoxRatio(tag) : 0;
-        double width = numberAttr(tag, "width", 0), height = numberAttr(tag, "height", 0);
+        double ratio = html->enum_ == HTML_ELEMENT_SVG ? view_box_ratio(tag) : 0;
+        double width = number_attr(tag, "width", 0), height = number_attr(tag, "height", 0);
         size->width = width > 0 ? width : ratio > 0 && height > 0 ? height * ratio : 300;
         size->height = height > 0 ? height : ratio > 0 ? size->width / ratio : 150;
         size->ratio = ratio > 0 ? ratio : size->width / size->height;
@@ -247,18 +247,18 @@ static bool naturalSize(const dom_node *tag, NaturalSize *size)
 }
 
 /* The width this box has whatever its content and surroundings, before max-width. */
-static bool boxWidth(const layout_node *node, double *width)
+[[nodiscard]] static bool box_width(const layout_node *node, double *width)
 {
-    double insets = horizontalInsets(node);
+    double insets = horizontal_insets(node);
     double height;
-    NaturalSize natural;
+    natural_size_t natural;
 
-    if (!node->tag->style.fitContent && widthIsKnown(node, node->tag->style.width))
-        *width = wholeBox(node, BOXPX(node, width), insets);
-    else if (!naturalSize(node->tag, &natural))
+    if (!node->tag->style.fitContent && width_is_known(node, node->tag->style.width))
+        *width = whole_box(node, BOXPX(node, width), insets);
+    else if (!natural_size(node->tag, &natural))
         return false;
     else if (natural.ratio > 0 && box_height(node, &height))
-        *width = (height - verticalInsets(node)) * natural.ratio + insets;
+        *width = (height - vertical_insets(node)) * natural.ratio + insets;
     else
         *width = natural.width + insets;
     return true;
@@ -266,31 +266,31 @@ static bool boxWidth(const layout_node *node, double *width)
 
 bool box_has_natural_size(const layout_node *node)
 {
-    NaturalSize ignored;
-    return naturalSize(node->tag, &ignored);
+    natural_size_t ignored;
+    return natural_size(node->tag, &ignored);
 }
 
 bool box_has_own_width(const layout_node *node)
 {
     double ignored;
-    return boxWidth(node, &ignored);
+    return box_width(node, &ignored);
 }
 
-static double wholeHeight(const layout_node *node, double contentHeight)
+[[nodiscard]] static double whole_height(const layout_node *node, double contentHeight)
 {
     double height;
-    NaturalSize natural;
+    natural_size_t natural;
     if (!box_height(node, &height))
     {
-        height = verticalInsets(node);
-        if (naturalSize(node->tag, &natural))
+        height = vertical_insets(node);
+        if (natural_size(node->tag, &natural))
             height += natural.ratio > 0 ? box_content_width(node) / natural.ratio : natural.height;
         else
             height += contentHeight;
     }
     if (!has_percent(node->tag->style.minHeight))
     {
-        double least = wholeBox(node, BOXPX(node, minHeight), verticalInsets(node));
+        double least = whole_box(node, BOXPX(node, minHeight), vertical_insets(node));
         if (height < least)
             height = least;
     }
@@ -299,33 +299,33 @@ static double wholeHeight(const layout_node *node, double contentHeight)
 
 double box_content_height(const layout_node *node, double contentHeight)
 {
-    return wholeHeight(node, contentHeight) - verticalInsets(node);
+    return whole_height(node, contentHeight) - vertical_insets(node);
 }
 
-static bool isInLine(const layout_node *node)
+[[nodiscard]] static bool is_in_line(const layout_node *node)
 {
     return node->parent && node->parent->type == LAYOUT_RUN;
 }
 
 /* The left margin; auto ones share the space left over, which centres the box. Inside a
    flex or grid box or a line that space is not this box's to take. */
-static double leftMargin(const layout_node *node)
+[[nodiscard]] static double left_margin(const layout_node *node)
 {
     const css_styles *style = &node->tag->style;
-    const layout_node *box = containingBox(node);
-    if (!css_length_is_auto(style->marginleft) || isInLine(node) ||
+    const layout_node *box = containing_box(node);
+    if (!css_length_is_auto(style->marginleft) || is_in_line(node) ||
         (box && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
                  box->tag->style.displayInner == DISPLAY_INNER_GRID)))
         return BOXPX(node, marginleft);
 
-    double space = containingWidth(node) - node->layout.w - BOXPX(node, marginright);
+    double space = containing_width(node) - node->layout.w - BOXPX(node, marginright);
     if (space <= 0)
         return 0;
     return css_length_is_auto(style->marginright) ? space / 2 : space;
 }
 
 /* Returns the content's height. With fitContent this also sets node's width. */
-static double layoutContent(layout_node *node, bool fitContent)
+static double layout_content(layout_node *node, bool fitContent)
 {
     if (node->tag->style.displayInner == DISPLAY_INNER_FLEX)
         return flex_layout(node, fitContent);
@@ -336,18 +336,18 @@ static double layoutContent(layout_node *node, bool fitContent)
     bfc_layout(node->child, node->layout.x + box_inset(node, SIDE_LEFT),
               node->layout.y + box_inset(node, SIDE_TOP), &width, &height, fitContent, 0);
     if (fitContent)
-        node->layout.w = box_clamp_width(node, width + horizontalInsets(node));
+        node->layout.w = box_clamp_width(node, width + horizontal_insets(node));
     return height;
 }
 
 // borderBoxY is this box's final border-box top: the caller has already
 // resolved margin collapsing with whatever came before, so this box's own
 // margin-top is not added again here.
-static void layoutBlock(layout_node *node, double x, double borderBoxY, bool fitContent)
+static void layout_block(layout_node *node, double x, double borderBoxY, bool fitContent)
 {
     double width;
     bool fit = false;
-    if (boxWidth(node, &width))
+    if (box_width(node, &width))
         node->layout.w = box_clamp_width(node, width);
     else if (fitContent || node->tag->style.fitContent)
     {
@@ -356,37 +356,37 @@ static void layoutBlock(layout_node *node, double x, double borderBoxY, bool fit
     }
     else
     {
-        width = containingWidth(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
+        width = containing_width(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
         node->layout.w = box_clamp_width(node, width > 0 ? width : 0);
     }
 
-    node->layout.x = x + (fit ? BOXPX(node, marginleft) : leftMargin(node));
+    node->layout.x = x + (fit ? BOXPX(node, marginleft) : left_margin(node));
     node->layout.y = borderBoxY;
 
-    double contentHeight = layoutContent(node, fit);
+    double contentHeight = layout_content(node, fit);
     if (fit)
     {
         /* The width is known only now. Content that was measured wider than there is room
            for has to wrap, and content of a centred box has to move. */
-        bool limited = widthIsKnown(node, node->tag->style.maxWidth);
-        double room = containingWidth(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
-        if (isInLine(node) && room > 0 && node->layout.w > room)
+        bool limited = width_is_known(node, node->tag->style.maxWidth);
+        double room = containing_width(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
+        if (is_in_line(node) && room > 0 && node->layout.w > room)
         {
             node->layout.w = room;
             limited = true;
         }
-        double left = x + leftMargin(node);
+        double left = x + left_margin(node);
         if (left != node->layout.x || limited)
         {
             node->layout.x = left;
-            contentHeight = layoutContent(node, 0);
+            contentHeight = layout_content(node, 0);
         }
     }
 
-    node->layout.h = wholeHeight(node, contentHeight);
+    node->layout.h = whole_height(node, contentHeight);
 }
 
-static void setPixels(layout_rect *layout)
+static void set_pixels(layout_rect *layout)
 {
     layout->r.x = (int)lround(layout->x);
     layout->r.y = (int)lround(layout->y);
@@ -397,20 +397,20 @@ static void setPixels(layout_rect *layout)
 void set_box_height(layout_node *node, double height)
 {
     node->layout.h = height;
-    setPixels(&node->layout);
+    set_pixels(&node->layout);
 }
 
 void layout_inline_box(layout_node *node)
 {
-    layoutBlock(node, 0, 0, 1);
-    setPixels(&node->layout);
+    layout_block(node, 0, 0, 1);
+    set_pixels(&node->layout);
 }
 
 void move_layout(layout_node *node, double byX, double byY)
 {
     node->layout.x += byX;
     node->layout.y += byY;
-    setPixels(&node->layout);
+    set_pixels(&node->layout);
     for (line_node *line = node->lines; line; line = line->next)
     {
         line->baseline += byY;
@@ -432,7 +432,7 @@ void translate_boxes(layout_node *node)
         if (node->type != LAYOUT_BOX)
             continue;
         const css_styles *style = &node->tag->style;
-        double fontSize = tagFontSizePx(node->tag);
+        double fontSize = tag_font_size_px(node->tag);
         double byX = css_length_to_pixels(style->translateX, node->layout.w, WINDOW_W, WINDOW_H, fontSize, 16);
         double byY = css_length_to_pixels(style->translateY, node->layout.h, WINDOW_W, WINDOW_H, fontSize, 16);
         if (byX != 0 || byY != 0)
@@ -441,7 +441,7 @@ void translate_boxes(layout_node *node)
 }
 
 /* text-align is set on the element around the run. */
-static void applyTextAlign(layout_node *run)
+static void apply_text_align(layout_node *run)
 {
     double alignment = run->parent->tag->style.textalign.value;
     if (alignment <= 0)
@@ -468,7 +468,7 @@ void layout_run(layout_node *run, double x, double y, double available)
     run->layout.y = y;
     double widest = ifc_layout(run, available);
     run->layout.w = isinf(available) ? widest : available;
-    applyTextAlign(run);
+    apply_text_align(run);
 }
 
 void bfc_layout(layout_node *root, double x, double y, double *w, double *h, bool fitContent, bool onlyOne)
@@ -492,7 +492,7 @@ void bfc_layout(layout_node *root, double x, double y, double *w, double *h, boo
             double marginTop = BOXPX(node, margintop);
             double collapsedTop = marginTop > pendingMarginBottom ? marginTop : pendingMarginBottom;
 
-            layoutBlock(node, x, offY + collapsedTop, fitContent);
+            layout_block(node, x, offY + collapsedTop, fitContent);
 
             offY = node->layout.y + node->layout.h;
             pendingMarginBottom = BOXPX(node, marginbottom);
@@ -505,7 +505,7 @@ void bfc_layout(layout_node *root, double x, double y, double *w, double *h, boo
         }
         else
         {
-            layout_run(node, x, offY + pendingMarginBottom, fitContent ? INFINITY : containingWidth(node));
+            layout_run(node, x, offY + pendingMarginBottom, fitContent ? INFINITY : containing_width(node));
             pendingMarginBottom = 0;
 
             if (node->layout.w > *w)
@@ -516,7 +516,7 @@ void bfc_layout(layout_node *root, double x, double y, double *w, double *h, boo
             offY = node->layout.y + node->layout.h;
         }
 
-        setPixels(&node->layout);
+        set_pixels(&node->layout);
 
         if (onlyOne)
         {
