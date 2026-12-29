@@ -260,9 +260,9 @@ bool css_content_read(const char *value, char out[static cssValueSize])
 /* ---------- lengths and calc() ---------- */
 
 /* Reads a unit and moves past it. False, not moving, if there is none it knows. */
-static bool readUnit(const char **cur, CSSUnit *unit)
+static bool readUnit(const char **cur, css_unit *unit)
 {
-    static const struct { const char *name; CSSUnit unit; } units[] = {
+    static const struct { const char *name; css_unit unit; } units[] = {
         {"px", CSS_PX}, {"vw", CSS_VW}, {"vh", CSS_VH}, {"rem", CSS_REM},
         {"em", CSS_EM}, {"pt", CSS_PT}, {"%", CSS_PERCENT}};
     for (size_t i = 0; i < sizeof(units) / sizeof(*units); i++)
@@ -313,7 +313,7 @@ static css_calc added(css_calc one, css_calc two)
         .em = one.em + two.em, .rem = one.rem + two.rem};
 }
 
-static css_calc sumOf(double value, CSSUnit unit)
+static css_calc sumOf(double value, css_unit unit)
 {
     float amount = (float)value;
     switch (unit)
@@ -371,7 +371,7 @@ static bool readFactor(const char **cur, calc_term *out)
         return false;
     *cur = end;
 
-    CSSUnit unit;
+    css_unit unit;
     if (readUnit(cur, &unit))
         *out = (calc_term){.isNumber = false, .sum = sumOf(value, unit)};
     else
@@ -438,18 +438,18 @@ static bool readSum(const char **cur, calc_term *out)
     }
 }
 
-bool css_length_read(const char *value, CSSLength *out)
+bool css_length_read(const char *value, css_length *out)
 {
     skipSpace(&value);
 
-    static const struct { const char *name; CSSUnit unit; } keywords[] = {
+    static const struct { const char *name; css_unit unit; } keywords[] = {
         {"auto", CSS_AUTO}, {"fit-content", CSS_FIT_CONTENT},
         {"min-content", CSS_MIN_CONTENT}, {"max-content", CSS_MAX_CONTENT}};
     for (size_t i = 0; i < sizeof(keywords) / sizeof(*keywords); i++)
     {
         if (!strcasecmp(value, keywords[i].name))
         {
-            *out = makeCSSLength(0, keywords[i].unit);
+            *out = make_css_length(0, keywords[i].unit);
             return true;
         }
     }
@@ -461,8 +461,8 @@ bool css_length_read(const char *value, CSSLength *out)
         calc_term term;
         if (!readFactor(&value, &term))
             return false;
-        *out = term.isNumber ? makeCSSLength(term.number, CSS_PX)
-                             : (CSSLength){.unit = CSS_CALC, .calc = term.sum};
+        *out = term.isNumber ? make_css_length(term.number, CSS_PX)
+                             : (css_length){.unit = CSS_CALC, .calc = term.sum};
         return true;
     }
 
@@ -470,12 +470,12 @@ bool css_length_read(const char *value, CSSLength *out)
     double amount = strtod(value, &end);
     if (end == value)
     {
-        *out = makeCSSLength(0, CSS_AUTO);
+        *out = make_css_length(0, CSS_AUTO);
         return true;
     }
     const char *cur = end;
-    CSSUnit unit = CSS_PX;
+    css_unit unit = CSS_PX;
     readUnit(&cur, &unit);
-    *out = makeCSSLength(amount, unit);
+    *out = make_css_length(amount, unit);
     return true;
 }

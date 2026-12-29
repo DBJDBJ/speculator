@@ -327,9 +327,9 @@ const dom_node *dom_next(const dom_node *n, const dom_node *root, int *depth)
 }
 
 /* ->content is borrowed from the stylesheet, not ours */
-static void free_matched_rules(ContentNode *list)
+static void free_matched_rules(css_content_node *list)
 {
-    for (ContentNode *next; list; list = next) {
+    for (css_content_node *next; list; list = next) {
         next = list->next;
         DBJ_FREE(list);
     }

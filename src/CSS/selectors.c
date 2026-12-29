@@ -122,7 +122,7 @@ bool css_rules_match(dom_node *root, const css_rule *rules)
         if (node->kind != DOM_ELEMENT)
             continue;
 
-        ContentNode **lists[] = {
+        css_content_node **lists[] = {
             [CSS_TARGET_ELEMENT] = &node->element.styleContentNodes,
             [CSS_TARGET_BEFORE] = &node->element.beforeContentNodes,
             [CSS_TARGET_AFTER] = &node->element.afterContentNodes,
@@ -132,7 +132,7 @@ bool css_rules_match(dom_node *root, const css_rule *rules)
             if ((rule->media && !rule->media->holds) || !partsMatch(rule->part_count, rule->parts, node))
                 continue;
 
-            ContentNode *match = DBJ_MALLOC(sizeof(*match));
+            css_content_node *match = DBJ_MALLOC(sizeof(*match));
             if (!match)
                 return false;
             match->content = slice_ptr(rule->declarations);
@@ -141,7 +141,7 @@ bool css_rules_match(dom_node *root, const css_rule *rules)
 
             /* After every match that is weaker or equal: rules come in page
                order, so among equals the later one ends up last, and wins. */
-            ContentNode **link = lists[rule->target];
+            css_content_node **link = lists[rule->target];
             while (*link && (*link)->specificity <= match->specificity)
                 link = &(*link)->next;
             match->next = *link;

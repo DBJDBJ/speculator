@@ -76,7 +76,7 @@ static int lookupNamedColor(const char *str, int start, int end, int *r, int *g,
     return 0;
 }
 
-void parseRGB(char *str, int start, int end, int *r, int *g, int *b)
+void parse_rgb(char *str, int start, int end, int *r, int *g, int *b)
 {
     int i = start;
     int values[10] = {0};
@@ -90,7 +90,7 @@ void parseRGB(char *str, int start, int end, int *r, int *g, int *b)
             if (dirty == 0)
             {
                 ind++;
-                values[ind] = parseInt(str, lastInd, i);
+                values[ind] = parse_int(str, lastInd, i);
             }
             lastInd = i;
             dirty = 1;
@@ -151,7 +151,7 @@ static void parseHex(char *str, int start, int end, int *r, int *g, int *b, int 
     }
 }
 
-void parseColor(char *str, int start, int end, int *r, int *g, int *b, int *a)
+void parse_color(char *str, int start, int end, int *r, int *g, int *b, int *a)
 {
     while (start < end && str[start] != ';' && str[start] == ' ')
     {
@@ -163,13 +163,13 @@ void parseColor(char *str, int start, int end, int *r, int *g, int *b, int *a)
 
     if (!strncasecmp(str, "rgb(", 4))
     {
-        parseRGB(str, start + 4, end, r, g, b);
+        parse_rgb(str, start + 4, end, r, g, b);
         *a = 255;
         return;
     }
     else if (!strncasecmp(str, "rgba(", 5))
     {
-        parseRGB(str, start + 4, end, r, g, b);
+        parse_rgb(str, start + 4, end, r, g, b);
         return;
     }
     else if (str[start] == '#')
@@ -198,7 +198,7 @@ static int letterToIntColor(char v)
     return o;
 }
 
-int parseInt(char *str, int start, int end)
+int parse_int(char *str, int start, int end)
 {
     int i = start;
     int num = 0;

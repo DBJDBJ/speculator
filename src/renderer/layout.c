@@ -131,7 +131,7 @@ static void renderUnderlines(const line_node *line, const Tab *tab)
         if (!tag)
             continue;
 
-        FontFamilyTag family = tag->style.fontFamily.tag;
+        css_font_family_tag family = tag->style.fontFamily.tag;
         double size = CSSPX(tag, fontsize);
         double offset = CSS_NUMERIC(tag, underlineOffset) ? CSSPX(tag, underlineOffset)
                                                           : floor(metrics[family].offset * size);
@@ -333,7 +333,7 @@ static void renderBorders(const dom_node *tag, SDL_Rect r, double opacity)
 
     for (int side = 0; side < boxSides; side++)
     {
-        const Border *border = &tag->style.border[side];
+        const css_border *border = &tag->style.border[side];
         if (sides[side].w <= 0 || sides[side].h <= 0)
             continue;
         setColor(border->colored ? border->color : tag->style.color, opacity);

@@ -1,5 +1,4 @@
-#ifndef CSS_VALUES_H
-#define CSS_VALUES_H
+#pragma once
 
 /*
     Reading property values: var() replacement and lengths, calc() included.
@@ -13,23 +12,22 @@ constexpr size_t cssValueSize = 1024;
 
 /* Copies value into out, NUL-terminated, with every var() replaced by its text as
    seen from tag. False if a var() cannot be replaced or the result does not fit. */
-bool css_value_expand(const dom_node *tag, dbj_str_slice value, char out[static cssValueSize]);
+[[nodiscard]] bool css_value_expand(const dom_node *tag, dbj_str_slice value, char out[static cssValueSize]);
 
 /* Sets a custom property ("--name") on tag, replacing one it already has.
    False when out of memory. */
-bool css_custom_property_set(dom_node *tag, dbj_str_slice name, dbj_str_slice value);
+[[nodiscard]] bool css_custom_property_set(dom_node *tag, dbj_str_slice name, dbj_str_slice value);
 void css_custom_properties_free(css_custom_property *list);
 
 /* Reads the length value starts with. Text that is no length at all reads as auto.
    False for a malformed calc(), and for min(), max() and clamp(). */
-bool css_length_read(const char *value, CSSLength *out);
+[[nodiscard]] bool css_length_read(const char *value, css_length *out);
 
 /* Reads a "content" value made of quoted strings into out, NUL-terminated.
    False if it is anything else, such as none, attr() or an image. */
-bool css_content_read(const char *value, char out[static cssValueSize]);
+[[nodiscard]] bool css_content_read(const char *value, char out[static cssValueSize]);
 
 /* The end of the part value starts with: parts of a value such as "0 calc(1px + 2px)"
    end at a space, or right after a ')'. */
-const char *css_value_part_end(const char *value);
+[[nodiscard]] const char *css_value_part_end(const char *value);
 
-#endif

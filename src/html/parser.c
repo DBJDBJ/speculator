@@ -35,7 +35,7 @@ void free_page(Tab *tab)
     tab->fontFaces = nullptr;
     while (tab->stylenodes)
     {
-        StyleNode *style = tab->stylenodes;
+        css_style_node *style = tab->stylenodes;
         tab->stylenodes = style->next;
         DBJ_FREE(style->normalizedCSS);
         DBJ_FREE(style);
@@ -78,7 +78,7 @@ static bool attachTextChild(dom_node *parent, const char *text)
 /* <link rel=stylesheet>: fetches "href" synchronously and attaches the fetched CSS
    as a text child, same shape as a <style> tag's own parsed text child, so
    applyStyles() below and serialize.c's reserialization can treat both alike.
-   <style>: no fetch, just records a StyleNode pointing at the tag that dom_parse()
+   <style>: no fetch, just records a css_style_node pointing at the tag that dom_parse()
    already gave a text child to. Any other tag: not a stylesheet, nothing to do.
    Speculator never executes scripts, so unlike a scripting browser it does NOT skip
    a stylesheet found inside <noscript> -- that content is exactly what should apply.
@@ -127,7 +127,7 @@ static bool collectStylesheet(Tab *tab, dom_node *tag, const atomic_bool *cancel
         return true;
     }
 
-    StyleNode *style = DBJ_CALLOC(1, sizeof(*style));
+    css_style_node *style = DBJ_CALLOC(1, sizeof(*style));
     if (!style)
         return false;
     style->node = tag;
@@ -204,7 +204,7 @@ static bool updateTitle(Tab *tab, dom_node *titleTag)
     if (!covered)
     {
         char path[256];
-        if (systemGenericFontPath("sans-serif", path, sizeof path))
+        if (system_generic_font_path("sans-serif", path, sizeof path))
         {
             dbj_ttf_lock();
             fallback = TTF_OpenFont(path, BORDER_ICON_H + 1);
@@ -230,7 +230,7 @@ static bool updateTitle(Tab *tab, dom_node *titleTag)
    token and tree were built together. dom_parse() builds the whole tree in one
    strict pass with no such hook, so this is a second pass straight after,
    visiting every element in the same document order collectStylesheet's
-   StyleNode-prepending relied on. Exhaustive over html_element_enum, not a
+   css_style_node-prepending relied on. Exhaustive over html_element_enum, not a
    default: a new kind this should special-case, or shouldn't, is a build
    decision -Wswitch-enum catches, not a silent no-op. */
 static bool collectResources(Tab *tab, dom_node *root, const atomic_bool *cancelled)
@@ -357,12 +357,12 @@ static void matchStyles(Tab *tab)
         exit(1);
     }
     tab->fontCache.fontFaces = tab->fontFaces;
-    parseCSS(tab->DOM, &tab->fontCache);
+    parse_css(tab->DOM, &tab->fontCache);
 }
 
 static void applyStyles(Tab *tab, const atomic_bool *cancelled)
 {
-    for (StyleNode *style = tab->stylenodes; style; style = style->next)
+    for (css_style_node *style = tab->stylenodes; style; style = style->next)
     {
         if (cancelled && atomic_load(cancelled))
             return;
@@ -385,7 +385,7 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
         }
 
         const dom_attr *media = dom_attr_find(style->node->element.attrs, "media");
-        CssRulesResult parsed = css_rules_parse(len, style->normalizedCSS, media ? media->value : slice_make(0, ""));
+        css_rules_result parsed = css_rules_parse(len, style->normalizedCSS, media ? media->value : slice_make(0, ""));
         if (DBJ_RESULT_IS_FATAL(parsed))
         {
             DBJ_FATAL_LOG("Out of memory: applyStyles: css_rules_parse failed: %s", parsed.err.message);
@@ -415,7 +415,7 @@ static void applyStyles(Tab *tab, const atomic_bool *cancelled)
     matchStyles(tab);
 }
 
-/* Styles and lays out tab's whole page again: for when something that changes a style
+/* css_styles and lays out tab's whole page again: for when something that changes a style
    decision -- a resize that flips an @media condition, an @font-face file arriving --
    needs every element re-evaluated, not just relaid-out. */
 void restyle_page(Tab *tab)

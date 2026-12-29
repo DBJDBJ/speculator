@@ -5,7 +5,7 @@
 #include <string.h>
 #include <strings.h>            /* strncasecmp */
 
-#include "CSS/parser.h"        /* Styles, ContentNode */
+#include "CSS/parser.h"        /* css_styles, css_content_node */
 #include "html/html_element.h" /* html_element, html_element_from_name() */
 
 /* html/layout.h has text_word's real definition; a pointer member here needs no more
@@ -16,7 +16,7 @@ typedef struct text_word text_word;
 /* What the pictures of a text's words depend on. */
 typedef struct
 {
-    FontFamily family;
+    css_font_family family;
     double weight, size, spacing; /* the last two in pixels */
     SDL_Color color;
 } text_look;
@@ -114,13 +114,13 @@ struct css_custom_property {
     css_custom_property *next;
 };
 
-typedef struct GridTrackList GridTrackList; /* CSS/grid.h */
+typedef struct grid_track_list grid_track_list; /* CSS/grid.h */
 
 typedef struct dom_node dom_node;
 struct dom_node {
     dom_kind  kind;
     dom_node *parent, *first, *last, *prev, *next;
-    Styles    style;                  /* text nodes inherit one too */
+    css_styles    style;                  /* text nodes inherit one too */
     /* Check 'kind' before touching the union: element.name of a text node is garbage.
        A union is as big as its biggest member, so every text node pays for html_element.
        Keep that one small: a pointer to the image data, not the data itself. */
@@ -135,17 +135,17 @@ struct dom_node {
                slice_ptr(outer)/slice_len(outer): no source-text cursor needed. */
             dbj_str_slice outer;
             /* CSS stage: matched stylesheet rule-text, in rule order, consumed by
-               parseStyle(). Each ContentNode's own ->content is borrowed from the
+               parse_style(). Each css_content_node's own ->content is borrowed from the
                stylesheet's own storage -- dom_free() frees only the list cells. */
-            ContentNode  *styleContentNodes;
+            css_content_node  *styleContentNodes;
             /* The same for ::before and ::after. Matched, but not drawn yet:
                architecture/feasible/application/css_selectors/css_selectors.md. */
-            ContentNode  *beforeContentNodes, *afterContentNodes;
+            css_content_node  *beforeContentNodes, *afterContentNodes;
             /* Set by this element's own rules only; its descendants look here too:
                architecture/feasible/application/css_values/css_values.md. */
             css_custom_property *customProperties;
             /* The sizes of columns and rows, for the few elements that set them. */
-            GridTrackList *gridTracks;
+            grid_track_list *gridTracks;
             /* A ::before or ::after, not in the page source: made by the CSS stage
                when a rule gives it "content". Its text is its only child. */
             bool generated;

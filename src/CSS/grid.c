@@ -13,39 +13,39 @@
 constexpr int trackLimit = 200;  /* columns or rows in one list */
 constexpr int lineLimit = 1000;  /* the furthest line, and the widest span */
 
-const GridTrackList *css_grid_tracks(const dom_node *tag, GridAxis axis, bool automatic)
+const grid_track_list *css_grid_tracks(const dom_node *tag, grid_axis axis, bool automatic)
 {
-    for (const GridTrackList *list = tag->element.gridTracks; list; list = list->next)
+    for (const grid_track_list *list = tag->element.gridTracks; list; list = list->next)
         if (list->axis == axis && list->automatic == automatic)
             return list;
     return nullptr;
 }
 
-void css_grid_tracks_free(GridTrackList *list)
+void css_grid_tracks_free(grid_track_list *list)
 {
-    for (GridTrackList *next; list; list = next)
+    for (grid_track_list *next; list; list = next)
     {
         next = list->next;
         DBJ_FREE(list);
     }
 }
 
-static void setTracks(dom_node *tag, GridAxis axis, bool automatic, int count,
-                      const GridTrack tracks[static count])
+static void setTracks(dom_node *tag, grid_axis axis, bool automatic, int count,
+                      const grid_track tracks[static count])
 {
     size_t size = (size_t)count * sizeof(*tracks);
-    GridTrackList *list = DBJ_MALLOC(sizeof(*list) + size);
+    grid_track_list *list = DBJ_MALLOC(sizeof(*list) + size);
     if (!list)
     {
         DBJ_FATAL_LOG("Out of memory: setTracks");
         exit(1);
     }
 
-    GridTrackList **link = &tag->element.gridTracks;
+    grid_track_list **link = &tag->element.gridTracks;
     while (*link && ((*link)->axis != axis || (*link)->automatic != automatic))
         link = &(*link)->next;
-    GridTrackList *old = *link;
-    *list = (GridTrackList){.next = old ? old->next : nullptr, .axis = axis,
+    grid_track_list *old = *link;
+    *list = (grid_track_list){.next = old ? old->next : nullptr, .axis = axis,
                             .automatic = automatic, .count = count};
     memcpy(list->tracks, tracks, size);
     *link = list;
@@ -74,15 +74,15 @@ static const char *argumentEnd(const char *text)
     return text;
 }
 
-static bool readTrackSize(const char *text, TrackSize *size)
+static bool readTrackSize(const char *text, track_size *size)
 {
-    static const struct { const char *name; ContentSize content; } names[] = {
+    static const struct { const char *name; content_size content; } names[] = {
         {"auto", CONTENT_AUTO}, {"min-content", CONTENT_MIN}, {"max-content", CONTENT_MAX}};
     for (size_t i = 0; i < sizeof(names) / sizeof(*names); i++)
     {
         if (!strcasecmp(text, names[i].name))
         {
-            *size = (TrackSize){.kind = TRACK_CONTENT, .content = names[i].content};
+            *size = (track_size){.kind = TRACK_CONTENT, .content = names[i].content};
             return true;
         }
     }
@@ -93,18 +93,18 @@ static bool readTrackSize(const char *text, TrackSize *size)
         return false;
     if (end != text && !strcasecmp(end, "fr"))
     {
-        *size = (TrackSize){.kind = TRACK_SHARE, .share = number};
+        *size = (track_size){.kind = TRACK_SHARE, .share = number};
         return true;
     }
     /* css_length_read() takes a word it does not know for auto */
-    CSSLength length;
+    css_length length;
     if ((end == text && strncasecmp(text, "calc(", 5)) || !css_length_read(text, &length))
         return false;
-    *size = (TrackSize){.kind = TRACK_LENGTH, .length = length};
+    *size = (track_size){.kind = TRACK_LENGTH, .length = length};
     return true;
 }
 
-static bool readTrack(const char *text, GridTrack *track)
+static bool readTrack(const char *text, grid_track *track)
 {
     char part[cssValueSize];
     if (strncasecmp(text, "minmax(", 7))
@@ -113,7 +113,7 @@ static bool readTrack(const char *text, GridTrack *track)
             return false;
         track->least = track->most;
         if (track->most.kind == TRACK_SHARE)
-            track->least = (TrackSize){.kind = TRACK_CONTENT, .content = CONTENT_AUTO};
+            track->least = (track_size){.kind = TRACK_CONTENT, .content = CONTENT_AUTO};
         return true;
     }
 
@@ -131,7 +131,7 @@ static bool readTrack(const char *text, GridTrack *track)
 }
 
 /* Adds the sizes listed in value to tracks. False if one of them is not supported. */
-static bool readTracks(const char *value, bool repeated, int *count, GridTrack tracks[static trackLimit])
+static bool readTracks(const char *value, bool repeated, int *count, grid_track tracks[static trackLimit])
 {
     while (*(value += strspn(value, " \t\r\n")))
     {
@@ -166,9 +166,9 @@ static bool readTracks(const char *value, bool repeated, int *count, GridTrack t
     return true;
 }
 
-static void applyTracks(dom_node *tag, GridAxis axis, bool automatic, const char *value)
+static void applyTracks(dom_node *tag, grid_axis axis, bool automatic, const char *value)
 {
-    GridTrack tracks[trackLimit];
+    grid_track tracks[trackLimit];
     int count = 0;
     bool none = !automatic && !strcasecmp(value, "none");
     if (none || (readTracks(value, false, &count, tracks) && count))
@@ -176,11 +176,11 @@ static void applyTracks(dom_node *tag, GridAxis axis, bool automatic, const char
 }
 
 /* auto, a line number, or "span" and a number */
-static bool readLine(const char *text, GridLine *line)
+static bool readLine(const char *text, grid_line *line)
 {
     if (!strcasecmp(text, "auto"))
     {
-        *line = (GridLine){.kind = GRID_LINE_AUTO};
+        *line = (grid_line){.kind = GRID_LINE_AUTO};
         return true;
     }
     bool span = !strncasecmp(text, "span", 4) && isspace((unsigned char)text[4]);
@@ -188,16 +188,16 @@ static bool readLine(const char *text, GridLine *line)
     long number = strtol(text + (span ? 5 : 0), &end, 10);
     if (*end || number < 1)
         return false;
-    *line = (GridLine){.kind = span ? GRID_LINE_SPAN : GRID_LINE_NUMBER,
+    *line = (grid_line){.kind = span ? GRID_LINE_SPAN : GRID_LINE_NUMBER,
                        .number = number < lineLimit ? (int)number : lineLimit};
     return true;
 }
 
 /* grid-column or grid-row: <start>, or <start> / <end> */
-static void applyLines(GridLines *lines, const char *value)
+static void applyLines(grid_lines *lines, const char *value)
 {
     char part[cssValueSize];
-    GridLines given = {};
+    grid_lines given = {};
     size_t slash = strcspn(value, "/");
     copyPart(slash, value, part);
     if (!readLine(part, &given.start))
@@ -213,8 +213,8 @@ static void applyLines(GridLines *lines, const char *value)
 
 bool css_grid_apply(dom_node *tag, const char *key, const char *value)
 {
-    Styles *style = &tag->style;
-    GridLines *columns = &style->gridLines[GRID_COLUMNS], *rows = &style->gridLines[GRID_ROWS];
+    css_styles *style = &tag->style;
+    grid_lines *columns = &style->gridLines[GRID_COLUMNS], *rows = &style->gridLines[GRID_ROWS];
 
     if (!strcasecmp(key, "grid-template-columns"))
         applyTracks(tag, GRID_COLUMNS, false, value);

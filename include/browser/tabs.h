@@ -8,7 +8,7 @@ typedef struct css_rule css_rule;
 typedef struct css_media css_media;
 typedef struct css_font_face css_font_face;
 
-typedef struct StyleNode StyleNode;
+typedef struct css_style_node css_style_node;
 typedef struct TabLoad TabLoad;
 typedef struct PictureLoad PictureLoad;
 typedef struct FontFaceLoad FontFaceLoad;
@@ -30,7 +30,7 @@ typedef struct Tab{
     SDL_Surface *titleSurface;
     SDL_Texture *titleTexture;
     SDL_Texture *logoTexture;
-    StyleNode* stylenodes;
+    css_style_node* stylenodes;
     struct Tab* next;
     struct Tab* prev;
     const dom_node* hoveredLink; /* the <a href> under the mouse, or nullptr */
@@ -52,7 +52,7 @@ typedef struct Tab{
     int forwardCount;
     int forwardCap;
     int bookmarked;
-    FontCache fontCache; /* fontconfig matches for this page's font-family values --
+    css_font_cache fontCache; /* fontconfig matches for this page's font-family values --
                             architecture/feasible/application/fonts_solution/fonts_solution.md */
 } Tab;
 

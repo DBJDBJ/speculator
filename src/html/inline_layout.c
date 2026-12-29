@@ -220,7 +220,7 @@ static text_look lookOf(const dom_node *tag)
                       .color = tag->style.color};
 }
 
-static bool sameFontFamily(FontFamily was, FontFamily now)
+static bool sameFontFamily(css_font_family was, css_font_family now)
 {
     if (was.tag != now.tag)
         return false;
@@ -293,7 +293,7 @@ static Extent textExtent(const dom_node *tag)
         [FONT_SYSTEM] = {1.05, 0.35, 0.1},
         [FONT_FACE] = {1.05, 0.35, 0.1}};
 
-    FontFamilyTag family = tag->style.fontFamily.tag;
+    css_font_family_tag family = tag->style.fontFamily.tag;
     double size = CSSPX(tag, fontsize);
     double ascent = round(metrics[family].ascent * size);
     double descent = round(metrics[family].descent * size);

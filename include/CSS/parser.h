@@ -1,26 +1,25 @@
-#ifndef CSS_PARSER_H
-#define CSS_PARSER_H
+#pragma once
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL2_gfxPrimitives.h>
 
-typedef enum {
+typedef enum : unsigned char {
     DISPLAY_OUTER_BLOCK,
     DISPLAY_OUTER_INLINE,
     DISPLAY_OUTER_RUN_IN,
     DISPLAY_OUTER_NONE
-} DisplayOuter;
+} display_outer;
 
-typedef enum {
+typedef enum : unsigned char {
     DISPLAY_INNER_FLOW,
     DISPLAY_INNER_FLOW_ROOT,
     DISPLAY_INNER_FLEX,
     DISPLAY_INNER_GRID,
     DISPLAY_INNER_TABLE,
     DISPLAY_INNER_RUBY
-} DisplayInner;
+} display_inner;
 
-typedef enum {
+typedef enum : unsigned char {
     CSS_AUTO,
     CSS_PX,
     CSS_PERCENT,
@@ -34,7 +33,7 @@ typedef enum {
     CSS_MAX_CONTENT,
     CSS_NUMBER, /* line-height only: so many times the font size */
     CSS_CALC
-} CSSUnit;
+} css_unit;
 
 /* What a calc() comes to: this many of each unit, added up. */
 typedef struct css_calc
@@ -43,26 +42,26 @@ typedef struct css_calc
 } css_calc;
 
 /* Tagged by unit: calc for CSS_CALC, value for all the others. */
-typedef struct CSSLength{
-    CSSUnit unit;
+typedef struct css_length{
+    css_unit unit;
     union
     {
         double value;
         css_calc calc;
     };
-} CSSLength;
+} css_length;
 
-static inline CSSLength makeCSSLength(double value, CSSUnit unit)
+[[nodiscard]] static inline css_length make_css_length(double value, css_unit unit)
 {
-    return (CSSLength){.unit = unit, .value = value};
+    return (css_length){.unit = unit, .value = value};
 }
 
-static inline int cssLengthIsAuto(CSSLength length)
+[[nodiscard]] static inline bool css_length_is_auto(css_length length)
 {
     return length.unit == CSS_AUTO;
 }
 
-static inline double cssLengthToPixels(CSSLength length, double percentageBasis,
+[[nodiscard]] static inline double css_length_to_pixels(css_length length, double percentageBasis,
                                        double viewportWidth, double viewportHeight,
                                        double fontSize, double rootFontSize)
 {
@@ -100,7 +99,7 @@ static inline double cssLengthToPixels(CSSLength length, double percentageBasis,
     return 0;
 }
 
-typedef enum
+typedef enum : unsigned char
 {
     JUSTIFY_START,
     JUSTIFY_CENTER,
@@ -108,75 +107,75 @@ typedef enum
     JUSTIFY_SPACE_BETWEEN,
     JUSTIFY_SPACE_AROUND,
     JUSTIFY_SPACE_EVENLY
-} JustifyContent;
+} justify_content;
 
-typedef enum
+typedef enum : unsigned char
 {
     ALIGN_STRETCH,
     ALIGN_START, /* baseline too, for now */
     ALIGN_CENTER,
     ALIGN_END,
     ALIGN_AUTO /* for one item: as the box around it says */
-} AlignItems;
+} align_items;
 
-typedef enum
+typedef enum : unsigned char
 {
     GRID_COLUMNS,
     GRID_ROWS
-} GridAxis;
+} grid_axis;
 
 constexpr int gridAxes = 2;
 
-typedef enum
+typedef enum : unsigned char
 {
     GRID_LINE_AUTO,
     GRID_LINE_NUMBER, /* the first line is 1 */
     GRID_LINE_SPAN    /* this many columns or rows */
-} GridLineKind;
+} grid_line_kind;
 
 typedef struct
 {
-    GridLineKind kind;
+    grid_line_kind kind;
     int number;
-} GridLine;
+} grid_line;
 
 /* Where an item is asked to start and end, along one axis of the grid. */
 typedef struct
 {
-    GridLine start, end;
-} GridLines;
+    grid_line start, end;
+} grid_lines;
 
-typedef enum
+typedef enum : unsigned char
 {
     POSITION_STATIC,
     POSITION_RELATIVE,
     POSITION_ABSOLUTE,
     POSITION_FIXED,
     POSITION_STICKY
-} Position;
+} css_position;
 
 typedef struct css_font_face css_font_face;
 
 /* The bundled fonts page text can use, a font fontconfig matched on this machine, or one the
    page fetched itself with @font-face -- see
    architecture/feasible/application/fonts_solution/fonts_solution.md. */
-typedef enum
+typedef enum : unsigned char
 {
     FONT_POPPINS, /* also when a page names no font, or none of these, and no system match */
     FONT_UBUNTU,
     FONT_SYSTEM,  /* systemFontPath below points into the page's Tab.fontCache */
     FONT_FACE     /* face below points into the page's Tab.fontFaces, bytes already fetched */
-} FontFamilyTag;
+} css_font_family_tag;
 
 typedef struct
 {
-    FontFamilyTag tag;
+    css_font_family_tag tag;
     union
     {
         const char *systemFontPath;  /* tag == FONT_SYSTEM */
         const css_font_face *face;   /* tag == FONT_FACE */
     };
-} FontFamily;
+} css_font_family;
 
 /* One font-family value fontconfig has resolved for this page, and the file it resolved to
    (empty: looked up, no system match found). Up to systemFontCacheMax distinct values per
@@ -187,114 +186,113 @@ typedef struct
 {
     char family[64];
     char path[256];
-} SystemFontMatch;
+} css_system_font_match;
 
 typedef struct
 {
-    SystemFontMatch entries[systemFontCacheMax];
+    css_system_font_match entries[systemFontCacheMax];
     int count;
-    /* This page's own @font-face rules, set fresh before every parseCSS() call -- checked
+    /* This page's own @font-face rules, set fresh before every parse_css() call -- checked
        before a fontconfig match, so an author's declared font outranks a system guess. Not
        owned here: Tab.fontFaces owns the list. */
     css_font_face *fontFaces;
-} FontCache;
+} css_font_cache;
 
-typedef enum
+typedef enum : unsigned char
 {
     SIDE_TOP,
     SIDE_RIGHT,
     SIDE_BOTTOM,
     SIDE_LEFT
-} BoxSide;
+} box_side;
 
 constexpr int boxSides = 4;
 
 typedef struct
 {
-    CSSLength width; /* as written: 0 pixels are used while it is not shown */
+    css_length width; /* as written: 0 pixels are used while it is not shown */
     SDL_Color color;
     bool shown;      /* false for the styles none and hidden */
     bool colored;    /* false: in the text colour of the element */
-} Border;
+} css_border;
 
 /* maxHeight and borderRadius are read from the stylesheet but not used yet; position only
    for what is hidden too, see addContent() in src/html/layout_tree.c. */
-typedef struct Styles
+typedef struct css_styles
 {
     SDL_Color background;
     SDL_Color color;
-    CSSLength marginleft;
-    CSSLength marginright;
-    CSSLength margintop;
-    CSSLength marginbottom;
-    CSSLength paddingleft;
-    CSSLength paddingright;
-    CSSLength paddingtop;
-    CSSLength paddingbottom;
-    CSSLength width;
-    CSSLength height;
-    CSSLength maxWidth;
-    CSSLength maxHeight;
-    CSSLength minHeight;
+    css_length marginleft;
+    css_length marginright;
+    css_length margintop;
+    css_length marginbottom;
+    css_length paddingleft;
+    css_length paddingright;
+    css_length paddingtop;
+    css_length paddingbottom;
+    css_length width;
+    css_length height;
+    css_length maxWidth;
+    css_length maxHeight;
+    css_length minHeight;
     bool borderBox; /* box-sizing: width and height include the padding */
-    int fitContent;
-    CSSLength fontsize;
-    CSSLength fontweight;
-    CSSLength lineheight;
-    CSSLength letterSpacing;
-    CSSLength textalign;
-    CSSLength borderRadius;
-    Border border[boxSides]; /* by BoxSide */
+    bool fitContent;
+    css_length fontsize;
+    css_length fontweight;
+    css_length lineheight;
+    css_length letterSpacing;
+    css_length textalign;
+    css_length borderRadius;
+    css_border border[boxSides]; /* by box_side */
     bool framed; /* gets a thin frame, taking no space, in place of what is not shown */
     int zindex;
-    DisplayOuter displayOuter;
-    DisplayInner displayInner;
-    CSSLength rowGap;
-    CSSLength columnGap;
-    JustifyContent justifyContent;
-    int flexDirection;
-    int flexWrap;
-    AlignItems alignItems;
-    AlignItems justifyItems; /* these three in a grid only */
-    AlignItems alignSelf;
-    AlignItems justifySelf;
-    GridLines gridLines[gridAxes]; /* by GridAxis */
-    GridAxis gridFlow; /* what is added when the grid is full */
+    display_outer displayOuter;
+    display_inner displayInner;
+    css_length rowGap;
+    css_length columnGap;
+    justify_content justifyContent;
+    bool flexDirection;
+    bool flexWrap;
+    align_items alignItems;
+    align_items justifyItems; /* these three in a grid only */
+    align_items alignSelf;
+    align_items justifySelf;
+    grid_lines gridLines[gridAxes]; /* by grid_axis */
+    grid_axis gridFlow; /* what is added when the grid is full */
     double flexGrow;
     double flexShrink;
-    CSSLength flexBasis;
-    FontFamily fontFamily;
-    Position position;
-    CSSLength translateX; /* transform: a percentage is of the box itself */
-    CSSLength translateY;
+    css_length flexBasis;
+    css_font_family fontFamily;
+    css_position position;
+    css_length translateX; /* transform: a percentage is of the box itself */
+    css_length translateY;
     bool hidden;
     bool underline;
-    CSSLength underlineOffset; /* below the baseline; auto: where the font says */
+    css_length underlineOffset; /* below the baseline; auto: where the font says */
     bool marker; /* a summary starts with its triangle */
     double opacity;
-} Styles;
+} css_styles;
 
 typedef struct dom_node dom_node;
 
 /* One matched rule's declarations, borrowed from the stylesheet text. */
-typedef struct ContentNode
+typedef struct css_content_node
 {
     const char* content;
     unsigned specificity; /* css_rule's own, include/CSS/selectors.h */
     int len;
-    struct ContentNode* next;
-} ContentNode;
+    struct css_content_node* next;
+} css_content_node;
 
-typedef struct StyleNode{
+typedef struct css_style_node{
     dom_node* node;
     char* normalizedCSS;
-    struct StyleNode* next;
-} StyleNode;
+    struct css_style_node* next;
+} css_style_node;
 
-void parseCSS(dom_node *DOM, FontCache *fontCache);
-void parseStyle(dom_node *tag, FontCache *fontCache);
-int parseInt(char *str, int start, int end);
-void parseColor(char *str, int start, int end, int *r, int *g, int *b, int *a);
-void parseRGB(char *str, int start, int end, int *r, int *g, int *b);
+void parse_css(dom_node *DOM, css_font_cache *fontCache);
+void parse_style(dom_node *tag, css_font_cache *fontCache);
+int parse_int(char *str, int start, int end);
+void parse_color(char *str, int start, int end, int *r, int *g, int *b, int *a);
+void parse_rgb(char *str, int start, int end, int *r, int *g, int *b);
 
-#endif

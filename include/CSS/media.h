@@ -1,5 +1,4 @@
-#ifndef CSS_MEDIA_H
-#define CSS_MEDIA_H
+#pragma once
 
 /*
     The conditions of @media blocks and media attributes.
@@ -47,4 +46,3 @@ const css_media *css_media_add(css_media_list *list, dbj_str_slice text, const c
 bool css_media_update(css_media *list, double width, double height);
 void css_media_free(css_media *list);
 
-#endif

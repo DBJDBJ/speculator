@@ -49,7 +49,7 @@ static void logGenericMatch(const char *generic)
         DBJ_WARN_LOG("fontconfig: no usable match for \"%s\"", generic);
 }
 
-void logSystemFontProbe(void)
+void log_system_font_probe(void)
 {
     if (!FcInit())
     {
@@ -62,7 +62,7 @@ void logSystemFontProbe(void)
         logGenericMatch(generic[index]);
 }
 
-const char *systemFontMatch(FontCache *fontCache, const char *name, size_t nameLen)
+const char *system_font_match(css_font_cache *fontCache, const char *name, size_t nameLen)
 {
     if (nameLen >= sizeof fontCache->entries[0].family)
         return nullptr; /* not a name this cache's fixed buffer can even hold */
@@ -79,7 +79,7 @@ const char *systemFontMatch(FontCache *fontCache, const char *name, size_t nameL
     if (fontCache->count >= systemFontCacheMax)
         return nullptr; /* this page already named systemFontCacheMax distinct families */
 
-    SystemFontMatch *entry = &fontCache->entries[fontCache->count++];
+    css_system_font_match *entry = &fontCache->entries[fontCache->count++];
     memcpy(entry->family, name, nameLen);
     entry->family[nameLen] = '\0';
     entry->path[0] = '\0';
@@ -90,7 +90,7 @@ const char *systemFontMatch(FontCache *fontCache, const char *name, size_t nameL
     return resolveViaFontconfig(entry->family, entry->path, sizeof entry->path);
 }
 
-const char *systemGenericFontPath(const char *generic, char *path, size_t pathSize)
+const char *system_generic_font_path(const char *generic, char *path, size_t pathSize)
 {
     dbj_ttf_lock();
     defer { dbj_ttf_unlock(); }

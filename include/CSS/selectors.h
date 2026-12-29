@@ -1,5 +1,4 @@
-#ifndef CSS_SELECTORS_H
-#define CSS_SELECTORS_H
+#pragma once
 
 /*
     Stylesheet rules: parsing them (src/CSS/parser.c) and matching them
@@ -7,7 +6,7 @@
     See architecture/feasible/application/css_selectors/css_selectors.md.
 
     Every slice here points into the stylesheet text the rule was parsed
-    from: that text must outlive the rules (StyleNode's normalizedCSS does).
+    from: that text must outlive the rules (css_style_node's normalizedCSS does).
 */
 
 #include "CSS/font_face.h"
@@ -80,6 +79,7 @@ typedef struct css_rule_list
 } css_rule_list;
 
 DBJ_MAKERESULT_DECL(CssRules, css_rule_list);
+typedef CssRulesResult css_rules_result; /* OK: r.ok.my_value. ERR: r.err.{code,location,message} */
 
 typedef enum : unsigned short
 {
@@ -90,11 +90,10 @@ typedef enum : unsigned short
 /* text must have no comments. media is the condition of the whole stylesheet; empty for
    none. No condition holds until css_media_update(). FATAL when out of memory; nothing else fails:
    a selector or an @ block that is not supported is left out. */
-CssRulesResult css_rules_parse(size_t len, const char text[static len], dbj_str_slice media);
+[[nodiscard]] css_rules_result css_rules_parse(size_t len, const char text[static len], dbj_str_slice media);
 void css_rules_free(css_rule *rules);
 
 /* Gives every element in root's tree the matching rules whose condition holds, weakest first: by
    specificity, then in list order. False when out of memory. */
-bool css_rules_match(dom_node *root, const css_rule *rules);
+[[nodiscard]] bool css_rules_match(dom_node *root, const css_rule *rules);
 
-#endif

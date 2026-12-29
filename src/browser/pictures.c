@@ -151,7 +151,7 @@ void updatePictures(Tab *tab)
             html->img.pixelWidth = picture->surface ? picture->surface->w : picture_failed;
             html->img.pixelHeight = picture->surface ? picture->surface->h : picture_failed;
             if (!picture->surface)
-                parseStyle(picture->tag, &tab->fontCache); /* it gets a frame */
+                parse_style(picture->tag, &tab->fontCache); /* it gets a frame */
         }
         layout_page(tab);
     }

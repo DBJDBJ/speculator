@@ -389,7 +389,7 @@ static bool readRules(const char *cur, const char *end, const css_media *media, 
     }
 }
 
-CssRulesResult css_rules_parse(size_t len, const char text[static len], dbj_str_slice media)
+css_rules_result css_rules_parse(size_t len, const char text[static len], dbj_str_slice media)
 {
     css_rule_list list = {};
     const css_media *whole = slice_len(media) ? css_media_add(&list.media, media, nullptr) : nullptr;

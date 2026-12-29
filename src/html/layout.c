@@ -13,15 +13,15 @@ static double tagFontSizePx(const dom_node *tag)
         return 16;
 
     double parentFontSize = tagFontSizePx(tag->parent);
-    CSSLength size = tag->style.fontsize;
-    if (cssLengthIsAuto(size))
+    css_length size = tag->style.fontsize;
+    if (css_length_is_auto(size))
         return parentFontSize;
 
-    return cssLengthToPixels(size, parentFontSize, WINDOW_W, WINDOW_H,
+    return css_length_to_pixels(size, parentFontSize, WINDOW_W, WINDOW_H,
                              parentFontSize, 16);
 }
 
-double tag_length_px(const dom_node *tag, CSSLength length, const char *property)
+double tag_length_px(const dom_node *tag, css_length length, const char *property)
 {
     if (!tag)
         return 0;
@@ -31,15 +31,15 @@ double tag_length_px(const dom_node *tag, CSSLength length, const char *property
 
     /* em is this element's own font size, except where that is what is being set. */
     double fontSize = !strcmp(property, "fontsize") ? parentFontSize : tagFontSizePx(tag);
-    return cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, fontSize, 16);
+    return css_length_to_pixels(length, basis, WINDOW_W, WINDOW_H, fontSize, 16);
 }
 
-double tag_length_of(const dom_node *tag, CSSLength length, double whole)
+double tag_length_of(const dom_node *tag, css_length length, double whole)
 {
-    return cssLengthToPixels(length, has_percent(length) ? whole : 0, WINDOW_W, WINDOW_H, tagFontSizePx(tag), 16);
+    return css_length_to_pixels(length, has_percent(length) ? whole : 0, WINDOW_W, WINDOW_H, tagFontSizePx(tag), 16);
 }
 
-bool css_length_has_numeric_value(CSSLength length)
+bool css_length_has_numeric_value(css_length length)
 {
     switch (length.unit)
     {
@@ -87,25 +87,25 @@ static double containingWidth(const layout_node *node)
     return box ? box_content_width(box) : WINDOW_W;
 }
 
-bool has_percent(CSSLength length)
+bool has_percent(css_length length)
 {
     return length.unit == CSS_PERCENT || (length.unit == CSS_CALC && length.calc.percent != 0);
 }
 
-double box_length_px(const layout_node *node, CSSLength length)
+double box_length_px(const layout_node *node, css_length length)
 {
-    return cssLengthToPixels(length, has_percent(length) ? containingWidth(node) : 0,
+    return css_length_to_pixels(length, has_percent(length) ? containingWidth(node) : 0,
                              WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
 }
 
-double border_px(const dom_node *tag, BoxSide side)
+double border_px(const dom_node *tag, box_side side)
 {
-    const Border *border = &tag->style.border[side];
+    const css_border *border = &tag->style.border[side];
     double width = border->shown ? tag_length_px(tag, border->width, "border") : 0;
     return width <= 0 ? 0 : width < 1 ? 1 : floor(width);
 }
 
-double box_inset(const layout_node *node, BoxSide side)
+double box_inset(const layout_node *node, box_side side)
 {
     double padding = 0;
     switch (side)
@@ -145,7 +145,7 @@ static double verticalInsets(const layout_node *node)
 }
 
 /* A percentage of a width that is still being measured counts as not set. */
-static bool widthIsKnown(const layout_node *node, CSSLength length)
+static bool widthIsKnown(const layout_node *node, css_length length)
 {
     return css_length_has_numeric_value(length) && (!has_percent(length) || containingWidth(node) > 0);
 }
@@ -160,7 +160,7 @@ double box_clamp_width(const layout_node *node, double width)
 
 bool box_height(const layout_node *node, double *height)
 {
-    CSSLength length = node->tag->style.height;
+    css_length length = node->tag->style.height;
     if (!css_length_has_numeric_value(length))
         return false;
 
@@ -173,7 +173,7 @@ bool box_height(const layout_node *node, double *height)
             return false;
         basis -= verticalInsets(box);
     }
-    double size = cssLengthToPixels(length, basis, WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
+    double size = css_length_to_pixels(length, basis, WINDOW_W, WINDOW_H, tagFontSizePx(node->tag), 16);
     *height = wholeBox(node, size, verticalInsets(node));
     return true;
 }
@@ -311,9 +311,9 @@ static bool isInLine(const layout_node *node)
    flex or grid box or a line that space is not this box's to take. */
 static double leftMargin(const layout_node *node)
 {
-    const Styles *style = &node->tag->style;
+    const css_styles *style = &node->tag->style;
     const layout_node *box = containingBox(node);
-    if (!cssLengthIsAuto(style->marginleft) || isInLine(node) ||
+    if (!css_length_is_auto(style->marginleft) || isInLine(node) ||
         (box && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
                  box->tag->style.displayInner == DISPLAY_INNER_GRID)))
         return BOXPX(node, marginleft);
@@ -321,7 +321,7 @@ static double leftMargin(const layout_node *node)
     double space = containingWidth(node) - node->layout.w - BOXPX(node, marginright);
     if (space <= 0)
         return 0;
-    return cssLengthIsAuto(style->marginright) ? space / 2 : space;
+    return css_length_is_auto(style->marginright) ? space / 2 : space;
 }
 
 /* Returns the content's height. With fitContent this also sets node's width. */
@@ -431,10 +431,10 @@ void translate_boxes(layout_node *node)
         translate_boxes(node->child);
         if (node->type != LAYOUT_BOX)
             continue;
-        const Styles *style = &node->tag->style;
+        const css_styles *style = &node->tag->style;
         double fontSize = tagFontSizePx(node->tag);
-        double byX = cssLengthToPixels(style->translateX, node->layout.w, WINDOW_W, WINDOW_H, fontSize, 16);
-        double byY = cssLengthToPixels(style->translateY, node->layout.h, WINDOW_W, WINDOW_H, fontSize, 16);
+        double byX = css_length_to_pixels(style->translateX, node->layout.w, WINDOW_W, WINDOW_H, fontSize, 16);
+        double byY = css_length_to_pixels(style->translateY, node->layout.h, WINDOW_W, WINDOW_H, fontSize, 16);
         if (byX != 0 || byY != 0)
             move_layout(node, byX, byY);
     }

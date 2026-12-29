@@ -4,14 +4,14 @@
 #include "html/layout.h"
 
 /* For lengths that no percentage reaches, such as font-size and letter-spacing. */
-[[nodiscard]] double tag_length_px(const dom_node *tag, CSSLength length, const char *property);
+[[nodiscard]] double tag_length_px(const dom_node *tag, css_length length, const char *property);
 /* For a box's own margins, padding, gaps and sizes: a percentage is of the content width
    of the box around it. */
-[[nodiscard]] double box_length_px(const layout_node *node, CSSLength length);
+[[nodiscard]] double box_length_px(const layout_node *node, css_length length);
 /* Whole pixels, and at least one when there is a border at all, as in Firefox. */
-[[nodiscard]] double border_px(const dom_node *tag, BoxSide side);
+[[nodiscard]] double border_px(const dom_node *tag, box_side side);
 /* From an edge of the box to its content: the border and the padding on that side. */
-[[nodiscard]] double box_inset(const layout_node *node, BoxSide side);
+[[nodiscard]] double box_inset(const layout_node *node, box_side side);
 /* The whole box, border and padding included. False when it depends on the content instead. */
 [[nodiscard]] bool box_height(const layout_node *node, double *height);
 /* The height for the content of node, when what is in it comes to contentHeight: that,
@@ -23,8 +23,8 @@ void layout_run(layout_node *run, double x, double y, double available);
 [[nodiscard]] bool box_has_own_width(const layout_node *node);
 [[nodiscard]] double box_content_width(const layout_node *node);
 [[nodiscard]] double box_clamp_width(const layout_node *node, double width);
-[[nodiscard]] bool has_percent(CSSLength length);
-[[nodiscard]] bool css_length_has_numeric_value(CSSLength length);
+[[nodiscard]] bool has_percent(css_length length);
+[[nodiscard]] bool css_length_has_numeric_value(css_length length);
 /* Puts the content of run on lines no wider than available, starting at run's layout.x and
    .y. Sets its layout.h and returns the width of the widest line. */
 [[nodiscard]] double ifc_layout(layout_node *run, double available);
@@ -41,7 +41,7 @@ void translate_boxes(layout_node *node);
 /* The same for a grid box. */
 [[nodiscard]] double grid_layout(layout_node *root, bool fitContent);
 /* A length of tag's, where a percentage is of whole. */
-[[nodiscard]] double tag_length_of(const dom_node *tag, CSSLength length, double whole);
+[[nodiscard]] double tag_length_of(const dom_node *tag, css_length length, double whole);
 /* Something drawn from more than its children, such as a picture. */
 [[nodiscard]] bool box_has_natural_size(const layout_node *node);
 
@@ -59,11 +59,11 @@ void finish_item(layout_node *item);
 /* x and y are for the corner of its margins. */
 void move_item(layout_node *item, double x, double y);
 /* justify-content: where the first item starts, and how much more there is between two. */
-[[nodiscard]] double justify_start(JustifyContent justify, double spare, int items, double *between);
+[[nodiscard]] double justify_start(justify_content justify, double spare, int items, double *between);
 /* Where an item goes in the space around it. Auto margins come first. */
-[[nodiscard]] double align_offset(AlignItems align, double spare, bool autoBefore, bool autoAfter);
+[[nodiscard]] double align_offset(align_items align, double spare, bool autoBefore, bool autoAfter);
 
 #define CSSPX(tag, property) tag_length_px((tag), (tag)->style.property, #property)
 #define BOXPX(node, property) box_length_px((node), (node)->tag->style.property)
-#define CSS_SPECIFIED(tag, property) (!cssLengthIsAuto((tag)->style.property))
+#define CSS_SPECIFIED(tag, property) (!css_length_is_auto((tag)->style.property))
 #define CSS_NUMERIC(tag, property) (css_length_has_numeric_value((tag)->style.property))

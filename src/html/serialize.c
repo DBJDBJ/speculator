@@ -83,13 +83,13 @@ static int appendTagStart(HtmlBuffer *buffer, const dom_node *tag)
     return appendHTMLString(buffer, ">");
 }
 
-static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
+static int appendParsedStyles(HtmlBuffer *buffer, const css_style_node *styles)
 {
     size_t count = 0;
-    for (const StyleNode *node = styles; node; node = node->next)
+    for (const css_style_node *node = styles; node; node = node->next)
         count++;
 
-    const StyleNode **ordered = nullptr;
+    const css_style_node **ordered = nullptr;
     if (count)
     {
         ordered = DBJ_MALLOC(count * sizeof(*ordered));
@@ -97,7 +97,7 @@ static int appendParsedStyles(HtmlBuffer *buffer, const StyleNode *styles)
             return 0;
 
         size_t i = 0;
-        for (const StyleNode *node = styles; node; node = node->next)
+        for (const css_style_node *node = styles; node; node = node->next)
             ordered[i++] = node;
     }
     defer { DBJ_FREE(ordered); }
@@ -163,10 +163,10 @@ static int containsTagElement(const dom_node *nodes, html_element_enum kind)
 }
 
 static int appendParsedNode(HtmlBuffer *buffer, const dom_node *node,
-                            const StyleNode *styles);
+                            const css_style_node *styles);
 
 static int appendParsedElement(HtmlBuffer *buffer, const dom_node *node,
-                               const StyleNode *styles)
+                               const css_style_node *styles)
 {
     if (node->kind == DOM_TEXT)
         return appendSlice(buffer, node->text.content);
@@ -201,7 +201,7 @@ static int appendParsedElement(HtmlBuffer *buffer, const dom_node *node,
 }
 
 static int appendParsedNode(HtmlBuffer *buffer, const dom_node *node,
-                            const StyleNode *styles)
+                            const css_style_node *styles)
 {
     for (; node; node = node->next)
     {

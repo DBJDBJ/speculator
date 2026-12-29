@@ -78,7 +78,7 @@ int main(int argc, char *argv[static argc + 1])
             dbj_alloc_name());
 
     // architecture/feasible/application/fonts_solution/fonts_solution.md, step 1.
-    logSystemFontProbe();
+    log_system_font_probe();
 
     srand(1000);
     if (!initRenderer())

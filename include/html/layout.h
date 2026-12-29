@@ -83,7 +83,7 @@ struct layout_node{
     bool settled;        /* the two above hold for this layout of the page */
     bool outdated;       /* its size is known, but what is in it is not in place yet */
     bool startsLine;     /* first of its line in a flex box that wraps */
-    grid_span area[gridAxes]; /* in a grid: its place, by GridAxis */
+    grid_span area[gridAxes]; /* in a grid: its place, by grid_axis */
     double areaWidth;
     int tracks[gridAxes]; /* of a grid box: how many columns and rows; 0 until it is laid out */
     struct line_node* lines;

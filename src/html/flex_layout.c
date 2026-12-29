@@ -19,9 +19,9 @@ double vertical_margins(const layout_node *item)
 static double grow(const layout_node *item)   { return item->tag ? item->tag->style.flexGrow : 0; }
 static double shrink(const layout_node *item) { return item->tag ? item->tag->style.flexShrink : 1; }
 
-static bool isAuto(const layout_node *item, CSSLength length)
+static bool isAuto(const layout_node *item, css_length length)
 {
-    return item->tag && cssLengthIsAuto(length);
+    return item->tag && css_length_is_auto(length);
 }
 
 /* The first item of the next line, or nullptr. */
@@ -34,11 +34,11 @@ static layout_node *lineEnd(layout_node *item)
 }
 
 /* What to write as an item's width or height so that its whole box comes to size. */
-static CSSLength sizeForBox(const layout_node *item, double size, double insets)
+static css_length sizeForBox(const layout_node *item, double size, double insets)
 {
     if (!item->tag->style.borderBox)
         size -= insets;
-    return makeCSSLength(size > 0 ? size : 0, CSS_PX);
+    return make_css_length(size > 0 ? size : 0, CSS_PX);
 }
 
 /* Lays out item at 0, 0; move_item() puts it in place. INFINITY for width makes it as wide
@@ -51,8 +51,8 @@ static void layoutItem(layout_node *item, double width, double height)
         return;
     }
 
-    Styles *style = &item->tag->style;
-    Styles saved = *style;
+    css_styles *style = &item->tag->style;
+    css_styles saved = *style;
     if (isfinite(width))
     {
         style->width = sizeForBox(item, width, box_inset(item, SIDE_LEFT) + box_inset(item, SIDE_RIGHT));
@@ -71,7 +71,7 @@ static void layoutItem(layout_node *item, double width, double height)
    would double the work. Only an item's own percentages depend on the box around it. */
 void measure_width(layout_node *item, double available)
 {
-    const Styles *style = item->tag ? &item->tag->style : nullptr;
+    const css_styles *style = item->tag ? &item->tag->style : nullptr;
     bool depends = style && (has_percent(style->width) || has_percent(style->maxWidth) ||
                              has_percent(style->paddingleft) || has_percent(style->paddingright));
     if (!item->measured || (depends && item->measuredIn != available))
@@ -89,7 +89,7 @@ void measure_width(layout_node *item, double available)
    another height first. This too keeps nested flex boxes from doubling the work. */
 void settle_item(layout_node *item, double width)
 {
-    const Styles *style = item->tag ? &item->tag->style : nullptr;
+    const css_styles *style = item->tag ? &item->tag->style : nullptr;
     bool depends = style && (has_percent(style->height) || has_percent(style->maxWidth) ||
                              has_percent(style->paddingleft) || has_percent(style->paddingright) ||
                              has_percent(style->paddingtop) || has_percent(style->paddingbottom));
@@ -116,7 +116,7 @@ void finish_item(layout_node *item)
 void stretch_item(layout_node *item, double height)
 {
     /* only these place their content by their own height */
-    DisplayInner inner = item->tag->style.displayInner;
+    display_inner inner = item->tag->style.displayInner;
     if (inner == DISPLAY_INNER_FLEX || inner == DISPLAY_INNER_GRID || height < item->layout.h)
     {
         layoutItem(item, item->layout.w, height);
@@ -142,7 +142,7 @@ static bool basisSize(const layout_node *item, double available, double insets, 
 {
     if (!item->tag || !css_length_has_numeric_value(item->tag->style.flexBasis))
         return false;
-    CSSLength basis = item->tag->style.flexBasis;
+    css_length basis = item->tag->style.flexBasis;
     *size = basis.unit == CSS_PERCENT ? available * basis.value / 100 : box_length_px(item, basis);
     *size = item->tag->style.borderBox ? fmax(*size, insets) : *size + insets;
     return true;
@@ -196,7 +196,7 @@ static double flexedSize(const layout_node *item, double size, double spare, dou
     return size;
 }
 
-double justify_start(JustifyContent justify, double spare, int items, double *between)
+double justify_start(justify_content justify, double spare, int items, double *between)
 {
     *between = 0;
     switch (justify)
@@ -223,7 +223,7 @@ double justify_start(JustifyContent justify, double spare, int items, double *be
     return 0;
 }
 
-double align_offset(AlignItems align, double spare, bool autoBefore, bool autoAfter)
+double align_offset(align_items align, double spare, bool autoBefore, bool autoAfter)
 {
     if (autoBefore || autoAfter)
         return spare <= 0 || !autoBefore ? 0 : autoAfter ? spare / 2 : spare;
@@ -269,7 +269,7 @@ static void placeLine(const layout_node *root, layout_node *first, const layout_
         used += gap + item->layout.w + horizontal_margins(item);
         items++;
         if (item->tag)
-            autos += cssLengthIsAuto(item->tag->style.marginleft) + cssLengthIsAuto(item->tag->style.marginright);
+            autos += css_length_is_auto(item->tag->style.marginleft) + css_length_is_auto(item->tag->style.marginright);
     }
     double spare = box_content_width(root) - used;
     double autoMargin = autos && spare > 0 ? spare / autos : 0;
@@ -278,21 +278,21 @@ static void placeLine(const layout_node *root, layout_node *first, const layout_
 
     for (layout_node *item = first; item != end; item = item->next)
     {
-        const Styles *style = item->tag ? &item->tag->style : nullptr;
-        bool autoTop = style && cssLengthIsAuto(style->margintop);
-        bool autoBottom = style && cssLengthIsAuto(style->marginbottom);
+        const css_styles *style = item->tag ? &item->tag->style : nullptr;
+        bool autoTop = style && css_length_is_auto(style->margintop);
+        bool autoBottom = style && css_length_is_auto(style->marginbottom);
         double least = height - vertical_margins(item);
-        if (style && root->tag->style.alignItems == ALIGN_STRETCH && cssLengthIsAuto(style->height) &&
+        if (style && root->tag->style.alignItems == ALIGN_STRETCH && css_length_is_auto(style->height) &&
             !autoTop && !autoBottom && least > item->layout.h)
             stretch_item(item, least);
         finish_item(item);
 
-        if (style && cssLengthIsAuto(style->marginleft))
+        if (style && css_length_is_auto(style->marginleft))
             x += autoMargin;
         double spareHeight = height - item->layout.h - vertical_margins(item);
         move_item(item, x, y + align_offset(root->tag->style.alignItems, spareHeight, autoTop, autoBottom));
         x += item->layout.w + horizontal_margins(item) + gap + between;
-        if (style && cssLengthIsAuto(style->marginright))
+        if (style && css_length_is_auto(style->marginright))
             x += autoMargin;
     }
 }
@@ -364,17 +364,17 @@ static double layoutFlexColumn(layout_node *root, bool intrinsicWidth)
         root->layout.w = box_clamp_width(root, widest + insets);
     }
 
-    AlignItems align = root->tag->style.alignItems;
+    align_items align = root->tag->style.alignItems;
     double available = box_content_width(root), gap = BOXPX(root, rowGap);
     double height = -gap, grows = 0, shrinks = 0;
     int items = 0, autos = 0;
     for (layout_node *item = root->child; item; item = item->next)
     {
-        const Styles *style = item->tag ? &item->tag->style : nullptr;
+        const css_styles *style = item->tag ? &item->tag->style : nullptr;
         double room = available - horizontal_margins(item);
         bool ownWidth = style && (box_has_own_width(item) || style->fitContent);
         bool stretched = align == ALIGN_STRETCH && !ownWidth &&
-                         !(style && (cssLengthIsAuto(style->marginleft) || cssLengthIsAuto(style->marginright)));
+                         !(style && (css_length_is_auto(style->marginleft) || css_length_is_auto(style->marginright)));
         measure_width(item, available);
         settle_item(item, stretched || (!ownWidth && item->layout.w > room) ? room : item->layout.w);
 
@@ -382,10 +382,10 @@ static double layoutFlexColumn(layout_node *root, bool intrinsicWidth)
         height += gap + size + vertical_margins(item);
         grows += grow(item);
         /* content does not shrink; only a height the style asks for does */
-        shrinks += isAuto(item, style ? style->height : (CSSLength){}) || !style ? 0 : shrink(item) * size;
+        shrinks += isAuto(item, style ? style->height : (css_length){}) || !style ? 0 : shrink(item) * size;
         items++;
         if (style)
-            autos += cssLengthIsAuto(style->margintop) + cssLengthIsAuto(style->marginbottom);
+            autos += css_length_is_auto(style->margintop) + css_length_is_auto(style->marginbottom);
     }
     if (!items)
         return 0;
@@ -394,7 +394,7 @@ static double layoutFlexColumn(layout_node *root, bool intrinsicWidth)
     for (layout_node *item = root->child; item; item = item->next)
     {
         double size = baseHeight(root, item);
-        bool rigid = spare < 0 && (!item->tag || cssLengthIsAuto(item->tag->style.height));
+        bool rigid = spare < 0 && (!item->tag || css_length_is_auto(item->tag->style.height));
         double flexed = rigid ? size : flexedSize(item, size, spare, grows, shrinks);
         if (item->tag && fabs(flexed - item->layout.h) > 0.01)
         {
@@ -412,15 +412,15 @@ static double layoutFlexColumn(layout_node *root, bool intrinsicWidth)
                justify_start(root->tag->style.justifyContent, autoMargin > 0 ? 0 : spare, items, &between);
     for (layout_node *item = root->child; item; item = item->next)
     {
-        const Styles *style = item->tag ? &item->tag->style : nullptr;
-        if (style && cssLengthIsAuto(style->margintop))
+        const css_styles *style = item->tag ? &item->tag->style : nullptr;
+        if (style && css_length_is_auto(style->margintop))
             y += autoMargin;
         double offset = align_offset(align, available - item->layout.w - horizontal_margins(item),
-                                    style && cssLengthIsAuto(style->marginleft),
-                                    style && cssLengthIsAuto(style->marginright));
+                                    style && css_length_is_auto(style->marginleft),
+                                    style && css_length_is_auto(style->marginright));
         move_item(item, root->layout.x + box_inset(root, SIDE_LEFT) + offset, y);
         y += item->layout.h + vertical_margins(item) + gap + between;
-        if (style && cssLengthIsAuto(style->marginbottom))
+        if (style && css_length_is_auto(style->marginbottom))
             y += autoMargin;
     }
     return height;

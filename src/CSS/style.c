@@ -15,52 +15,52 @@ static double computedFontSize(const dom_node *tag)
         return 16;
 
     double parentFontSize = computedFontSize(tag->parent);
-    CSSLength size = tag->style.fontsize;
-    if (cssLengthIsAuto(size))
+    css_length size = tag->style.fontsize;
+    if (css_length_is_auto(size))
         return parentFontSize;
 
-    return cssLengthToPixels(size, parentFontSize, WINDOW_W, WINDOW_H,
+    return css_length_to_pixels(size, parentFontSize, WINDOW_W, WINDOW_H,
                              parentFontSize, 16);
 }
 
 /* A plain number is inherited as it is, for the child to apply to its own font size;
    anything else as the pixels it came to here. */
-static CSSLength computedLineHeight(const dom_node *tag)
+static css_length computedLineHeight(const dom_node *tag)
 {
-    CSSLength lineHeight = tag->style.lineheight;
-    if (cssLengthIsAuto(lineHeight) || lineHeight.unit == CSS_NUMBER)
+    css_length lineHeight = tag->style.lineheight;
+    if (css_length_is_auto(lineHeight) || lineHeight.unit == CSS_NUMBER)
         return lineHeight;
 
     double fontSize = computedFontSize(tag);
-    return makeCSSLength(cssLengthToPixels(lineHeight, fontSize, WINDOW_W,
+    return make_css_length(css_length_to_pixels(lineHeight, fontSize, WINDOW_W,
                                            WINDOW_H, fontSize, 16), CSS_PX);
 }
 
 /* In pixels, so that an em stays one of tag when a child inherits it. */
-static CSSLength computedLength(const dom_node *tag, CSSLength length)
+static css_length computedLength(const dom_node *tag, css_length length)
 {
-    if (cssLengthIsAuto(length))
+    if (css_length_is_auto(length))
         return length;
 
     double fontSize = computedFontSize(tag);
-    return makeCSSLength(cssLengthToPixels(length, fontSize, WINDOW_W,
+    return make_css_length(css_length_to_pixels(length, fontSize, WINDOW_W,
                                            WINDOW_H, fontSize, 16), CSS_PX);
 }
 
-Styles css_inherited_style(const dom_node *tag)
+css_styles css_inherited_style(const dom_node *tag)
 {
     const dom_node *parent = tag->parent;
     if (!parent)
-        return (Styles){
+        return (css_styles){
             .color = {0, 0, 0, 255},
-            .fontsize = makeCSSLength(16, CSS_PX),
-            .lineheight = makeCSSLength(0, CSS_AUTO),
-            .letterSpacing = makeCSSLength(0, CSS_PX),
-            .underlineOffset = makeCSSLength(0, CSS_AUTO),
-            .textalign = makeCSSLength(0, CSS_PX)};
-    return (Styles){
+            .fontsize = make_css_length(16, CSS_PX),
+            .lineheight = make_css_length(0, CSS_AUTO),
+            .letterSpacing = make_css_length(0, CSS_PX),
+            .underlineOffset = make_css_length(0, CSS_AUTO),
+            .textalign = make_css_length(0, CSS_PX)};
+    return (css_styles){
         .color = parent->style.color,
-        .fontsize = makeCSSLength(computedFontSize(parent), CSS_PX),
+        .fontsize = make_css_length(computedFontSize(parent), CSS_PX),
         .fontweight = parent->style.fontweight,
         .fontFamily = parent->style.fontFamily,
         .lineheight = computedLineHeight(parent),
@@ -73,27 +73,27 @@ Styles css_inherited_style(const dom_node *tag)
 /* Firefox's margin above and below a block, in its own font size. */
 static void setBlockMargin(dom_node *tag, double em)
 {
-    tag->style.margintop = makeCSSLength(em, CSS_EM);
-    tag->style.marginbottom = makeCSSLength(em, CSS_EM);
+    tag->style.margintop = make_css_length(em, CSS_EM);
+    tag->style.marginbottom = make_css_length(em, CSS_EM);
 }
 
 static void setHeading(dom_node *tag, double fontEm, double marginEm)
 {
-    tag->style.fontsize = makeCSSLength(fontEm, CSS_EM);
-    tag->style.fontweight = makeCSSLength(700, CSS_PX);
+    tag->style.fontsize = make_css_length(fontEm, CSS_EM);
+    tag->style.fontweight = make_css_length(700, CSS_PX);
     setBlockMargin(tag, marginEm);
 }
 
 /* A width or height attribute counts as a style that any rule overrides. */
-static CSSLength sizeAttr(const dom_node *tag, const char *name)
+static css_length sizeAttr(const dom_node *tag, const char *name)
 {
     const dom_attr *attr = dom_attr_find(tag->element.attrs, name);
     char text[16] = {0};
-    CSSLength length;
+    css_length length;
     if (!attr || slice_len(attr->value) >= sizeof(text))
-        return makeCSSLength(0, CSS_AUTO);
+        return make_css_length(0, CSS_AUTO);
     memcpy(text, slice_ptr(attr->value), slice_len(attr->value));
-    return css_length_read(text, &length) ? length : makeCSSLength(0, CSS_AUTO);
+    return css_length_read(text, &length) ? length : make_css_length(0, CSS_AUTO);
 }
 
 /* A frame for something that is not going to be drawn. */
@@ -103,9 +103,9 @@ static void setPlaceholder(dom_node *tag)
     tag->style.background = (SDL_Color){240, 240, 240, 255};
 }
 
-static void setBorder(dom_node *tag, BoxSide side, double width, SDL_Color color)
+static void setBorder(dom_node *tag, box_side side, double width, SDL_Color color)
 {
-    tag->style.border[side] = (Border){makeCSSLength(width, CSS_PX), color, true, true};
+    tag->style.border[side] = (css_border){make_css_length(width, CSS_PX), color, true, true};
 }
 
 static bool isInsideList(const dom_node *tag)
@@ -116,34 +116,34 @@ static bool isInsideList(const dom_node *tag)
     return false;
 }
 
-void parseStyle(dom_node *tag, FontCache *fontCache)
+void parse_style(dom_node *tag, css_font_cache *fontCache)
 {
     tag->style = css_inherited_style(tag);
     tag->style.opacity = 1;
-    tag->style.width = makeCSSLength(0, CSS_AUTO);
+    tag->style.width = make_css_length(0, CSS_AUTO);
     for (int side = 0; side < boxSides; side++)
-        tag->style.border[side].width = makeCSSLength(3, CSS_PX); /* once it is shown */
+        tag->style.border[side].width = make_css_length(3, CSS_PX); /* once it is shown */
 
     tag->style.displayInner = DISPLAY_INNER_FLOW;
     tag->style.displayOuter = DISPLAY_OUTER_BLOCK;
-    tag->style.rowGap = makeCSSLength(0, CSS_PX);
-    tag->style.columnGap = makeCSSLength(0, CSS_PX);
+    tag->style.rowGap = make_css_length(0, CSS_PX);
+    tag->style.columnGap = make_css_length(0, CSS_PX);
     tag->style.flexDirection = 0;
     tag->style.flexWrap = 0;
     tag->style.flexShrink = 1;
     tag->style.alignSelf = ALIGN_AUTO;
     tag->style.justifySelf = ALIGN_AUTO;
     tag->style.gridFlow = GRID_ROWS;
-    tag->style.marginleft = makeCSSLength(0, CSS_PX);
-    tag->style.marginright = makeCSSLength(0, CSS_PX);
-    tag->style.margintop = makeCSSLength(0, CSS_PX);
-    tag->style.marginbottom = makeCSSLength(0, CSS_PX);
+    tag->style.marginleft = make_css_length(0, CSS_PX);
+    tag->style.marginright = make_css_length(0, CSS_PX);
+    tag->style.margintop = make_css_length(0, CSS_PX);
+    tag->style.marginbottom = make_css_length(0, CSS_PX);
     tag->style.fitContent = 0;
 
-    tag->style.paddingleft = makeCSSLength(0, CSS_PX);
-    tag->style.paddingright = makeCSSLength(0, CSS_PX);
-    tag->style.paddingtop = makeCSSLength(0, CSS_PX);
-    tag->style.paddingbottom = makeCSSLength(0, CSS_PX);
+    tag->style.paddingleft = make_css_length(0, CSS_PX);
+    tag->style.paddingright = make_css_length(0, CSS_PX);
+    tag->style.paddingtop = make_css_length(0, CSS_PX);
+    tag->style.paddingbottom = make_css_length(0, CSS_PX);
 
     /* Everything below reads tag->element.*: a DOM_TEXT node's union arm is .text, not
        .element, so touching it here would be the "element.name of a text node is
@@ -228,7 +228,7 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
         break;
     case HTML_ELEMENT_B:
     case HTML_ELEMENT_STRONG:
-        tag->style.fontweight = makeCSSLength(700, CSS_PX);
+        tag->style.fontweight = make_css_length(700, CSS_PX);
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
@@ -239,18 +239,18 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
     case HTML_ELEMENT_OL:
         if (!isInsideList(tag))
             setBlockMargin(tag, 1);
-        tag->style.paddingleft = makeCSSLength(40, CSS_PX);
+        tag->style.paddingleft = make_css_length(40, CSS_PX);
         break;
     case HTML_ELEMENT_BODY:
-        tag->style.marginleft = tag->style.marginright = makeCSSLength(8, CSS_PX);
-        tag->style.margintop = tag->style.marginbottom = makeCSSLength(8, CSS_PX);
+        tag->style.marginleft = tag->style.marginright = make_css_length(8, CSS_PX);
+        tag->style.margintop = tag->style.marginbottom = make_css_length(8, CSS_PX);
         break;
     case HTML_ELEMENT_BUTTON:
         tag->style.borderBox = true;
         for (int side = 0; side < boxSides; side++)
             setBorder(tag, side, 1, (SDL_Color){129, 127, 132, 255});
-        tag->style.paddingleft = tag->style.paddingright = makeCSSLength(5, CSS_PX);
-        tag->style.paddingtop = tag->style.paddingbottom = makeCSSLength(2, CSS_PX);
+        tag->style.paddingleft = tag->style.paddingright = make_css_length(5, CSS_PX);
+        tag->style.paddingtop = tag->style.paddingbottom = make_css_length(2, CSS_PX);
         tag->style.background = (SDL_Color){239, 239, 239, 255};
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW_ROOT;
@@ -271,13 +271,13 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
         tag->style.displayInner = DISPLAY_INNER_FLEX;
         break;
     case HTML_ELEMENT_HR:
-        tag->style.height = makeCSSLength(1, CSS_PX);
-        tag->style.margintop = makeCSSLength(8, CSS_PX);
-        tag->style.marginbottom = makeCSSLength(8, CSS_PX);
+        tag->style.height = make_css_length(1, CSS_PX);
+        tag->style.margintop = make_css_length(8, CSS_PX);
+        tag->style.marginbottom = make_css_length(8, CSS_PX);
         tag->style.background = (SDL_Color){180, 180, 180, 255};
         break;
     case HTML_ELEMENT_SMALL:
-        tag->style.fontsize = makeCSSLength(computedFontSize(tag->parent) * 0.83, CSS_PX);
+        tag->style.fontsize = make_css_length(computedFontSize(tag->parent) * 0.83, CSS_PX);
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
@@ -286,10 +286,10 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
     case HTML_ELEMENT_TEXTAREA:
         for (int side = 0; side < boxSides; side++)
             setBorder(tag, side, 1, (SDL_Color){129, 127, 132, 255});
-        tag->style.paddingleft = makeCSSLength(6, CSS_PX);
-        tag->style.paddingtop = makeCSSLength(2, CSS_PX);
-        tag->style.paddingright = makeCSSLength(6, CSS_PX);
-        tag->style.paddingbottom = makeCSSLength(2, CSS_PX);
+        tag->style.paddingleft = make_css_length(6, CSS_PX);
+        tag->style.paddingtop = make_css_length(2, CSS_PX);
+        tag->style.paddingright = make_css_length(6, CSS_PX);
+        tag->style.paddingbottom = make_css_length(2, CSS_PX);
         tag->style.background = (SDL_Color){255, 255, 255, 255};
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
@@ -300,24 +300,24 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
         break;
     case HTML_ELEMENT_BLOCKQUOTE:
         setBorder(tag, SIDE_LEFT, 3, (SDL_Color){180, 180, 180, 255});
-        tag->style.paddingleft = makeCSSLength(9, CSS_PX);
-        tag->style.margintop = makeCSSLength(16, CSS_PX);
-        tag->style.marginbottom = makeCSSLength(16, CSS_PX);
+        tag->style.paddingleft = make_css_length(9, CSS_PX);
+        tag->style.margintop = make_css_length(16, CSS_PX);
+        tag->style.marginbottom = make_css_length(16, CSS_PX);
         tag->style.color = (SDL_Color){90, 90, 90, 255};
         break;
     case HTML_ELEMENT_PRE:
         tag->style.background = (SDL_Color){240, 240, 240, 255};
         for (int side = 0; side < boxSides; side++)
             setBorder(tag, side, 1, (SDL_Color){180, 180, 180, 255});
-        tag->style.paddingleft = tag->style.paddingright = makeCSSLength(9, CSS_PX);
-        tag->style.paddingtop = tag->style.paddingbottom = makeCSSLength(9, CSS_PX);
-        tag->style.margintop = makeCSSLength(16, CSS_PX);
-        tag->style.marginbottom = makeCSSLength(16, CSS_PX);
+        tag->style.paddingleft = tag->style.paddingright = make_css_length(9, CSS_PX);
+        tag->style.paddingtop = tag->style.paddingbottom = make_css_length(9, CSS_PX);
+        tag->style.margintop = make_css_length(16, CSS_PX);
+        tag->style.marginbottom = make_css_length(16, CSS_PX);
         break;
     case HTML_ELEMENT_CODE:
         tag->style.background = (SDL_Color){240, 240, 240, 255};
-        tag->style.paddingleft = makeCSSLength(4, CSS_PX);
-        tag->style.paddingright = makeCSSLength(4, CSS_PX);
+        tag->style.paddingleft = make_css_length(4, CSS_PX);
+        tag->style.paddingright = make_css_length(4, CSS_PX);
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         break;
@@ -363,7 +363,7 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
     /* Custom properties first, since any other declaration may use them in a var().
        Within each kind weakest first, each overwriting the one before: matched rules,
        then inline style="...", then the !important ones of both, in that same order.
-       The attribute's value need not be NUL-terminated: parseCSSProperties only
+       The attribute's value need not be NUL-terminated: parse_css_properties only
        ever reads content[ind..ind+len). */
     static const css_pass passes[] = {
         {.custom = true, .important = false}, {.custom = true, .important = true},
@@ -371,17 +371,17 @@ void parseStyle(dom_node *tag, FontCache *fontCache)
     const dom_attr *styleAttr = dom_attr_find(tag->element.attrs, "style");
     for (size_t i = 0; i < sizeof(passes) / sizeof(*passes); i++)
     {
-        for (const ContentNode *rule = tag->element.styleContentNodes; rule; rule = rule->next)
-            parseCSSProperties(tag, rule->content, 0, rule->len, passes[i], fontCache);
+        for (const css_content_node *rule = tag->element.styleContentNodes; rule; rule = rule->next)
+            parse_css_properties(tag, rule->content, 0, rule->len, passes[i], fontCache);
         if (styleAttr)
-            parseCSSProperties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value), passes[i], fontCache);
+            parse_css_properties(tag, slice_ptr(styleAttr->value), 0, (int)slice_len(styleAttr->value), passes[i], fontCache);
     }
 }
 
 /* Makes tag's ::before or ::after a real element, its first or last child, if the
    rules matched for it give it text. Everything after this stage then treats it like
    any other. It takes over *rules. */
-static void css_generate(dom_node *tag, ContentNode **rules, bool before, FontCache *fontCache)
+static void css_generate(dom_node *tag, css_content_node **rules, bool before, css_font_cache *fontCache)
 {
     if (!*rules)
         return;
@@ -399,8 +399,8 @@ static void css_generate(dom_node *tag, ContentNode **rules, bool before, FontCa
     made->element.styleContentNodes = *rules;
     *rules = nullptr;
 
-    made->parent = tag; /* not linked in yet: parseStyle() only looks upwards */
-    parseStyle(made, fontCache);
+    made->parent = tag; /* not linked in yet: parse_style() only looks upwards */
+    parse_style(made, fontCache);
     made->parent = nullptr;
     if (!made->first)
     {
@@ -420,18 +420,18 @@ static void css_generate(dom_node *tag, ContentNode **rules, bool before, FontCa
     }
 }
 
-void parseCSS(dom_node *DOM, FontCache *fontCache)
+void parse_css(dom_node *DOM, css_font_cache *fontCache)
 {
     if (!DOM)
         return;
-    parseStyle(DOM, fontCache);
+    parse_style(DOM, fontCache);
     if (DOM->kind == DOM_ELEMENT)
     {
         css_generate(DOM, &DOM->element.beforeContentNodes, true, fontCache);
         css_generate(DOM, &DOM->element.afterContentNodes, false, fontCache);
     }
     if (DOM->first)
-        parseCSS(DOM->first, fontCache);
+        parse_css(DOM->first, fontCache);
     if (DOM->next)
-        parseCSS(DOM->next, fontCache);
+        parse_css(DOM->next, fontCache);
 }

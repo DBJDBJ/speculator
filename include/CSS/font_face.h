@@ -1,5 +1,4 @@
-#ifndef CSS_FONT_FACE_H
-#define CSS_FONT_FACE_H
+#pragma once
 
 /*
     The @font-face rules a page declared: a family name and its src list, parsed here
@@ -30,4 +29,3 @@ typedef struct { css_font_face *first, *last; } css_font_face_list;
 bool css_font_face_add(css_font_face_list *list, dbj_str_slice family, dbj_str_slice src);
 void css_font_face_free(css_font_face *list);
 
-#endif
