@@ -118,7 +118,6 @@ static void render_underlines(const line_node *line, const tab_t *tab)
        text_extent() in html/inline_layout.c. */
     static const struct { double offset, thickness; } metrics[] = {
         [FONT_DEFAULT] = {0.075, 0.05},
-        [FONT_UBUNTU] = {0.138, 0.079},
         [FONT_SYSTEM] = {0.075, 0.05},
         [FONT_FACE] = {0.075, 0.05}};
 

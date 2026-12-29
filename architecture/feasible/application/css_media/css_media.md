@@ -59,7 +59,7 @@ Before this, every `@media` block was skipped, by the [selector design](../css_s
 |---|---|---|
 | bbc.com | 346 | 344 a largest width, from 399 to 8192 pixels; 2 `hover` |
 | Iceberg, stylesheet and page | 8 | 6 a largest width, from 340 to 900 pixels; the dark theme; reduced motion |
-| [Reference page](../reference_page_target/reference_page_target.md) | 8 | 7 a largest width, from 340 to 900 pixels; reduced motion |
+| Reference page (method.dbj.org) | 8 | 7 a largest width, from 340 to 900 pixels; reduced motion |
 
 At Speculator's starting width, 1200 pixels, 40 of bbc.com's blocks hold: the 38 that test for 1279 or 8192 pixels, and the 2 for `hover`. None hold on the other two pages; theirs are for narrower windows.
 

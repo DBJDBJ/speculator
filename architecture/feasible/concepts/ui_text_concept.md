@@ -64,9 +64,9 @@ alias fontconfig always has an answer for (see `system_default_font_path()` in
 already uses for *page* text's own last-resort fallback -- one answer for "what font with
 nothing else to go on", not two. The reasoning: Poppins itself carried no documented
 reason for being the one bundled choice (see that AADR's step for this), bundling a file
-plus the Ubuntu one already bundled was two fonts' worth of disk for a guarantee nobody
-had asked to keep, and a modern humanist sans close to Noto Sans is what virtually every
-OS ships one of already -- the remaining machine-to-machine variation is the same
+was disk spent on a guarantee nobody had asked to keep, and a modern humanist sans close
+to Noto Sans is what virtually every OS ships one of already -- the remaining
+machine-to-machine variation is the same
 variation page text already accepts for a system-matched font-family.
 
 ---

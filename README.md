@@ -33,4 +33,4 @@ Application [`architecture/`](architecture/) is where `design` happens before co
 
 ## Licenses
 
-(c) 2026 by [dbj@dbj.org](https://dbj.org/) & [Claude](https://claude.ai/) as apprentice| [MIT license](LICENSE) | The bundled [Ubuntu](https://design.ubuntu.com/font) font uses the [Ubuntu Font Licence](assets/Ubuntu/LICENCE.txt). Where no bundled font applies, Speculator opens whatever font this machine's own fontconfig resolves `"Noto Sans"` (or, failing that, the generic `"sans-serif"`) to — a file already covered by that machine's own install, not one Speculator ships.
+(c) 2026 by [dbj@dbj.org](https://dbj.org/) & [Claude](https://claude.ai/) as apprentice| [MIT license](LICENSE) | Speculator bundles no fonts of its own: it opens whatever font this machine's own fontconfig resolves `"Noto Sans"` (or, failing that, the generic `"sans-serif"`) to for its own chrome text and as page text's last resort, and whatever `font-family` a page itself asks for otherwise — fonts already covered by that machine's own install, not ones Speculator ships.

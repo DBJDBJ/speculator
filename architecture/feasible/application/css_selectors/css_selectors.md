@@ -53,7 +53,7 @@ This is all the reference page needs. Its remaining selectors are for states it 
 
 ## Context
 
-This is step 2 of the [reference page plan](../reference_page_target/reference_page_target.md#the-plan), in stage 3 of [the pipeline](../../logic/the_pipeline/the_pipeline.md#stages).
+This is stage 3 of [the pipeline](../../logic/the_pipeline/the_pipeline.md#stages).
 
 Today a selector is split on spaces and each piece is compared as one name. So `.logo a` works, but `.logo-switches>*`, `:root` and `[data-theme=light] .sun` can never match. The tree also merges rules with the same selector, and the later one wipes out the earlier.
 

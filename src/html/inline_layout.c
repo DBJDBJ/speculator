@@ -183,14 +183,6 @@ static TTF_Font *open_page_font(const dom_node *tag, int scale)
            only a regular/bold split -- no separate medium cut to pick between. */
         font = TTF_OpenFontDPI(weight < 600 ? chrome_font_path : chrome_font_bold_path, point, dpi, dpi);
         break;
-    case FONT_UBUNTU:
-    {
-        /* One variable font file. Its named weights are chosen by the upper 16 bits of the
-           face index: 3 is Regular, 4 Medium, 5 Bold. */
-        long instance = weight < 450 ? 3 : weight < 600 ? 4 : 5;
-        font = TTF_OpenFontIndexDPI("assets/Ubuntu/Ubuntu[wdth,wght].ttf", point, instance << 16, dpi, dpi);
-        break;
-    }
     case FONT_SYSTEM:
         /* Whatever weight this one file actually is: no per-weight files to pick between,
            unlike the two bundled fonts above -- a later step can ask TTF_SetFontStyle()
@@ -228,7 +220,6 @@ static TTF_Font *open_page_font(const dom_node *tag, int scale)
     switch (was.tag)
     {
     case FONT_DEFAULT:
-    case FONT_UBUNTU:
         return true; /* nothing else varies between two uses of the same fixed font */
     case FONT_SYSTEM:
         return was.systemFontPath == now.systemFontPath;
@@ -290,7 +281,6 @@ typedef struct { double above, below; } extent_t;
        fonts_solution.md. */
     static const struct { double ascent, descent, gap; } metrics[] = {
         [FONT_DEFAULT] = {1.05, 0.35, 0.1},
-        [FONT_UBUNTU] = {0.932, 0.189, 0},
         [FONT_SYSTEM] = {1.05, 0.35, 0.1},
         [FONT_FACE] = {1.05, 0.35, 0.1}};
 

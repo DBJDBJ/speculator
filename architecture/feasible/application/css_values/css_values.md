@@ -42,7 +42,7 @@ uid: 2026-12-27-css-values
 
 ## Context
 
-This is step 4 of the [reference page plan](../reference_page_target/reference_page_target.md#the-plan), in stage 3 of [the pipeline](../../logic/the_pipeline/the_pipeline.md#stages).
+This is stage 3 of [the pipeline](../../logic/the_pipeline/the_pipeline.md#stages).
 
 Nearly every colour and size on the reference page is a `var()`, and its main widths and heights are `calc()`s over them:
 

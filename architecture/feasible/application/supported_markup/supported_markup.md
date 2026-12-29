@@ -26,8 +26,6 @@ uid: 2026-12-25-supported-markup
 
 One table, in this file, is the record of HTML speculator supports, and to what extent.
 
-Reference page: see [reference_page_target.md](../reference_page_target/reference_page_target.md).
-
 ## Tag table
 
 Status column uses the shared markup and colours from [dbj_statuses.md](../../../dbj_statuses.md): `yes` → done, `no` → tbd, `partial` → doing.

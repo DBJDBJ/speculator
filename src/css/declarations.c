@@ -240,14 +240,12 @@ static void apply_place_items(css_styles *style, const char *value)
     return nullptr;
 }
 
-/* The list's own @font-face match if one of its names was fetched, else its first bundled
-   font in a list such as: "Segoe UI", Ubuntu, sans-serif -- or, if none of the list is
-   bundled either, the list's own first choice matched against this machine's installed
-   fonts (see architecture/feasible/application/fonts_solution/fonts_solution.md), falling
-   back to this machine's own default sans-serif if fontconfig has no match either. */
+/* The list's own @font-face match if one of its names was fetched, else the list's first
+   choice matched against this machine's installed fonts (see
+   architecture/feasible/application/fonts_solution/fonts_solution.md), falling back to
+   this machine's own default sans-serif if fontconfig has no match either. */
 [[nodiscard]] static css_font_family read_font_family(const char *value, css_font_cache *fontCache)
 {
-    static const css_keyword bundled[] = {{"Ubuntu", FONT_UBUNTU}};
     static const char around[] = " \t\r\n\"'";
 
     const char *firstName = nullptr;
@@ -269,9 +267,6 @@ static void apply_place_items(css_styles *style, const char *value)
         const css_font_face *face = fontCache ? match_font_face(fontCache->fontFaces, name, len) : nullptr;
         if (face)
             return (css_font_family){.tag = FONT_FACE, .face = face};
-        for (size_t i = 0; i < sizeof(bundled) / sizeof(*bundled); i++)
-            if (strlen(bundled[i].name) == len && !strncasecmp(name, bundled[i].name, len))
-                return (css_font_family){.tag = bundled[i].value};
     }
 
     const char *systemPath = firstName && fontCache ? system_font_match(fontCache, firstName, firstLen) : nullptr;

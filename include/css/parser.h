@@ -156,14 +156,13 @@ typedef enum : unsigned char
 
 typedef struct css_font_face css_font_face;
 
-/* The bundled Ubuntu font page text can use, this machine's own default sans-serif
-   (resolved once via fontconfig, see system_default_font_path()), a font fontconfig
-   matched for a name the page itself asked for, or one the page fetched itself with
-   @font-face -- see architecture/feasible/application/fonts_solution/fonts_solution.md. */
+/* This machine's own default sans-serif (resolved once via fontconfig, see
+   system_default_font_path()), a font fontconfig matched for a name the page itself
+   asked for, or one the page fetched itself with @font-face -- see
+   architecture/feasible/application/fonts_solution/fonts_solution.md. */
 typedef enum : unsigned char
 {
     FONT_DEFAULT, /* also when a page names no font, or none of these, and no system match */
-    FONT_UBUNTU,
     FONT_SYSTEM,  /* systemFontPath below points into the page's tab_t.fontCache */
     FONT_FACE     /* face below points into the page's tab_t.fontFaces, bytes already fetched */
 } css_font_family_tag;
