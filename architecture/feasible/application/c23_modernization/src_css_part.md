@@ -139,18 +139,9 @@ fix there.
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: inherited case style"]
-        FILES["color.c, declarations.c, font_face.c, grid.c, media.c,\nparser.c, selectors.c, style.c, system_fonts.c, values.c\ncamelCase statics, one PascalCase type,\none int flag that is really bool"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](src_css_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["every file: snake_case statics and types,\nbool where a flag was called for,\nnodiscard on every query/predicate"]
-    end
-
-    FILES -->|steps 1, 3, 4 -- step 2 is none| ALL
-```
+Diagram source: [src_css_part.drawio](src_css_part.drawio)
 
 ## Consequences
 

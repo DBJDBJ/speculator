@@ -116,22 +116,9 @@ walks or paints the layout tree touches these types too.
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: mixed guard and case style"]
-        CLEAN["media.h / font_face.h /\nselectors.h / values.h\npragma-once-ready: snake_case,\nenum : unsigned char already"]
-        DIRTY["parser.h / grid.h /\nstyle.h / system_fonts.h\nifndef guards, PascalCase/camelCase,\nenums with no underlying type"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](css_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["every header: pragma once,\nsnake_case types and functions,\nevery enum : unsigned char"]
-    end
-
-    UNION["Styles: stays one flat property bag --\nnot tagged variant data, no kind to switch on"]
-
-    DIRTY -->|steps 1, 2, 5| ALL
-    CLEAN -->|steps 1, 3 only| ALL
-```
+Diagram source: [css_part.drawio](css_part.drawio)
 
 ## Consequences
 

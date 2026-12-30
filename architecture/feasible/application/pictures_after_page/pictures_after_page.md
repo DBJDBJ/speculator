@@ -59,21 +59,9 @@ In [the pipeline](../../logic/the_pipeline/the_pipeline.md#rules), stage 1 fetch
 
 ## Architecture
 
-```mermaid
-sequenceDiagram
-    participant Page as Page thread
-    participant Main as Main thread
-    participant Pictures as Picture thread
-    Page->>Page: stages 1 to 5, without pictures
-    Page->>Main: finished page
-    Main->>Main: stage 6, page is visible
-    Main->>Pictures: list of picture addresses
-    loop every picture, in page order
-        Pictures->>Pictures: fetch and decode
-        Pictures->>Main: decoded picture, or failure
-        Main->>Main: stages 5 and 6 again
-    end
-```
+![The page thread does stages 1 to 5 without pictures and hands the finished page to the main thread, which paints it. The main thread then gives the picture thread the addresses. For every picture, the picture thread fetches and decodes it and hands it back, and the main thread runs stages 5 and 6 again.](pictures_after_page_sequence.drawio.png)
+
+Diagram source: [pictures_after_page_sequence.drawio](pictures_after_page_sequence.drawio)
 
 An arriving picture changes one box's size, not which boxes there are. So the layout tree stays, and only flow (stage 5) and paint (stage 6) run again, as they do when the window is resized.
 

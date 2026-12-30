@@ -128,18 +128,9 @@ to change.
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: inherited case style"]
-        FILES["network.c: camelCase statics, Response struct,\ntwo bool-in-disguise int locals\nmain.c: drawFrame"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](src_network_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["snake_case statics and types,\nbool where a flag was called for,\ntwo libcurl callbacks keep their int return"]
-    end
-
-    FILES -->|steps 1, 3, 4 -- step 2 is none| ALL
-```
+Diagram source: [src_network_part.drawio](src_network_part.drawio)
 
 ## Consequences
 

@@ -100,20 +100,9 @@ directory, same structural reason as every other AADR in this series:
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: inherited guard and case style"]
-        HDRS["tabs.h / events.h / font_faces.h /\npictures.h / address_resolve.h\nifndef guards, PascalCase/camelCase,\nint flags that are really bool"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](browser_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["every header: pragma once,\nsnake_case types, functions, globals,\nbool flags"]
-    end
-
-    TABT["Tab -> tab_t, TAB_STATE -> tab_state_t --\nthe _t suffix, DBJ's choice, not a bare\ncase-fold or a descriptive qualifier"]
-
-    HDRS -->|steps 1, 2, 3, 4| ALL
-```
+Diagram source: [browser_part.drawio](browser_part.drawio)
 
 ## Consequences
 

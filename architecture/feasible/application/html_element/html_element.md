@@ -117,25 +117,9 @@ is this" or "what data does this kind legitimately carry."
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: one flat TagNode, ad hoc dispatch"]
-        TN["TagNode\nname: char*\n(every tag's fields, always present)"]
-        TN --> S1["style.c: if/else on tag->name"]
-        TN --> S2["selectors.c: if/else on tag->name"]
-        TN --> S3["layout.c: if/else on tag->name"]
-        TN --> S4["serialize.c: if/else on tag->name"]
-        TN --> S5["...4 more files, same pattern"]
-    end
+![Current: one flat tag type that every file tests by name. Proposed: a tagged union that every file switches on.](html_element.drawio.png)
 
-    subgraph proposed["Proposed: tagged union, exhaustive switch"]
-        HE["HtmlElement\nkind: HtmlElementEnum\nunion { img; svg; canvas; ... }"]
-        HE --> X1["style.c: switch (kind), no default"]
-        HE --> X2["selectors.c: switch (kind), no default"]
-        HE --> X3["layout.c: switch (kind), no default"]
-        HE --> X4["serialize.c: switch (kind), no default"]
-    end
-```
+Diagram source: [html_element.drawio](html_element.drawio)
 
 `include/HTML/html_element.h` holds:
 

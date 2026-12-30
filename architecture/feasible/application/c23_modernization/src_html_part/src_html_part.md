@@ -168,28 +168,9 @@ fix there.
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph stage2["Stage 2: Parse"]
-        parse["dom_parse.c, html_element.c\n(parse.md)"]
-    end
-    subgraph stage13["Stages 1 / 3: fetch, style, drive the page"]
-        pipeline["parser.c\n(pipeline.md)"]
-    end
-    subgraph stage4["Stage 4: Build layout tree"]
-        layouttree["layout_tree.c\n(layout_tree.md)"]
-    end
-    subgraph stage5["Stage 5: Flow (box model)"]
-        box["layout.c -- NaturalSize -> natural_size_t\n(box_layout.md)"]
-        inline["inline_layout.c -- Extent -> extent_t\n(inline_layout.md)"]
-        flexgrid["flex_layout.c, grid_layout.c -- Track -> track_t\n(flex_grid_layout.md)"]
-    end
-    subgraph outside["Outside the pipeline"]
-        serialize["serialize.c -- the only bool step\n(serialize.md)"]
-    end
+![The source files grouped by pipeline stage, in the order they are worked on.](src_html_part.drawio.png)
 
-    parse --> pipeline --> layouttree --> box --> inline --> flexgrid
-```
+Diagram source: [src_html_part.drawio](src_html_part.drawio)
 
 ## Consequences
 

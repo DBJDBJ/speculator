@@ -137,20 +137,9 @@ src/utils/mouse.c
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: inherited guard and case style"]
-        HDRS["dbj_browser_log.h / dbj_config.h / dbj_exe_dir.h /\nhashmap.h / mouse.h\nifndef guards, PascalCase/camelCase,\nint flags that are really bool"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](utils_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["every header: pragma once,\nsnake_case types, functions, globals,\nbool flags, dom_result-style aliases"]
-    end
-
-    DBJT["DbjConfig -> dbj_config_t --\nthe _t suffix, same call as Tab -> tab_t,\nglobal stays dbj_config"]
-
-    HDRS -->|steps 1, 2, 3, 4, 5| ALL
-```
+Diagram source: [utils_part.drawio](utils_part.drawio)
 
 ## Consequences
 

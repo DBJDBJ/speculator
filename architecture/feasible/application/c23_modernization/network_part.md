@@ -136,18 +136,9 @@ rename script runs: `include/browser/address_resolve.h`'s own comment
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: inherited guard and case style"]
-        HDR["network.h\nifndef guard, PascalCase/camelCase"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](network_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["network.h: pragma once,\nsnake_case types and functions"]
-    end
-
-    HDR -->|steps 1, 3, 4 -- step 2 is none| ALL
-```
+Diagram source: [network_part.drawio](network_part.drawio)
 
 ## Consequences
 

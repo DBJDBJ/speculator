@@ -135,22 +135,9 @@ being moved into a union.
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: mixed guard style"]
-        DN["dom_node.h\npragma once, snake_case,\nnullptr/constexpr"]
-        OTHER["formatting.h / html_element.h /\nlayout.h / parser.h / utils.h\nifndef guards, PascalCase/camelCase"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](html_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["every header: pragma once,\nsnake_case types and functions"]
-    end
-
-    LN["LayoutNode: stays one flat struct --\nstep 4 found no safe union split"]
-
-    OTHER -->|step 1, 5| ALL
-    DN -->|already there| ALL
-```
+Diagram source: [html_part.drawio](html_part.drawio)
 
 ## Consequences
 

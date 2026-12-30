@@ -154,18 +154,9 @@ macro-seam gotcha `network_part.md` hit does not apply here.
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: inherited case style"]
-        FILES["address_resolve.c, events.c, font_faces.c,\npictures.c, tabs.c\ncamelCase statics, 4 PascalCase types,\nfive bool-in-disguise int spots"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](src_browser_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["every file: snake_case statics and types,\nbool where a flag was called for,\nnodiscard on every query/predicate"]
-    end
-
-    FILES -->|steps 1, 2, 3, 4| ALL
-```
+Diagram source: [src_browser_part.drawio](src_browser_part.drawio)
 
 ## Consequences
 

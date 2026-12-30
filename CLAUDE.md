@@ -48,7 +48,7 @@ only (data/tag shapes, dispatch flow, module relationships), not a
 line-by-line mapping of the diagram to the code or back. A diagram that
 tries to mirror the code exactly has failed at being a diagram.
 
-Diagrams first try with draw.io xml files then mermaid. Object Sequence diagrams should ne mermaid made.
+All diagrams, sequence diagrams included, are made with draw.io. No other diagramming tool is used.
 
 ## DBJ Taxonomy
 
@@ -97,6 +97,10 @@ here instead.
     - `page_t`, one per loaded document, wired by `page_init()`. It has no mutex:
       a page belongs to one thread at a time. See
       `include/browser/page.h`/`src/browser/page.c`.
+
+    Exception: the interface of a shared object. It hides what is behind it, so
+    opaque types are allowed there, and its functions are looked up when it is
+    loaded. See `architecture/feasible/application/cache_storage/cache_storage.md`.
 - Never add a `default` case to a `switch` over an enum/tag in these
   examples — the missing `default` is intentional, so `-Werror` can
   catch unhandled enum variants at compile time. Build with

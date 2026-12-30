@@ -28,7 +28,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 
 | | Issue | Status | State |
 |---|---|---|---|
-| 1.1 | No cache | <b class="dbj_doing"></b> | LADR agreed, AADR next<br>[The Cache, LADR](../logic/the_cache/the_cache.md)<br>[The Cache Issue](#the-cache-issue) |
+| 1.1 | No cache | <b class="dbj_doing"></b> | LADR and AADR agreed<br>[The Cache, LADR](../logic/the_cache/the_cache.md)<br>[Cache storage, AADR](cache_storage/cache_storage.md)<br>[The Cache Issue](#the-cache-issue) |
 | 1.2 | Downloads aren't compressed (we never ask the server for it), and no time limit is set for a server that stops answering | <b class="dbj_tbd"></b> | small fix, found just now |
 
 ## **2. Medium: the program's structure**

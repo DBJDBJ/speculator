@@ -107,20 +107,9 @@ reference these types, functions and globals.
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph current["Current: inherited guard and case style"]
-        HDRS["renderer.h / chrome.h / suggestions.h\nifndef guards, PascalCase/camelCase,\nint flags that are really bool"]
-    end
+![The style the files have now, the steps, and the one style proposed for all of them.](renderer_part.drawio.png)
 
-    subgraph proposed["Proposed: one style throughout"]
-        ALL["every header: pragma once,\nsnake_case types, functions, globals,\nbool flags"]
-    end
-
-    ARRAY["image_elms: stays ten hand-declared fields --\nstep 3 found the array shape, didn't force it"]
-
-    HDRS -->|steps 1, 2, 4, 5| ALL
-```
+Diagram source: [renderer_part.drawio](renderer_part.drawio)
 
 ## Consequences
 
