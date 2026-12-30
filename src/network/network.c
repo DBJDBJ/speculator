@@ -47,6 +47,13 @@ void network_init(int cacheMegabytes)
         DBJ_WARN_LOG("network_init: the cache cannot be used, everything will be downloaded");
 }
 
+empty_cache_outcome network_empty_cache(void)
+{
+    if (!cache)
+        return CACHE_NOT_IN_USE;
+    return cache_empty(cache) ? CACHE_EMPTIED : CACHE_NOT_EMPTIED;
+}
+
 static void prune_cache(void)
 {
     if (!cache)

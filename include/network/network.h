@@ -24,6 +24,15 @@ typedef enum : unsigned short
 void network_init(int cacheMegabytes);
 /* No thread may still be fetching. */
 void network_shutdown(void);
+typedef enum : unsigned char
+{
+    CACHE_EMPTIED,
+    CACHE_NOT_IN_USE, /* switched off, or it could not be opened */
+    CACHE_NOT_EMPTIED /* not all of it */
+} empty_cache_outcome;
+
+/* Drops every copy kept of what was downloaded. */
+[[nodiscard]] empty_cache_outcome network_empty_cache(void);
 /* To be called at the end of every thread that fetched something. */
 void network_thread_end(void);
 [[nodiscard]] resolved_url_ptr_result resolve_url(const char *base, const char *href);

@@ -18,6 +18,11 @@
 static char statusMessage[160];
 static bool statusMessageIsWarning;
 
+constexpr Uint32 noticeMs = 4000;
+static char notice[160];
+static bool noticeIsWarning;
+static Uint32 noticeTicks; /* when it was first shown */
+
 void set_status_message(const char *message, bool isWarning)
 {
     if (!message || !message[0])
@@ -28,6 +33,13 @@ void set_status_message(const char *message, bool isWarning)
     }
     snprintf(statusMessage, sizeof statusMessage, "%s", message);
     statusMessageIsWarning = isWarning;
+}
+
+void show_status_notice(const char *message, bool isWarning)
+{
+    snprintf(notice, sizeof notice, "%s", message);
+    noticeIsWarning = isWarning;
+    noticeTicks = SDL_GetTicks();
 }
 
 static void draw_status_bar_text(const char *text, SDL_Color fg, SDL_Rect clip)
@@ -93,8 +105,11 @@ void draw_status_bar(void)
 
     char copyrightMessage[160];
     snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s", SPECULATOR_COPYRIGHT);
-    const char *message = statusMessage[0] ? statusMessage : copyrightMessage;
-    SDL_Color messageFg = statusMessage[0] && statusMessageIsWarning ? warnFg : tab_fg;
+    if (notice[0] && SDL_GetTicks() - noticeTicks > noticeMs)
+        notice[0] = '\0';
+    const char *message = statusMessage[0] ? statusMessage : notice[0] ? notice : copyrightMessage;
+    bool isWarning = statusMessage[0] ? statusMessageIsWarning : notice[0] && noticeIsWarning;
+    SDL_Color messageFg = isWarning ? warnFg : tab_fg;
     SDL_Rect messageClip = {
         dividerX + 2 * BORDER_PADDING,
         barRect.y + BORDER_PADDING,

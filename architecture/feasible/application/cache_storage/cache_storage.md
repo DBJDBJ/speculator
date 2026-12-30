@@ -1,5 +1,5 @@
 ---
-version: 0.5
+version: 0.6
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -43,7 +43,7 @@ uid: 2026-12-30-cache-storage
 | Size limit | 256 MB, can be changed with `cache_folders_max_size` in `speculator.ini`; 0 switches the cache off |
 | When the limit is applied | when the browser closes. Copies unused the longest are dropped, until a tenth of the limit is free |
 | Largest single copy | one eighth of the limit, so one huge picture cannot push out everything else |
-| Emptying | an entry in the browser's menu |
+| Emptying | "Empty Cache" in the browser's menu; the status bar shows the outcome |
 | Database connection | one, shared by all threads, used by one thread at a time |
 
 ## Context
@@ -137,7 +137,7 @@ None can be used as it is, so the cache is our own. If a better one appears, it 
 1. The interface, its tests, and the library that keeps and finds copies. The browser does not use it yet. **Done.**
 2. The browser uses copies that are still good and those needed by back and forward. **Done.**
 3. Ask the site about copies that may be old. Reload always asks. **Done.**
-4. Size limit: **done.** Emptying from the menu: not yet.
+4. Size limit, and emptying from the menu. **Done.**
 5. Measure the same page again, first and second visit, and record it here.
 
 Each step is built, checked with the sanitizers, and agreed before the next.

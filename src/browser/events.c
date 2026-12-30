@@ -753,6 +753,23 @@ void draw_context_menu(void)
     }
 }
 
+static void empty_cache(void)
+{
+    switch (network_empty_cache())
+    {
+    case CACHE_EMPTIED:
+        show_status_notice("The cache is empty now", false);
+        break;
+    case CACHE_NOT_IN_USE:
+        show_status_notice("The cache is not in use", false);
+        break;
+    case CACHE_NOT_EMPTIED:
+        DBJ_ERR_LOG("empty_cache: some copies could not be removed");
+        show_status_notice("The cache could not be emptied", true);
+        break;
+    }
+}
+
 [[nodiscard]] static bool handle_settings_menu_click(int x, int y, bool *running)
 {
     if (!SHOW_SETTINGS_MENU)
@@ -789,6 +806,9 @@ void draw_context_menu(void)
     case 5:
         break;
     case 6:
+        empty_cache();
+        break;
+    case 7:
         *running = false;
         break;
     default:

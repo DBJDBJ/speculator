@@ -8,7 +8,8 @@ image_elms settingsIcons = {
     .src4 = "assets/icons/debug.png",
     .src5 = "assets/icons/help.png",
     .src6 = "assets/icons/settings2.png",
-    .src7 = "assets/icons/exit.png",
+    .src7 = "assets/icons/x.png",
+    .src8 = "assets/icons/exit.png",
     .t1 = nullptr,
     .t2 = nullptr,
     .t3 = nullptr,
@@ -29,7 +30,8 @@ image_elms settingsText = {
     .src4 = "Debug",
     .src5 = "Help",
     .src6 = "Settings",
-    .src7 = "Exit",
+    .src7 = "Empty Cache",
+    .src8 = "Exit",
     .t1 = nullptr,
     .t2 = nullptr,
     .t3 = nullptr,
@@ -46,7 +48,7 @@ image_elms settingsText = {
 bool SHOW_SETTINGS_MENU = false;
 int hoveredSettingsRow = -1;
 
-#define SETTINGS_MENU_ROWS 7
+#define SETTINGS_MENU_ROWS 8
 #define SETTINGS_MENU_WIDTH 300
 
 int settings_row_height(void)
@@ -125,11 +127,11 @@ void render_setting(void)
 
     SDL_Texture *icons[] = {
         settingsIcons.t1, settingsIcons.t2, settingsIcons.t3, settingsIcons.t4,
-        settingsIcons.t5, settingsIcons.t6, settingsIcons.t7
+        settingsIcons.t5, settingsIcons.t6, settingsIcons.t7, settingsIcons.t8
     };
     SDL_Texture *labels[] = {
         settingsText.t1, settingsText.t2, settingsText.t3, settingsText.t4,
-        settingsText.t5, settingsText.t6, settingsText.t7
+        settingsText.t5, settingsText.t6, settingsText.t7, settingsText.t8
     };
     for (size_t row = 0; row < sizeof(icons) / sizeof(*icons); row++)
     {
