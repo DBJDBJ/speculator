@@ -4,21 +4,8 @@
 
 #include <pthread.h>
 
-/* Contiguous, fixed-capacity storage for every open tab -- see
-   architecture/feasible/application/application_structure/application_structure.md.
-   items[0..capacity) is allocated once (capacity == max_tabs, dbj_config.h) and never
-   moved or grown again, so a tab_t* handed out by app_t::add_tab stays valid
-   for the rest of the run. Closing a tab marks its slot tab_t::free instead of
-   shifting the rest down; items[0..count) may hold a mix of live and freed slots,
-   items[count..capacity) are never-yet-used. */
-typedef struct
-{
-    tab_t *items;
-    int count;
-    int capacity;
-} tab_array_t;
-
-/* The one and only host of the open-tab collection -- same AADR as above.
+/* The one and only host of the open-tab collection (tab_array_t, browser/tabs.h) --
+   see architecture/feasible/application/application_structure/application_structure.md.
    A GCC constructor builds the single instance before main() runs: data
    zeroed, current = -1, lock initialized, every function pointer below
    wired up; a GCC destructor tears down its mutex after main() returns.

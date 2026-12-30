@@ -149,6 +149,51 @@ static void clear_history(char **stack, int *count)
     *count = 0;
 }
 
+tab_t *tab_array_get_next_free(tab_array_t *array)
+{
+    for (int index = 0; index < array->count; index++)
+        if (array->items[index].free)
+        {
+            array->items[index] = (tab_t){0};
+            return &array->items[index];
+        }
+
+    if (array->count >= array->capacity)
+    {
+        if (array->capacity >= max_tabs)
+            return nullptr;
+
+        int newCapacity = array->capacity + tab_array_chunk;
+        if (newCapacity > max_tabs)
+            newCapacity = max_tabs;
+
+        tab_t *grown = DBJ_REALLOC(array->items, (size_t)newCapacity * sizeof(*grown));
+        if (!grown)
+        {
+            DBJ_FATAL_LOG("Out of memory: tab_array_get_next_free: failed to grow tab array to %d slots", newCapacity);
+            exit(1);
+        }
+        array->items = grown;
+        array->capacity = newCapacity;
+    }
+
+    tab_t *tab = &array->items[array->count++];
+    *tab = (tab_t){0};
+    return tab;
+}
+
+void tab_array_remove(tab_array_t *array, int index)
+{
+    tab_t *tab = &array->items[index];
+    if (tab->free)
+    {
+        DBJ_WARN_LOG("tab_array_remove: slot %d is already free -- double close_tab()?", index);
+        return;
+    }
+    tab_release(tab);
+    tab->free = true;
+}
+
 void tab_release(tab_t *tab)
 {
     cancel_tab_load(tab);

@@ -111,7 +111,7 @@ constexpr char SPECULATOR_COPYRIGHT[] = "dbj@dbj.org";
    until then this constant is declared but not yet read anywhere. */
 constexpr int max_tabs = 512;
 
-/* tab_array_t's backing store (src/browser/app_t.c) grows by this many
+/* tab_array_t's backing store (src/browser/tabs.c) grows by this many
    slots at a time, via DBJ_REALLOC, instead of allocating max_tabs slots
    up front -- a build-time constant for the same reason max_tabs is. */
 constexpr int tab_array_chunk = 0xFF;

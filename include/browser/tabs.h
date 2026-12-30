@@ -29,8 +29,33 @@ typedef struct tab_t{
     int forwardCount;
     int forwardCap;
     bool bookmarked;
-    bool free; /* true: this array slot holds no tab -- see browser/app_t.h's tab_array_t */
+    bool free; /* true: this array slot holds no tab -- see tab_array_t below */
 } tab_t;
+
+/* Contiguous storage for every open tab -- see
+   architecture/feasible/application/application_structure/application_structure.md.
+   Owned by app_t (browser/app_t.h) as a plain field; grows in tab_array_chunk-sized
+   steps (DBJ_REALLOC, dbj_config.h) up to max_tabs, reusing a closed tab's slot
+   first. A tab_t* this hands out stays valid across a later grow (realloc
+   preserves contents, just moves them). Closing a tab marks its slot tab_t::free
+   instead of shifting the rest down; items[0..count) may hold a mix of live and
+   freed slots, items[count..capacity) are never-yet-used. */
+typedef struct
+{
+    tab_t *items;
+    int count;
+    int capacity;
+} tab_array_t;
+
+/* The next free slot in array, reusing a closed tab's slot before growing.
+   nullptr once max_tabs slots are all in use. */
+[[nodiscard]] tab_t *tab_array_get_next_free(tab_array_t *array);
+
+/* Frees the slot at index: releases its tab_t's resources (tab_release())
+   and marks it free for tab_array_get_next_free to reuse. Logs and does
+   nothing else if the slot is already free -- closing the same tab twice
+   is a caller bug worth seeing, not silently tolerating. */
+void tab_array_remove(tab_array_t *array, int index);
 
 extern tab_t *hovered_close_tab;
 extern int tab_offset;

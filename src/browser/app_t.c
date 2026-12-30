@@ -1,9 +1,6 @@
 #include "browser/app_t.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
-#include "utils/dbj_config.h"
-
-#include <dbj_alloc.h>
 
 static app_t the_app;
 
@@ -54,66 +51,9 @@ static void set_current_tab_impl(app_t *self, tab_t *tab)
     self->current = tab ? (int)(tab - self->tabs.items) : -1;
 }
 
-/* The next free slot in self->tabs, reusing a closed tab's slot before
-   growing. Growing is in tab_array_chunk-sized steps (DBJ_REALLOC), not
-   all max_tabs slots up front -- every tab_t* this hands out stays valid
-   across a later grow (realloc preserves contents, just moves them), and
-   the only tab_t* held across frames elsewhere (hovered_close_tab,
-   events.c's last_synced_tab) are only ever pointer-compared, never
-   dereferenced, so a move never reaches a stale one. nullptr once
-   max_tabs slots are all in use. */
-[[nodiscard]] static tab_t *tab_array_get_next_free(app_t *self)
-{
-    for (int index = 0; index < self->tabs.count; index++)
-        if (self->tabs.items[index].free)
-        {
-            self->tabs.items[index] = (tab_t){0};
-            return &self->tabs.items[index];
-        }
-
-    if (self->tabs.count >= self->tabs.capacity)
-    {
-        if (self->tabs.capacity >= max_tabs)
-            return nullptr;
-
-        int newCapacity = self->tabs.capacity + tab_array_chunk;
-        if (newCapacity > max_tabs)
-            newCapacity = max_tabs;
-
-        tab_t *grown = DBJ_REALLOC(self->tabs.items, (size_t)newCapacity * sizeof(*grown));
-        if (!grown)
-        {
-            DBJ_FATAL_LOG("Out of memory: tab_array_get_next_free: failed to grow tab array to %d slots", newCapacity);
-            exit(1);
-        }
-        self->tabs.items = grown;
-        self->tabs.capacity = newCapacity;
-    }
-
-    tab_t *tab = &self->tabs.items[self->tabs.count++];
-    *tab = (tab_t){0};
-    return tab;
-}
-
-/* Frees the slot at index: releases its tab_t's resources (tab_release())
-   and marks it free for tab_array_get_next_free to reuse. Logs and does
-   nothing else if the slot is already free -- closing the same tab twice
-   is a caller bug worth seeing, not silently tolerating. */
-static void tab_array_remove(app_t *self, int index)
-{
-    tab_t *tab = &self->tabs.items[index];
-    if (tab->free)
-    {
-        DBJ_WARN_LOG("tab_array_remove: slot %d is already free -- double close_tab()?", index);
-        return;
-    }
-    tab_release(tab);
-    tab->free = true;
-}
-
 static void add_tab_impl(app_t *self, const char *title, const char *logoSrc)
 {
-    tab_t *tab = tab_array_get_next_free(self);
+    tab_t *tab = tab_array_get_next_free(&self->tabs);
     if (!tab)
     {
         DBJ_ERR_LOG("add_tab: no free tab slot (max_tabs reached)");
@@ -122,7 +62,7 @@ static void add_tab_impl(app_t *self, const char *title, const char *logoSrc)
 
     if (!fill_new_tab(tab, title, logoSrc))
     {
-        tab_array_remove(self, (int)(tab - self->tabs.items));
+        tab_array_remove(&self->tabs, (int)(tab - self->tabs.items));
         return;
     }
 
@@ -141,7 +81,7 @@ static void close_tab_impl(app_t *self, tab_t *tab)
 
     bool wasCurrent = current_tab_impl(self) == tab;
 
-    tab_array_remove(self, (int)(tab - self->tabs.items));
+    tab_array_remove(&self->tabs, (int)(tab - self->tabs.items));
 
     if (wasCurrent)
     {
