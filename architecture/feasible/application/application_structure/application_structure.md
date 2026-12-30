@@ -66,7 +66,7 @@ A person opens a handful of tabs, not thousands, so a limit is acceptable and sk
 
 1. One application, owning the tabs. Done.
 2. Pages separated from tabs, in their own collection. Done.
-3. A new tab gets its page when it is first shown, not when it is opened. An abandoned load keeps its page place until its background work stops, so close to the limit pages can run out before tabs do; a tab then waits for a place instead of failing. Done.
+3. A tab gets its page when its load starts, not when it is opened. Loads are started in one step per frame, before drawing. An abandoned load keeps its page place until its background work stops, so close to the limit pages can run out before tabs do; a tab then waits for a place instead of failing. Done.
 4. Bring the browser's other global state (window, search bar, menu) into the application. Its own later AADR.
 5. Separate parsing a document from laying it out. Its own later AADR.
 
