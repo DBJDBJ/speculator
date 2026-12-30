@@ -1,7 +1,7 @@
 ---
-version: 0.2
+version: 0.3
 author: dbj@dbj.org
-description: Conceptual Architecture Decision Record (CADR)
+description: Logical Architecture Decision Record (LADR)
 statuses:
 # tbd == To Be Decided
   - tbd
@@ -9,20 +9,20 @@ statuses:
   - done
 # "not started", or "skip it for now"
   - none
-# This CADR
+# This LADR
 status: done
-uid: 2026-12-28-ui-text-concept
+uid: 2026-12-30-ui-text-logical
 ---
 
-Caveat Emptor: by done in here we mean: the concept is decided and presented. Various LADRs and AADRs are, and will be, how this concept gets built.
+Caveat Emptor: by done in here we mean: Logical architecture is decided and presented. Various other AADR's are , and will be, implementation of this LADR.
 
 # UI text
 
 - [UI text](#ui-text)
-  - [What is described, and decided](#what-is-described-and-decided)
-  - [Conceptual Architecture](#conceptual-architecture)
+  - [What is described, architected and decided](#what-is-described-architected-and-decided)
+  - [Logical Architecture](#logical-architecture)
 
-## What is described, and decided
+## What is described, architected and decided
 
 Two different kinds of words show up on screen at the same time, and they are not the same
 thing:
@@ -35,9 +35,9 @@ thing:
 
 This document is only about the second kind: **UI text**.
 
-## Conceptual Architecture
+## Logical Architecture
 
-**The term "Conceptual Architecture" is defined in [DBJ Taxonomy](https://method.dbj.org/taxonomy/taxonomy_explained.html).**
+**The term "Logical Architecture" is defined in [DBJ Taxonomy](https://method.dbj.org/taxonomy/taxonomy_explained.html).**
 
 UI text needs letters drawn on screen, and there is more than one way to do that:
 
