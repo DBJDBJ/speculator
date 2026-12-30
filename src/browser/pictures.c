@@ -22,8 +22,8 @@ typedef struct
     dom_node *tag;        /* for the main thread only: the page may be gone already */
 } picture_t;
 
-/* The picture thread fills in one surface after the other, and then counts it in arrived.
-   The main thread only looks at those already counted, so there is nothing to lock. */
+/* The picture thread fills in a surface, notes which one in order, and then counts it in
+   arrived. The main thread only looks at those already counted, so there is nothing to lock. */
 struct picture_load
 {
     SDL_Thread *thread;
@@ -31,6 +31,8 @@ struct picture_load
     atomic_int arrived;
     int placed; /* how many of those the page has already */
     int count;
+    int *order; /* the pictures as they arrived: the first, the second, ... */
+    const char **urls; /* those of pictures, as fetch_urls() wants them */
     cache_reason_t reason;
     struct picture_load *next;
     picture_t pictures[];
@@ -38,28 +40,26 @@ struct picture_load
 
 static picture_load *cancelled_pictures;
 
-[[nodiscard]] static SDL_Surface *fetch_picture(const char *url, cache_reason_t reason, const atomic_bool *cancelled)
+static void picture_arrived(void *context, int index, binary_fetch fetched)
 {
-    binary_fetch fetched = fetch_url_sync_binary(url, reason, cancelled);
-    if (!fetched.data)
-        return nullptr;
-    defer { DBJ_FREE(fetched.data); }
+    picture_load *load = context;
+    if (fetched.data && !atomic_load(&load->cancelled))
+    {
+        SDL_RWops *stream = SDL_RWFromConstMem(fetched.data, (int)fetched.size);
+        load->pictures[index].surface = stream ? IMG_Load_RW(stream, 1) : nullptr;
+    }
+    DBJ_FREE(fetched.data);
 
-    SDL_RWops *stream = SDL_RWFromConstMem(fetched.data, (int)fetched.size);
-    return stream ? IMG_Load_RW(stream, 1) : nullptr;
+    int arrived = atomic_load(&load->arrived);
+    load->order[arrived] = index;
+    atomic_store(&load->arrived, arrived + 1);
 }
 
+/* When cancelled the rest still arrives, empty, which tells that the thread is done. */
 static int load_pictures(void *arg)
 {
     picture_load *load = arg;
-    defer { network_thread_end(); }
-
-    /* When cancelled the rest is still counted, which tells that the thread is done. */
-    for (int i = 0; i < load->count; i++)
-    {
-        load->pictures[i].surface = fetch_picture(load->pictures[i].url, load->reason, &load->cancelled);
-        atomic_store(&load->arrived, i + 1);
-    }
+    fetch_urls(load->count, load->urls, load->reason, &load->cancelled, picture_arrived, load);
     return 0;
 }
 
@@ -69,9 +69,10 @@ static void free_pictures(picture_load *load)
     for (int i = 0; i < load->count; i++)
     {
         DBJ_FREE(load->pictures[i].url);
-        if (i >= load->placed)
-            SDL_FreeSurface(load->pictures[i].surface);
+        SDL_FreeSurface(load->pictures[i].surface); /* nullptr once the page has it */
     }
+    DBJ_FREE(load->order);
+    DBJ_FREE(load->urls);
     DBJ_FREE(load);
 }
 
@@ -119,13 +120,24 @@ void start_pictures(tab_t *tab)
     picture_load *load = DBJ_CALLOC(1, sizeof(*load) + (size_t)count * sizeof(load->pictures[0]));
     if (!load)
         return;
+    load->order = DBJ_CALLOC((size_t)count, sizeof(*load->order));
+    load->urls = DBJ_CALLOC((size_t)count, sizeof(*load->urls));
+    if (!load->order || !load->urls)
+    {
+        free_pictures(load);
+        return;
+    }
     load->reason = tab->reason;
     atomic_init(&load->cancelled, false);
     atomic_init(&load->arrived, 0);
     depth = 0;
     for (dom_node *tag = page->DOM; tag; tag = (dom_node *)dom_next(tag, page->DOM, &depth))
         if (picture_src(tag))
-            load->pictures[load->count++] = (picture_t){.url = picture_url(tab, picture_src(tag)), .tag = tag};
+        {
+            char *url = picture_url(tab, picture_src(tag));
+            load->urls[load->count] = url;
+            load->pictures[load->count++] = (picture_t){.url = url, .tag = tag};
+        }
 
     load->thread = SDL_CreateThread(load_pictures, "pictures", load);
     if (!load->thread)
@@ -149,13 +161,14 @@ void update_pictures(tab_t *tab)
         page_t *page = page_of(tab);
         for (; load->placed < arrived; load->placed++)
         {
-            const picture_t *picture = &load->pictures[load->placed];
+            picture_t *picture = &load->pictures[load->order[load->placed]];
             html_element *html = &picture->tag->element.html;
             html->img.surface = picture->surface;
             html->img.pixelWidth = picture->surface ? picture->surface->w : picture_failed;
             html->img.pixelHeight = picture->surface ? picture->surface->h : picture_failed;
             if (!picture->surface)
                 parse_style(picture->tag, &page->fontCache); /* it gets a frame */
+            picture->surface = nullptr; /* the page has it now */
         }
         page->layout(page);
     }

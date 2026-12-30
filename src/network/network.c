@@ -209,53 +209,91 @@ static void add_condition(struct curl_slist **list, const char *name, const char
         *list = longer;
 }
 
-/* One question to the site, about url only: a redirect is not followed. With a copy that
-   may be old the question is whether it changed; if not, that copy is the answer, as
-   status 200. */
-[[nodiscard]] static site_answer_t ask_site(const char *url, const cache_found_t *found, const atomic_bool *cancelled)
+/* One file on its way: from the cache when that has a copy that will do, otherwise from the
+   site. Redirects are followed here, not by libcurl: every address on the way has its own
+   copy, and a question about one copy must not reach another address.
+   Must stay in place while curl works on it, which has pointers into it. */
+typedef struct
 {
-    site_answer_t answer = {0};
-    if (!thread_curl)
-        thread_curl = curl_easy_init();
-    CURL *curl = thread_curl;
-    if (!curl)
-        return answer;
-    curl_easy_reset(curl); /* the options only: connections stay open */
+    CURL *curl;
+    const char *url; /* the address asked for; nullptr while this one is not in use */
+    char *next;      /* the address a redirect led to, or nullptr */
+    int redirects;
+    int index;       /* for fetch_urls(): which of its files */
+    cache_found_t found;
+    response_t response;
+    struct curl_slist *conditions;
+} transfer_t;
 
-    response_t response = {
-        .data = nullptr,
-        .size = 0
-    };
-    defer { DBJ_FREE(response.data); }
+[[nodiscard]] static const char *address_of(const transfer_t *transfer)
+{
+    return transfer->next ? transfer->next : transfer->url;
+}
 
-    bool haveCopy = found->tag == CACHE_MAY_BE_OLD;
-    struct curl_slist *conditions = nullptr;
-    defer { curl_slist_free_all(conditions); }
-    if (haveCopy)
+/* Lets go of all but curl, which can be used again. */
+static void release_transfer(transfer_t *transfer)
+{
+    curl_easy_reset(transfer->curl); /* the options only: connections stay open */
+    curl_slist_free_all(transfer->conditions);
+    DBJ_FREE(transfer->response.data);
+    cache_found_release(&transfer->found);
+    DBJ_FREE(transfer->next);
+    *transfer = (transfer_t){.curl = transfer->curl};
+}
+
+/* true: the cache had it, and it is in *copy. Otherwise curl is ready to ask the site, about
+   this address only. With a copy that may be old the question is whether it changed. */
+[[nodiscard]] static bool begin_address(transfer_t *transfer, cache_reason_t reason, const atomic_bool *cancelled, binary_fetch *copy)
+{
+    const char *address = address_of(transfer);
+    transfer->found = cache_find(cache, address, reason);
+    if (transfer->found.tag == CACHE_GOOD)
     {
-        add_condition(&conditions, "If-None-Match", found->may_be_old.etag);
-        add_condition(&conditions, "If-Modified-Since", found->may_be_old.last_modified);
-        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, conditions);
+        *copy = take_copy(&transfer->found.good);
+        if (copy->data)
+        {
+            DBJ_LOG("from the cache: %s", address);
+            return true;
+        }
     }
-    defer { curl_easy_setopt(curl, CURLOPT_HTTPHEADER, nullptr); }
 
-    curl_easy_setopt(curl, CURLOPT_URL, url);
+    CURL *curl = transfer->curl;
+    curl_easy_reset(curl);
+    if (transfer->found.tag == CACHE_MAY_BE_OLD)
+    {
+        add_condition(&transfer->conditions, "If-None-Match", transfer->found.may_be_old.etag);
+        add_condition(&transfer->conditions, "If-Modified-Since", transfer->found.may_be_old.last_modified);
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, transfer->conditions);
+    }
+    curl_easy_setopt(curl, CURLOPT_PRIVATE, transfer);
+    curl_easy_setopt(curl, CURLOPT_URL, address);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_response);
-    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &transfer->response);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, ""); /* every compression libcurl can undo */
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, connect_timeout);
     curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L); /* bytes per second */
     curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, silence_timeout);
+    curl_easy_setopt(curl, CURLOPT_PIPEWAIT, 1L); /* rather share a connection than open one more */
     if (cancelled)
     {
         curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
         curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, check_cancellation);
         curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancelled);
     }
+    return false;
+}
 
-    if (curl_easy_perform(curl) != CURLE_OK)
+/* What came of it, once curl is done with this address. A copy that has not changed is the
+   answer, as status 200. */
+[[nodiscard]] static site_answer_t end_address(transfer_t *transfer, CURLcode outcome)
+{
+    site_answer_t answer = {0};
+    if (outcome != CURLE_OK)
         return answer;
+    CURL *curl = transfer->curl;
+    response_t *response = &transfer->response;
+    const char *address = address_of(transfer);
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &answer.status);
 
     char *redirect = nullptr;
@@ -268,64 +306,77 @@ static void add_condition(struct curl_slist **list, const char *name, const char
 
     site_headers_t site = {0};
     bool readable = read_headers(curl, &site);
-    if (answer.status == 304 && haveCopy)
+    if (answer.status == 304 && transfer->found.tag == CACHE_MAY_BE_OLD)
     {
         /* without its headers the copy merely stays old, and the site is asked again next time */
         if (readable)
-            cache_not_changed(cache, url, &site.headers);
-        answer.body = take_copy(&found->may_be_old.copy);
+            cache_not_changed(cache, address, &site.headers);
+        answer.body = take_copy(&transfer->found.may_be_old.copy);
         answer.status = 200;
-        DBJ_LOG("not changed, from the cache: %s", url);
+        DBJ_LOG("not changed, from the cache: %s", address);
         return answer;
     }
 
-    if (answer.status == 200 && readable && cache && response.data &&
-        cache_keep(cache, url, &site.headers, response.size, (const unsigned char *)response.data) == CACHE_FAILED)
-        DBJ_WARN_LOG("ask_site: no copy could be kept of %s", url); /* merely downloaded again */
+    if (answer.status == 200 && readable && cache && response->data &&
+        cache_keep(cache, address, &site.headers, response->size, (const unsigned char *)response->data) == CACHE_FAILED)
+        DBJ_WARN_LOG("end_address: no copy could be kept of %s", address); /* merely downloaded again */
 
-    answer.body = (binary_fetch){.data = response.data, .size = response.size};
-    response.data = nullptr; /* handed over */
+    answer.body = (binary_fetch){.data = response->data, .size = response->size};
+    *response = (response_t){0}; /* handed over */
     return answer;
 }
 
-/* From the cache when it has a copy that will do, otherwise from the site. Redirects are
-   followed here, not by libcurl: every address on the way has its own copy, and a question
-   about one copy must not reach another address. */
-[[nodiscard]] static binary_fetch fetch_web(const char *url, cache_reason_t reason, const atomic_bool *cancelled, long *statusOut)
+/* Turns transfer to the address in redirect, which it takes over. false: that is not
+   followed, and transfer is released. */
+[[nodiscard]] static bool follow_redirect(transfer_t *transfer, char *redirect)
 {
     constexpr int maxRedirects = 30; /* as libcurl has it */
-    *statusOut = 0;
-    char *next = nullptr;
-    defer { DBJ_FREE(next); }
-    for (int i = 0; i <= maxRedirects; i++)
+    const char *url = transfer->url;
+    int redirects = transfer->redirects + 1;
+    int index = transfer->index;
+    release_transfer(transfer);
+    /* a site must not send us to a file on this computer */
+    if (redirects > maxRedirects ||
+        (strncasecmp(redirect, "http://", 7) != 0 && strncasecmp(redirect, "https://", 8) != 0))
     {
-        const char *address = next ? next : url;
-        cache_found_t found = cache_find(cache, address, reason);
-        defer { cache_found_release(&found); }
-        if (found.tag == CACHE_GOOD)
-        {
-            binary_fetch copy = take_copy(&found.good);
-            if (copy.data)
-            {
-                DBJ_LOG("from the cache: %s", address);
-                *statusOut = 200;
-                return copy;
-            }
-        }
+        DBJ_FREE(redirect);
+        return false;
+    }
+    transfer->url = url;
+    transfer->next = redirect;
+    transfer->redirects = redirects;
+    transfer->index = index;
+    return true;
+}
 
-        site_answer_t answer = ask_site(address, &found, cancelled);
+/* One file, waited for. *statusOut is 0 when there was no complete answer. */
+[[nodiscard]] static binary_fetch fetch_web(const char *url, cache_reason_t reason, const atomic_bool *cancelled, long *statusOut)
+{
+    binary_fetch body = {.data = nullptr, .size = 0};
+    *statusOut = 0;
+    if (!thread_curl)
+        thread_curl = curl_easy_init();
+    if (!thread_curl)
+        return body;
+
+    transfer_t transfer = {.curl = thread_curl, .url = url};
+    defer { release_transfer(&transfer); }
+    while (true)
+    {
+        if (begin_address(&transfer, reason, cancelled, &body))
+        {
+            *statusOut = 200;
+            return body;
+        }
+        site_answer_t answer = end_address(&transfer, curl_easy_perform(transfer.curl));
         if (!answer.redirect)
         {
             *statusOut = answer.status;
             return answer.body;
         }
-        DBJ_FREE(next);
-        next = answer.redirect;
-        /* a site must not send us to a file on this computer */
-        if (strncasecmp(next, "http://", 7) != 0 && strncasecmp(next, "https://", 8) != 0)
-            break;
+        if (!follow_redirect(&transfer, answer.redirect))
+            return body;
     }
-    return (binary_fetch){.data = nullptr, .size = 0};
 }
 
 /* Builds a minimal HTML page reporting a load failure, so it renders through
@@ -469,6 +520,132 @@ binary_fetch fetch_url_sync_binary(const char *url, cache_reason_t reason, const
         result = (binary_fetch){.data = nullptr, .size = 0};
     }
     return result;
+}
+
+/* How many files of one page are on their way at the same time. */
+constexpr int transfers_at_once = 8;
+
+/* The first file not begun yet, or -1. One whose address is on its way already is passed
+   over: once that has arrived, the cache may have it. */
+[[nodiscard]] static int next_to_begin(int count, const char *const urls[static count], const bool begun[static count],
+                                       const transfer_t transfers[static transfers_at_once])
+{
+    for (int i = 0; i < count; i++)
+    {
+        bool wait = begun[i];
+        for (int j = 0; j < transfers_at_once && !wait && urls[i]; j++)
+            wait = transfers[j].url && strcmp(transfers[j].url, urls[i]) == 0;
+        if (!wait)
+            return i;
+    }
+    return -1;
+}
+
+void fetch_urls(int count, const char *const urls[static count], cache_reason_t reason, const atomic_bool *cancelled,
+                fetch_arrived *arrived, void *context)
+{
+    constexpr binary_fetch nothing = {.data = nullptr, .size = 0};
+    transfer_t transfers[transfers_at_once] = {0};
+    bool *begun = DBJ_CALLOC((size_t)count, sizeof *begun);
+    defer { DBJ_FREE(begun); }
+    CURLM *multi = curl_multi_init();
+    bool usable = begun && multi;
+    for (int i = 0; i < transfers_at_once && usable; i++)
+        usable = (transfers[i].curl = curl_easy_init()) != nullptr;
+
+    int busy = 0;
+    while (usable && !atomic_load(cancelled))
+    {
+        /* begin as many as there is room for */
+        for (int i = 0; i < transfers_at_once; i++)
+        {
+            transfer_t *transfer = &transfers[i];
+            while (!transfer->url && !atomic_load(cancelled))
+            {
+                int index = next_to_begin(count, urls, begun, transfers);
+                if (index < 0)
+                    break;
+                begun[index] = true;
+                if (!urls[index] || !strncasecmp(urls[index], "file://", 7))
+                {
+                    arrived(context, index, fetch_url_sync_binary(urls[index], reason, cancelled));
+                    continue;
+                }
+                transfer->url = urls[index];
+                transfer->index = index;
+                binary_fetch copy = nothing;
+                if (!begin_address(transfer, reason, cancelled, &copy) &&
+                    curl_multi_add_handle(multi, transfer->curl) == CURLM_OK)
+                {
+                    busy++;
+                    continue;
+                }
+                release_transfer(transfer);
+                arrived(context, index, copy);
+            }
+        }
+        if (!busy)
+            break;
+
+        int running = 0;
+        if (curl_multi_perform(multi, &running) != CURLM_OK)
+            break;
+
+        bool anyDone = false;
+        int queued = 0;
+        for (CURLMsg *message = curl_multi_info_read(multi, &queued); message; message = curl_multi_info_read(multi, &queued))
+        {
+            if (message->msg != CURLMSG_DONE)
+                continue;
+            anyDone = true;
+            CURLcode outcome = message->data.result; /* message itself is gone after the next call */
+            transfer_t *transfer = nullptr;
+            curl_easy_getinfo(message->easy_handle, CURLINFO_PRIVATE, (char **)&transfer);
+            curl_multi_remove_handle(multi, transfer->curl);
+            busy--;
+
+            int index = transfer->index;
+            site_answer_t answer = end_address(transfer, outcome);
+            binary_fetch body = answer.body;
+            if (answer.redirect)
+            {
+                if (follow_redirect(transfer, answer.redirect) && !begin_address(transfer, reason, cancelled, &body) &&
+                    curl_multi_add_handle(multi, transfer->curl) == CURLM_OK)
+                {
+                    busy++;
+                    continue;
+                }
+            }
+            else if (answer.status != 200)
+            {
+                DBJ_FREE(body.data);
+                body = nothing;
+            }
+            release_transfer(transfer);
+            arrived(context, index, body);
+        }
+        if (!anyDone)
+            curl_multi_poll(multi, nullptr, 0, 100, nullptr); /* at most this long in ms, to notice a cancel */
+    }
+
+    /* cancelled, or it failed: the rest has nothing */
+    for (int i = 0; i < transfers_at_once; i++)
+    {
+        transfer_t *transfer = &transfers[i];
+        if (!transfer->curl)
+            continue;
+        if (transfer->url)
+        {
+            curl_multi_remove_handle(multi, transfer->curl);
+            arrived(context, transfer->index, nothing);
+        }
+        release_transfer(transfer);
+        curl_easy_cleanup(transfer->curl);
+    }
+    curl_multi_cleanup(multi);
+    for (int i = 0; i < count; i++)
+        if (!begun || !begun[i])
+            arrived(context, i, nothing);
 }
 
 char *fetch_url_sync(const char *url, cache_reason_t reason, const atomic_bool *cancelled)

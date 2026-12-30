@@ -67,3 +67,12 @@ typedef struct
 } binary_fetch;
 
 [[nodiscard]] binary_fetch fetch_url_sync_binary(const char *url, cache_reason_t reason, const atomic_bool *cancelled);
+
+/* Takes over fetched.data, to be freed with DBJ_FREE; nullptr when there is none. */
+typedef void fetch_arrived(void *context, int index, binary_fetch fetched);
+
+/* Like fetch_url_sync_binary, for many files, several of them at the same time. Calls arrived
+   on this same thread, exactly once for each index, in the order in which they arrive; also
+   for those that failed or were cancelled. A url may be nullptr. Returns after the last one. */
+void fetch_urls(int count, const char *const urls[static count], cache_reason_t reason, const atomic_bool *cancelled,
+                fetch_arrived *arrived, void *context);

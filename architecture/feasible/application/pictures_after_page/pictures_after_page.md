@@ -1,5 +1,5 @@
 ---
-version: 0.1
+version: 0.2
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -28,7 +28,7 @@ uid: 2026-12-28-pictures-after-page
 
 **A page is shown as soon as its HTML and stylesheets are in.** It does not wait for pictures. Each picture appears when it arrives.
 
-**One picture thread per tab** fetches and decodes the pictures, one after another in page order, over one kept-open connection. It starts when the page is shown.
+**One picture thread per tab** fetches and decodes the pictures. libcurl gets up to eight of them at the same time within that one thread, over one shared connection where the site allows it. They are begun in page order and appear in the order they arrive. The thread starts when the page is shown.
 
 **Only the main thread touches a shown page.** The picture thread gets its own copy of the list of addresses and hands back decoded pictures. It never reads or changes the DOM or the layout tree, so neither needs a lock. Only the hand-over does.
 
@@ -69,13 +69,15 @@ An arriving picture changes one box's size, not which boxes there are. So the la
 
 | | How it works | For and against |
 |---|---|---|
-| **A (chosen)** | One picture thread per tab, one picture at a time | Little to build on what is there; the page shows at once |
-| B | Several pictures at a time | The 42 pictures above took 3.8 s with six at a time, against 5.1 s. Not worth the extra code now, and can be added later without changing the rest |
+| A (chosen at first) | One picture thread per tab, one picture at a time | Little to build on what is there; the page shows at once |
+| **B (chosen on 2026-12-31)** | Still one thread, several pictures at a time | Added once the cache was there: asking a site about many old copies, one after another, took longer than anything else. Eight at a time; sixteen was no faster and used more memory |
 | C | Fetch only the pictures that are in view | Least to download, but every scroll can start new fetches. Could follow A |
 | D | Keep waiting, but fetch faster | Simplest, but a page with many pictures still starts blank |
 
 ## Consequences
 
+- With eight at a time instead of one, https://iceberg.dbj.org/ is complete in about 4 s instead of 6 to 7 on a first visit, and in 1.4 s instead of 3.4 when only asking whether its pictures changed.
+- A picture used twice on a page is downloaded once: the second one waits for the first.
 - Text can move while it is being read, when a picture above it arrives without a known size. Firefox corrects the scroll position for this; here that is left for later.
 - A page with many pictures is laid out many times while loading. If that turns out to be slow on large pages, several pictures can share one layout.
 - Stylesheets are still waited for: without them the page would show unstyled, then jump.

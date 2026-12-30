@@ -1,5 +1,5 @@
 ---
-version: 0.7
+version: 0.8
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -156,7 +156,8 @@ The page from the pictures AADR, https://iceberg.dbj.org/, in the release build,
 
 - Keeping the copies does not slow down the first visit: without the cache it took 8.0 s.
 - The network varies a lot. One first visit took 22 s, and one without the cache 12 s.
-- This site says its files stay good for 10 minutes. A visit after that asks the same questions as a reload, so expect about 4 s. Most of that is waiting for one answer after another; asking several at a time would shorten it.
+- This site says its files stay good for 10 minutes. A visit after that asks the same questions as a reload.
+- These times are with one picture at a time. Since then [eight are fetched at a time](../pictures_after_page/pictures_after_page.md#consequences), and a reload takes 1.4 s.
 
 ## Consequences
 

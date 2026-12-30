@@ -48,7 +48,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 3.3 | Missing HTML: real tables, italics, list bullets, entities such as `&copy;` | <b class="dbj_doing"></b> | tracked in two tables<br>[Supported markup](supported_markup/supported_markup.md)<br>[Supported HTML entities](entity_decoding/entity_decoding.md) |
 | 3.4 | Window, search bar and menu state moved into the application | <b class="dbj_none"></b> | its own later AADR<br>[Application structure](application_structure/application_structure.md) |
 | 3.5 | Broken links in the architecture docs, and old document paths in code comments | <b class="dbj_tbd"></b> | small fix: files moved to `memory/`, and folders renamed to lowercase |
-| 3.6 | Pictures are fetched, and asked about, one at a time | <b class="dbj_tbd"></b> | asking about 45 old copies takes about 4 s, about 134 on politika.rs 14 s<br>[Cache storage, Result](cache_storage/cache_storage.md#result) |
+| 3.6 | Pictures are fetched, and asked about, one at a time | <b class="dbj_done"></b> | now eight at a time: all of politika.rs in about 5 s instead of 14 to 19 s<br>[Showing a page before its pictures arrive](pictures_after_page/pictures_after_page.md) |
 
 
 ## The Cache Issue
