@@ -55,7 +55,7 @@ There is one cache for the whole browser. All tabs share it.
 
 ### What is kept
 
-Raw bytes, exactly as they arrived: pages, stylesheets, pictures and fonts. Each copy is found by its full address.
+The bytes as the site has them, with any compression used on the way undone: pages, stylesheets, pictures and fonts. Each copy is found by its full address.
 
 Not kept:
 

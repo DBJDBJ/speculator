@@ -181,6 +181,11 @@ typedef struct
     return (binary_fetch){.data = data, .size = copy->size};
 }
 
+/* How long to wait for a site, in seconds: to connect, and then for any data at all.
+   There is no limit on a whole download, which may be large and slow. */
+constexpr long connect_timeout = 10;
+constexpr long silence_timeout = 30;
+
 typedef struct
 {
     long status; /* 0: the site gave no complete answer */
@@ -238,6 +243,10 @@ static void add_condition(struct curl_slist **list, const char *name, const char
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_response);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING, ""); /* every compression libcurl can undo */
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, connect_timeout);
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L); /* bytes per second */
+    curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, silence_timeout);
     if (cancelled)
     {
         curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
@@ -484,5 +493,5 @@ char *fetch_url_sync(const char *url, cache_reason_t reason, const atomic_bool *
         snprintf(detail, sizeof(detail), "HTTP %ld", status);
         return error_page(url, detail);
     }
-    return body ? body : error_page(url, "Could not connect");
+    return body ? body : error_page(url, "Could not connect, or the site stopped answering");
 }
