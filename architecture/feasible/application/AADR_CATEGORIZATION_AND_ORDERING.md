@@ -28,7 +28,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 
 | | Issue | Status | State |
 |---|---|---|---|
-| 1.1 | No cache | <b class="dbj_tbd"></b> | LADR first, then AADR<br>[The Cache Issue](#the-cache-issue) |
+| 1.1 | No cache | <b class="dbj_doing"></b> | LADR agreed, AADR next<br>[The Cache, LADR](../logic/the_cache/the_cache.md)<br>[The Cache Issue](#the-cache-issue) |
 | 1.2 | Downloads aren't compressed (we never ask the server for it), and no time limit is set for a server that stops answering | <b class="dbj_tbd"></b> | small fix, found just now |
 
 ## **2. Medium: the program's structure**
@@ -57,6 +57,8 @@ There is none. Nothing downloaded is kept, so Back, Forward, Reload, or opening 
 **Why the cache comes first:** it saves the most waiting, and it doesn't depend on the event-driven loop. That loop mainly saves processor time; pages won't load faster.
 
 **The main cache question is where to keep it.** Our whole memory pool is 64 MB, and that one page would take 22 MB of it. So I lean towards keeping downloads on disk, with a size limit. The AADR would settle that, plus when a stored copy is too old and what Reload does.
+
+## No Drifting
 
 To stop the drifting, we work on one item at a time, and anything new goes into this list instead of being started.
 
