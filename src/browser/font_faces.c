@@ -36,6 +36,7 @@ struct font_face_load
     atomic_bool cancelled;
     atomic_int arrived;
     int placed; /* how many of those the page has already */
+    cache_reason_t reason;
     int count;
     struct font_face_load *next;
     font_face_fetch fetches[];
@@ -161,7 +162,7 @@ static int load_font_faces(void *arg)
         font_face_fetch *fetch = &load->fetches[index];
         if (fetch->url)
         {
-            binary_fetch fetched = fetch_url_sync_binary(fetch->url, &load->cancelled);
+            binary_fetch fetched = fetch_url_sync_binary(fetch->url, load->reason, &load->cancelled);
             fetch->bytes = (unsigned char *)fetched.data;
             fetch->size = fetched.size;
         }
@@ -195,6 +196,7 @@ void start_font_faces(tab_t *tab)
     font_face_load *load = DBJ_CALLOC(1, sizeof(*load) + (size_t)count * sizeof(load->fetches[0]));
     if (!load)
         return;
+    load->reason = tab->reason;
     atomic_init(&load->cancelled, false);
     atomic_init(&load->arrived, 0);
     for (css_font_face *face = page->fontFaces; face; face = face->next)

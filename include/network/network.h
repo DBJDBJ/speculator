@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cache/cache.h"
+
 #include <dbj_result.h>
 
 #include <stdatomic.h>
@@ -17,7 +19,10 @@ typedef enum : unsigned short
     RESOLVE_ERR_CURL_FAILED,
 } resolve_url_error_code;
 
-void network_init(void);
+/* cacheMegabytes: the size limit of the cache; 0 for none. The cache is an
+   optional extra: without it everything is downloaded. */
+void network_init(int cacheMegabytes);
+/* No thread may still be fetching. */
 void network_shutdown(void);
 /* To be called at the end of every thread that fetched something. */
 void network_thread_end(void);
@@ -28,8 +33,10 @@ void network_thread_end(void);
    by design, so it renders through the normal page pipeline instead of
    every caller having to special-case a fetch failure. nullptr remains
    only for the cancelled/invalid-input guard, which every caller
-   already treats as a silent no-op. */
-[[nodiscard]] char *fetch_url_sync(const char *url, const atomic_bool *cancelled);
+   already treats as a silent no-op.
+   reason is what the user did to need this: it decides whether a copy
+   from the cache will do. */
+[[nodiscard]] char *fetch_url_sync(const char *url, cache_reason_t reason, const atomic_bool *cancelled);
 
 /* A minimal "<html><body>Failed to load URL<br>DETAIL</body></html>" page,
    so a failure (network, or an HTML parse error) renders through the normal
@@ -50,4 +57,4 @@ typedef struct
     size_t size;
 } binary_fetch;
 
-[[nodiscard]] binary_fetch fetch_url_sync_binary(const char *url, const atomic_bool *cancelled);
+[[nodiscard]] binary_fetch fetch_url_sync_binary(const char *url, cache_reason_t reason, const atomic_bool *cancelled);

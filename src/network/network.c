@@ -1,4 +1,6 @@
 #include "network/network.h"
+#include "utils/dbj_browser_log.h"
+
 #include <curl/curl.h>
 
 #include <dbj_defer.h>
@@ -10,13 +12,43 @@
 #include <stdlib.h>
 #include <string.h>
 
-void network_init(void)
+/* The one cache, shared by all tabs. nullptr: there is none, everything is downloaded. */
+static cache_t *cache = nullptr;
+
+/* The user's own cache folder, as the XDG Base Directory rules have it. */
+[[nodiscard]] static cache_t *open_cache(int megabytes)
+{
+    const char *base = getenv("XDG_CACHE_HOME");
+    const char *below = "";
+    if (!base || base[0] != '/')
+    {
+        base = getenv("HOME");
+        below = "/.cache";
+    }
+    if (!base || base[0] != '/')
+        return nullptr;
+
+    char folder[4096];
+    int length = snprintf(folder, sizeof folder, "%s%s/speculator", base, below);
+    if (length < 0 || (size_t)length >= sizeof folder)
+        return nullptr;
+    return cache_open(folder, (int64_t)megabytes * 1024 * 1024);
+}
+
+void network_init(int cacheMegabytes)
 {
     curl_global_init(CURL_GLOBAL_DEFAULT);
+    if (cacheMegabytes <= 0)
+        return;
+    cache = open_cache(cacheMegabytes);
+    if (!cache)
+        DBJ_WARN_LOG("network_init: the cache cannot be used, everything will be downloaded");
 }
 
 void network_shutdown(void)
 {
+    cache_close(cache);
+    cache = nullptr;
     curl_global_cleanup();
 }
 
@@ -79,6 +111,84 @@ void network_thread_end(void)
     thread_curl = nullptr;
 }
 
+/* Every value the site sent for name, joined by commas, in text; *value is nullptr when
+   it sent none. false when they do not fit. */
+[[nodiscard]] static bool read_header(CURL *curl, const char *name, size_t size, char text[static size], const char **value)
+{
+    *value = nullptr;
+    size_t used = 0;
+    struct curl_header *header = nullptr;
+    for (size_t i = 0; curl_easy_header(curl, name, i, CURLH_HEADER, -1, &header) == CURLHE_OK; i++)
+    {
+        int length = snprintf(text + used, size - used, "%s%s", i ? ", " : "", header->value);
+        if (length < 0 || (size_t)length >= size - used)
+            return false;
+        used += (size_t)length;
+        *value = text;
+    }
+    return true;
+}
+
+/* Keeps a complete, successful response. When that fails it is merely downloaded again. */
+static void keep_response(CURL *curl, const char *url, const response_t *response)
+{
+    if (!cache || !response->data)
+        return;
+
+    /* After a redirect this is the content of the last address, not of url, which may
+       lead elsewhere next time. */
+    long redirects = 0;
+    curl_easy_getinfo(curl, CURLINFO_REDIRECT_COUNT, &redirects);
+    char *lastUrl = nullptr;
+    if (redirects > 0)
+        curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &lastUrl);
+    const char *address = lastUrl ? lastUrl : url;
+
+    constexpr size_t headerSize = 1024;
+    char cacheControl[headerSize], expires[headerSize], date[headerSize];
+    char age[headerSize], etag[headerSize], lastModified[headerSize];
+    cache_headers_t headers = {0};
+    if (!read_header(curl, "Cache-Control", headerSize, cacheControl, &headers.cache_control) ||
+        !read_header(curl, "Expires", headerSize, expires, &headers.expires) ||
+        !read_header(curl, "Date", headerSize, date, &headers.date) ||
+        !read_header(curl, "Age", headerSize, age, &headers.age) ||
+        !read_header(curl, "ETag", headerSize, etag, &headers.etag) ||
+        !read_header(curl, "Last-Modified", headerSize, lastModified, &headers.last_modified))
+        return;
+
+    if (cache_keep(cache, address, &headers, response->size, (const unsigned char *)response->data) == CACHE_FAILED)
+        DBJ_WARN_LOG("keep_response: no copy could be kept of %s", address);
+}
+
+/* The copy to use without asking the site, as memory of our own; data is nullptr when
+   there is none. One that may be old is downloaded again: step 3 of cache_storage.md's
+   roadmap will ask the site about it instead. */
+[[nodiscard]] static binary_fetch find_copy(const char *url, cache_reason_t reason)
+{
+    binary_fetch result = {.data = nullptr, .size = 0};
+    if (!cache)
+        return result;
+
+    cache_found_t found = cache_find(cache, url, reason);
+    defer { cache_found_release(&found); }
+    switch (found.tag)
+    {
+    case CACHE_NO_COPY:
+    case CACHE_MAY_BE_OLD:
+        break;
+    case CACHE_GOOD:
+        result.data = DBJ_MALLOC(found.good.size + 1);
+        if (result.data)
+        {
+            memcpy(result.data, found.good.bytes, found.good.size + 1); /* with its '\0' */
+            result.size = found.good.size;
+            DBJ_LOG("from the cache: %s", url);
+        }
+        break;
+    }
+    return result;
+}
+
 [[nodiscard]] static char *fetch_site(const char *url, const atomic_bool *cancelled, long *statusOut, size_t *sizeOut)
 {
     if (!thread_curl)
@@ -116,6 +226,9 @@ void network_thread_end(void)
 
     if (result != CURLE_OK)
         return nullptr;
+
+    if (*statusOut == 200)
+        keep_response(curl, url, &response);
 
     ok = true;
     *sizeOut = response.size;
@@ -243,7 +356,7 @@ ResolvedUrlPtrResult resolve_url(const char *base, const char *href)
     return content;
 }
 
-binary_fetch fetch_url_sync_binary(const char *url, const atomic_bool *cancelled)
+binary_fetch fetch_url_sync_binary(const char *url, cache_reason_t reason, const atomic_bool *cancelled)
 {
     binary_fetch result = {.data = nullptr, .size = 0};
     if (!url || (cancelled && atomic_load(cancelled)))
@@ -254,6 +367,10 @@ binary_fetch fetch_url_sync_binary(const char *url, const atomic_bool *cancelled
         result.data = read_local_file_sized(url + 7, &result.size);
         return result;
     }
+
+    result = find_copy(url, reason);
+    if (result.data)
+        return result;
 
     long status = 0;
     char *body = fetch_site(url, cancelled, &status, &result.size);
@@ -268,7 +385,7 @@ binary_fetch fetch_url_sync_binary(const char *url, const atomic_bool *cancelled
     return result;
 }
 
-char *fetch_url_sync(const char *url, const atomic_bool *cancelled)
+char *fetch_url_sync(const char *url, cache_reason_t reason, const atomic_bool *cancelled)
 {
     if (!url || (cancelled && atomic_load(cancelled)))
         return nullptr;
@@ -280,6 +397,10 @@ char *fetch_url_sync(const char *url, const atomic_bool *cancelled)
             return error_page(url, "File not found");
         return content;
     }
+
+    binary_fetch copy = find_copy(url, reason);
+    if (copy.data)
+        return copy.data;
 
     long status = 0;
     size_t size = 0;

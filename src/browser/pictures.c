@@ -31,15 +31,16 @@ struct picture_load
     atomic_int arrived;
     int placed; /* how many of those the page has already */
     int count;
+    cache_reason_t reason;
     struct picture_load *next;
     picture_t pictures[];
 };
 
 static picture_load *cancelled_pictures;
 
-[[nodiscard]] static SDL_Surface *fetch_picture(const char *url, const atomic_bool *cancelled)
+[[nodiscard]] static SDL_Surface *fetch_picture(const char *url, cache_reason_t reason, const atomic_bool *cancelled)
 {
-    binary_fetch fetched = fetch_url_sync_binary(url, cancelled);
+    binary_fetch fetched = fetch_url_sync_binary(url, reason, cancelled);
     if (!fetched.data)
         return nullptr;
     defer { DBJ_FREE(fetched.data); }
@@ -56,7 +57,7 @@ static int load_pictures(void *arg)
     /* When cancelled the rest is still counted, which tells that the thread is done. */
     for (int i = 0; i < load->count; i++)
     {
-        load->pictures[i].surface = fetch_picture(load->pictures[i].url, &load->cancelled);
+        load->pictures[i].surface = fetch_picture(load->pictures[i].url, load->reason, &load->cancelled);
         atomic_store(&load->arrived, i + 1);
     }
     return 0;
@@ -118,6 +119,7 @@ void start_pictures(tab_t *tab)
     picture_load *load = DBJ_CALLOC(1, sizeof(*load) + (size_t)count * sizeof(load->pictures[0]));
     if (!load)
         return;
+    load->reason = tab->reason;
     atomic_init(&load->cancelled, false);
     atomic_init(&load->arrived, 0);
     depth = 0;

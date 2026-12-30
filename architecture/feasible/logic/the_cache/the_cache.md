@@ -105,7 +105,7 @@ Agreed on 2026-12-30.
 
 | Implementation | Status | Described in |
 |---|---|---|
-| Copies kept as files, with an index in SQLite, in a small library | library built, not yet used by the browser | [cache_storage.md](../../application/cache_storage/cache_storage.md) |
+| Copies kept as files, with an index in SQLite, in a small library | in use; asking the site about old copies, the size limit and emptying are still to come | [cache_storage.md](../../application/cache_storage/cache_storage.md) |
 
 ---
 

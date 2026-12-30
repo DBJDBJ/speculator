@@ -42,6 +42,14 @@ OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 OBJS += $(OBJ_DIR)/corelib/mem/dbj_alloc.o $(OBJ_DIR)/corelib/third_party/tlsf/tlsf.o
 DEPS := $(OBJS:.o=.d)
 
+# The cache: a static library behind include/cache/cache.h, replaceable by
+# another one with the same functions --
+# architecture/feasible/application/cache_storage/cache_storage.md.
+CACHE_LIB := $(OBJ_DIR)/libspeculator_cache.a
+CACHE_OBJS := $(OBJ_DIR)/cache/sqlite/cache_sqlite.o $(OBJ_DIR)/cache/sqlite/http_cache.o
+CACHE_LDLIBS := -lsqlite3
+DEPS += $(CACHE_OBJS:.o=.d)
+
 CPPFLAGS += -I$(OBJ_DIR)
 
 # VERSION holds the released semver (major.minor.patch) as plain text.
@@ -53,9 +61,9 @@ VERSION_HEADER := $(OBJ_DIR)/dbj_version_gen.h
 
 all: bump-version $(TARGET)
 
-$(TARGET): $(OBJS) Makefile
+$(TARGET): $(OBJS) $(CACHE_LIB) Makefile
 	@mkdir -p $(BIN_DIR)
-	$(CC) $(LDFLAGS) $(OBJS) $(LDLIBS) -o $@
+	$(CC) $(LDFLAGS) $(OBJS) $(CACHE_LIB) $(LDLIBS) $(CACHE_LDLIBS) -o $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c Makefile
 	@mkdir -p $(dir $@)
@@ -84,14 +92,6 @@ run: all
 # and its copied .ini land in the same bin/ as the browser binaries.
 corelib-test:
 	$(MAKE) -C corelib DBJ_BUILDS=$(CURDIR)/$(BIN_DIR)
-
-# The cache: a static library behind include/cache/cache.h, replaceable by
-# another one with the same functions --
-# architecture/feasible/application/cache_storage/cache_storage.md.
-CACHE_LIB := $(OBJ_DIR)/libspeculator_cache.a
-CACHE_OBJS := $(OBJ_DIR)/cache/sqlite/cache_sqlite.o $(OBJ_DIR)/cache/sqlite/http_cache.o
-CACHE_LDLIBS := -lsqlite3
-DEPS += $(CACHE_OBJS:.o=.d)
 
 $(OBJ_DIR)/cache/%.o: cache/%.c Makefile
 	@mkdir -p $(dir $@)

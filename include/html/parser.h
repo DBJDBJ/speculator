@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cache/cache.h"
+
 #include <stdatomic.h>
 #include <dbj_result.h>
 
@@ -26,8 +28,8 @@ void free_page_contents(page_t *page);
 /* Takes over source, allocated with DBJ_MALLOC: page keeps it as long as its DOM, whose
    text and attributes point into it. src is the page's own URL, used only to resolve
    relative links (stylesheets, resources) and to build an error page on failure -- not
-   stored on page_t itself. */
-void create_dom(char *source, page_t *page, const char *src, const atomic_bool *cancelled);
+   stored on page_t itself. reason is what its stylesheets are fetched for. */
+void create_dom(char *source, page_t *page, const char *src, cache_reason_t reason, const atomic_bool *cancelled);
 /* Lays out the page again if the window has another size than it was laid out for, and
    first styles it again if that changes the condition of an @media block. */
 void fit_page(page_t *page);

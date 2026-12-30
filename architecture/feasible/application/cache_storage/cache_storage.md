@@ -1,5 +1,5 @@
 ---
-version: 0.3
+version: 0.4
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -87,7 +87,9 @@ What makes it replaceable:
 
 ### How it is used
 
-Only network fetch knows that there is a cache. The loaders just pass on what the user did: a normal visit, back or forward, or reload.
+Only network fetch knows that there is a cache. The loaders just pass on what the user did: a normal visit, back or forward, or reload. The stylesheets, pictures and fonts of a page follow the same rule as the page.
+
+When a site sends the browser on to another address, the copy is kept under that last address only. The first one may lead elsewhere next time, so it is always asked.
 
 The least simple case, a copy that may be old:
 
@@ -129,9 +131,9 @@ None can be used as it is, so the cache is our own. If a better one appears, it 
 ## Roadmap
 
 1. The interface, its tests, and the library that keeps and finds copies. The browser does not use it yet. **Done.**
-2. The browser uses copies that are still good and those needed by back and forward.
+2. The browser uses copies that are still good and those needed by back and forward. **Done.** Until step 3, a copy that may be old is downloaded again.
 3. Ask the site about copies that may be old. Reload always asks.
-4. Size limit, and emptying from the menu.
+4. Size limit, and emptying from the menu. Until then only the size of a single copy is limited, so the cache keeps growing.
 5. Measure the same page again, first and second visit, and record it here.
 
 Each step is built, checked with the sanitizers, and agreed before the next.

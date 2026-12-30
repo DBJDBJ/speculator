@@ -53,7 +53,7 @@ typedef struct page_t
     bool free; /* true: this page_array_t slot holds no page -- see page_array_release */
 
     void (*destroy_contents)(struct page_t *self);
-    void (*create_dom)(char *source, struct page_t *self, const char *src, const atomic_bool *cancelled);
+    void (*create_dom)(char *source, struct page_t *self, const char *src, cache_reason_t reason, const atomic_bool *cancelled);
     void (*fit)(struct page_t *self);
     void (*restyle)(struct page_t *self);
     serialized_html_ptr_result (*serialize)(const struct page_t *self);

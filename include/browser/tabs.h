@@ -1,5 +1,7 @@
 #pragma once
 
+#include "cache/cache.h"
+
 #include <SDL2/SDL.h>
 
 typedef struct tab_load tab_load;
@@ -14,6 +16,7 @@ typedef enum : unsigned char{
 
 typedef struct tab_t{
     tab_state_t state;
+    cache_reason_t reason; /* what the user did to get to src; for all that the page needs */
     tab_load *load;
     picture_load *pictures; /* those still to come; nullptr when none are */
     font_face_load *fontFaceLoad; /* the @font-face fetch still in flight; nullptr when none is */

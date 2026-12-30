@@ -88,7 +88,7 @@ int main(int argc, char *argv[static argc + 1])
         return -1;
     }
 
-    network_init();
+    network_init(dbj_config.speculator_cache_megabytes);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
 
 #if DBJ_DEBUG_BUILD

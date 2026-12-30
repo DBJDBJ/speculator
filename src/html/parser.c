@@ -84,7 +84,7 @@ void free_page_contents(page_t *page)
    Speculator never executes scripts, so unlike a scripting browser it does NOT skip
    a stylesheet found inside <noscript> -- that content is exactly what should apply.
    An "alternate" stylesheet is still skipped: it only applies if the user picks it. */
-[[nodiscard]] static bool collect_stylesheet(page_t *page, const char *src, dom_node *tag, const atomic_bool *cancelled)
+[[nodiscard]] static bool collect_stylesheet(page_t *page, const char *src, dom_node *tag, cache_reason_t reason, const atomic_bool *cancelled)
 {
     if (tag->element.html.enum_ == HTML_ELEMENT_LINK)
     {
@@ -118,7 +118,7 @@ void free_page_contents(page_t *page)
             }
         }
 
-        char *fetched = url ? fetch_url_sync(url, cancelled) : nullptr;
+        char *fetched = url ? fetch_url_sync(url, reason, cancelled) : nullptr;
         defer { DBJ_FREE(fetched); }
         if (!attach_text_child(tag, fetched))
             return false;
@@ -234,7 +234,7 @@ void free_page_contents(page_t *page)
    css_style_node-prepending relied on. Exhaustive over html_element_enum, not a
    default: a new kind this should special-case, or shouldn't, is a build
    decision -Wswitch-enum catches, not a silent no-op. */
-[[nodiscard]] static bool collect_resources(page_t *page, const char *src, dom_node *root, const atomic_bool *cancelled)
+[[nodiscard]] static bool collect_resources(page_t *page, const char *src, dom_node *root, cache_reason_t reason, const atomic_bool *cancelled)
 {
     int depth = 0;
     for (dom_node *node = root; node; node = (dom_node *)dom_next(node, root, &depth))
@@ -248,7 +248,7 @@ void free_page_contents(page_t *page)
         {
         case HTML_ELEMENT_LINK:
         case HTML_ELEMENT_STYLE:
-            if (!collect_stylesheet(page, src, node, cancelled))
+            if (!collect_stylesheet(page, src, node, reason, cancelled))
                 return false;
             break;
         case HTML_ELEMENT_IMG: /* arrives once the page is shown, src/browser/pictures.c */
@@ -442,7 +442,7 @@ void fit_page(page_t *page)
     page->restyle(page);
 }
 
-void create_dom(char *source, page_t *page, const char *src, const atomic_bool *cancelled)
+void create_dom(char *source, page_t *page, const char *src, cache_reason_t reason, const atomic_bool *cancelled)
 {
     DBJ_FREE(page->source);
     page->source = source;
@@ -457,13 +457,13 @@ void create_dom(char *source, page_t *page, const char *src, const atomic_bool *
 
         char *errorSource = error_page(src, result.err.message);
         if (errorSource)
-            page->create_dom(errorSource, page, src, cancelled);
+            page->create_dom(errorSource, page, src, reason, cancelled);
         return;
     }
 
     page->DOM = result.ok.my_value;
 
-    if (!collect_resources(page, src, page->DOM, cancelled))
+    if (!collect_resources(page, src, page->DOM, reason, cancelled))
     {
         if (!cancelled || !atomic_load(cancelled))
             DBJ_ERR_LOG("create_dom: failed to collect resources");

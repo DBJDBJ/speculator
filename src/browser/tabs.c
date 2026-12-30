@@ -25,6 +25,7 @@ struct tab_load
                        path into page_t's own fontCache) ever needs to survive a move */
     char *src; /* the loader thread's own copy of the tab's src, read-only while it runs --
                   never the live tab_t::src, which the main thread could mutate meanwhile */
+    cache_reason_t reason;
     SDL_Thread *thread;
     atomic_bool cancelled;
     atomic_bool finished;
@@ -291,6 +292,7 @@ void navigate_tab(tab_t *tab, char *url)
     release_tab_page(tab);
     taken = true;
     tab->src = url;
+    tab->reason = CACHE_VISIT;
     tab->state = TAB_UNINITIALIZED;
 }
 
@@ -305,6 +307,7 @@ void go_back_tab(tab_t *tab)
     cancel_tab_load(tab);
     release_tab_page(tab);
     tab->src = prevURL;
+    tab->reason = CACHE_HISTORY;
     tab->state = TAB_UNINITIALIZED;
 }
 
@@ -319,6 +322,7 @@ void go_forward_tab(tab_t *tab)
     cancel_tab_load(tab);
     release_tab_page(tab);
     tab->src = nextURL;
+    tab->reason = CACHE_HISTORY;
     tab->state = TAB_UNINITIALIZED;
 }
 
@@ -329,6 +333,7 @@ void reload_tab(tab_t *tab)
 
     cancel_tab_load(tab);
     release_tab_page(tab);
+    tab->reason = CACHE_RELOAD;
     tab->state = TAB_UNINITIALIZED;
 }
 
@@ -336,11 +341,11 @@ static int load_tab(void *arg)
 {
     tab_load *load = arg;
     defer { network_thread_end(); }
-    char *source = fetch_url_sync(load->src, &load->cancelled);
+    char *source = fetch_url_sync(load->src, load->reason, &load->cancelled);
     /* items[] directly, not page_at(): that also reads pages.count, which the
        main thread may be changing meanwhile. items itself never moves. */
     page_t *page = &app_instance()->pages.items[load->pageIndex];
-    page->create_dom(source, page, load->src, &load->cancelled);
+    page->create_dom(source, page, load->src, load->reason, &load->cancelled);
     atomic_store(&load->finished, 1);
     return 0;
 }
@@ -370,6 +375,7 @@ static void start_tab_load(tab_t *tab)
         return;
     defer { if (!ok) DBJ_FREE(load->src); }
 
+    load->reason = tab->reason;
     load->pageIndex = page_array_get_next_free(&app_instance()->pages);
     if (load->pageIndex < 0)
         return; /* cancelled loads still hold slots; tried again next frame */
