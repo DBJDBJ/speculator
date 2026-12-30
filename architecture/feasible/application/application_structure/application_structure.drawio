@@ -5,58 +5,70 @@
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
 
-        <mxCell id="n0" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;" value="app_t at runtime" vertex="1">
-          <mxGeometry height="30" width="600" x="-40" y="-40" as="geometry" />
+        <mxCell id="n0" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;" value="app_t at runtime -- tab_array_t and page_array_t" vertex="1">
+          <mxGeometry height="30" width="700" x="-40" y="-40" as="geometry" />
         </mxCell>
 
-        <mxCell id="n1" parent="1" style="whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeWidth=2;align=left;verticalAlign=top;fontSize=18;fontColor=#666666;spacingLeft=10;spacingTop=6;" value="app_t -- one instance, static in main.c" vertex="1">
-          <mxGeometry height="290" width="600" x="-40" y="40" as="geometry" />
+        <mxCell id="n1" parent="1" style="whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeWidth=2;align=left;verticalAlign=top;fontSize=16;fontColor=#666666;spacingLeft=10;spacingTop=6;" value="app_t -- one process-wide instance (GCC constructor singleton)" vertex="1">
+          <mxGeometry height="560" width="760" x="-40" y="20" as="geometry" />
         </mxCell>
 
-        <mxCell id="n2" parent="1" style="whiteSpace=wrap;html=1;fillColor=none;strokeColor=#999999;fontSize=13;" value="current = 1" vertex="1">
-          <mxGeometry height="30" width="120" x="200" y="90" as="geometry" />
+        <mxCell id="nA" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=13;fontColor=#888888;" value="tab_array_t -- fixed at max_tabs slots, one DBJ_CALLOC, never grown" vertex="1">
+          <mxGeometry height="20" width="500" x="0" y="70" as="geometry" />
         </mxCell>
 
-        <mxCell id="n3" edge="1" parent="1" source="n2" target="n5" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=classic;">
+        <mxCell id="t0" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="tab_t[0]" vertex="1">
+          <mxGeometry height="70" width="150" x="0" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t1" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="tab_t[1]" vertex="1">
+          <mxGeometry height="70" width="150" x="150" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t2" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="tab_t[2]" vertex="1">
+          <mxGeometry height="70" width="150" x="300" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="t3" parent="1" style="whiteSpace=wrap;html=1;dashed=1;align=center;verticalAlign=middle;fontSize=13;fontColor=#999999;" value="tab_t[3]&#10;free" vertex="1">
+          <mxGeometry height="70" width="150" x="450" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="nAdots" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=13;fontColor=#888888;" value="&#8230; up to max_tabs slots" vertex="1">
+          <mxGeometry height="70" width="140" x="610" y="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="nB" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=13;fontColor=#888888;" value="page_array_t -- fixed at max_tabs slots, one DBJ_CALLOC, never grown" vertex="1">
+          <mxGeometry height="20" width="500" x="0" y="280" as="geometry" />
+        </mxCell>
+
+        <mxCell id="p0" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="page_t[0]" vertex="1">
+          <mxGeometry height="70" width="150" x="0" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="p1" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="page_t[1]" vertex="1">
+          <mxGeometry height="70" width="150" x="150" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="p2" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="page_t[2]" vertex="1">
+          <mxGeometry height="70" width="150" x="300" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="p3" parent="1" style="whiteSpace=wrap;html=1;dashed=1;align=center;verticalAlign=middle;fontSize=13;fontColor=#999999;" value="page_t[3]&#10;free" vertex="1">
+          <mxGeometry height="70" width="150" x="450" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="nBdots" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=13;fontColor=#888888;" value="&#8230; up to max_tabs slots" vertex="1">
+          <mxGeometry height="70" width="140" x="610" y="310" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e0" edge="1" parent="1" source="t0" target="p2" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=classic;fontSize=12;" value="pageIndex 2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="t1" target="p0" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=classic;fontSize=12;" value="pageIndex 0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="t2" target="p1" style="edgeStyle=none;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=classic;fontSize=12;" value="pageIndex 1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
-        <mxCell id="n4" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="tab_t[0]&#10;&#10;state, load,&#10;title texture,&#10;history stacks" vertex="1">
-          <mxGeometry height="100" width="160" x="0" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="n5" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="tab_t[1]&#10;&#10;state, load,&#10;title texture,&#10;history stacks" vertex="1">
-          <mxGeometry height="100" width="160" x="160" y="200" as="geometry" />
-        </mxCell>
-        <mxCell id="n6" parent="1" style="whiteSpace=wrap;html=1;align=center;verticalAlign=middle;fontSize=13;" value="tab_t[2]&#10;&#10;state, load,&#10;title texture,&#10;history stacks" vertex="1">
-          <mxGeometry height="100" width="160" x="320" y="200" as="geometry" />
+        <mxCell id="nCaption" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=12;fontColor=#888888;" value="Close: tab_t[i].free = true; page_release(pages, tab_t[i].pageIndex) runs page_t's own teardown and marks its slot free too -- same free-flag reuse on both arrays, nothing returned to malloc until app_t itself is torn down." vertex="1">
+          <mxGeometry height="40" width="760" x="0" y="400" as="geometry" />
         </mxCell>
 
-        <mxCell id="n7" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=12;fontColor=#888888;" value="contiguous array -- no next/prev fields" vertex="1">
-          <mxGeometry height="20" width="480" x="0" y="304" as="geometry" />
-        </mxCell>
-
-        <mxCell id="n8" parent="1" style="whiteSpace=wrap;html=1;dashed=1;align=center;verticalAlign=middle;fontSize=12;" value="page_t&#10;&#10;DOM, LAYOUT, CSOM,&#10;source, scroll,&#10;font cache" vertex="1">
-          <mxGeometry height="100" width="140" x="10" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="n9" parent="1" style="whiteSpace=wrap;html=1;dashed=1;align=center;verticalAlign=middle;fontSize=12;" value="page_t&#10;&#10;DOM, LAYOUT, CSOM,&#10;source, scroll,&#10;font cache" vertex="1">
-          <mxGeometry height="100" width="140" x="170" y="400" as="geometry" />
-        </mxCell>
-        <mxCell id="n10" parent="1" style="whiteSpace=wrap;html=1;dashed=1;align=center;verticalAlign=middle;fontSize=12;" value="page_t&#10;&#10;DOM, LAYOUT, CSOM,&#10;source, scroll,&#10;font cache" vertex="1">
-          <mxGeometry height="100" width="140" x="330" y="400" as="geometry" />
-        </mxCell>
-
-        <mxCell id="n11" edge="1" parent="1" source="n4" target="n8" style="edgeStyle=none;html=1;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=classic;fontSize=12;" value="page">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="n12" edge="1" parent="1" source="n5" target="n9" style="edgeStyle=none;html=1;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=classic;">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="n13" edge="1" parent="1" source="n6" target="n10" style="edgeStyle=none;html=1;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;endArrow=classic;">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-
-        <mxCell id="n14" parent="1" style="whiteSpace=wrap;html=1;dashed=1;strokeColor=#666666;align=left;verticalAlign=top;fontSize=13;spacingLeft=10;spacingTop=6;" value="Key&#10;&#10;- solid box: struct stored by value (array slot)&#10;- dashed box: struct boundary (owns what it points to)&#10;- dashed arrow: pointer, separate heap allocation&#10;- boxes touching: contiguous array, no next/prev fields" vertex="1">
-          <mxGeometry height="170" width="260" x="560" y="400" as="geometry" />
+        <mxCell id="n14" parent="1" style="whiteSpace=wrap;html=1;dashed=1;strokeColor=#666666;align=left;verticalAlign=top;fontSize=13;spacingLeft=10;spacingTop=6;" value="Key&#10;&#10;- solid box: live slot, struct stored by value in its array&#10;- dashed box: free slot, available for reuse&#10;- boxes touching: one fixed-size array (DBJ_CALLOC(max_tabs, ...)), allocated once, never grown/realloc'd&#10;- solid arrow + pageIndex N: lookup by index, not a pointer -- stays correct even though neither array's address ever moves" vertex="1">
+          <mxGeometry height="150" width="500" x="0" y="450" as="geometry" />
         </mxCell>
 
       </root>

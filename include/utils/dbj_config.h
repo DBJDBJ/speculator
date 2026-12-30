@@ -121,11 +121,6 @@ constexpr int max_tabs = 512;
 constexpr int max_tabs = 128;
 #endif
 
-/* tab_array_t's backing store (src/browser/tabs.c) grows by this many
-   slots at a time, via DBJ_REALLOC, instead of allocating max_tabs slots
-   up front -- a build-time constant for the same reason max_tabs is. */
-constexpr int tab_array_chunk = 0xFF;
-
 /* Call once, before anything logs -- the very first statement of
    main(), so every DBJ_LOG/DBJ_ERR_LOG call anywhere in the program,
    including the very first one, sees the real config. */

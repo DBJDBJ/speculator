@@ -19,7 +19,10 @@ int tab_offset = 0;
 
 struct tab_load
 {
-    page_t page;
+    int pageIndex; /* reserved in app_instance()->pages before the thread starts;
+                       load_tab builds create_dom directly into page_at(pages, pageIndex)
+                       -- no staging copy, so nothing it resolves (e.g. a system font's
+                       path into page_t's own fontCache) ever needs to survive a move */
     char *src; /* the loader thread's own copy of the tab's src, read-only while it runs --
                   never the live tab_t::src, which the main thread could mutate meanwhile */
     SDL_Thread *thread;
@@ -57,17 +60,9 @@ static void finish_tab_load(tab_load *load, tab_t *tab)
     SDL_WaitThread(load->thread, nullptr);
     if (tab)
     {
-        /* DOM nodes in load->page point their css_font_family.systemFontPath, and other
-           fields, straight into it -- it has to move as one block, not be read field by
-           field into an already-live page_t. */
-        page_t *page = page_create();
-        if (!page)
-        {
-            DBJ_FATAL_LOG("Out of memory: finish_tab_load: failed to allocate page_t");
-            exit(1);
-        }
-        *page = load->page;
-        tab->page = page;
+        /* load_tab already built create_dom directly into pages->items[load->pageIndex]
+           -- publishing it is just handing the tab the index, no copy. */
+        tab->pageIndex = load->pageIndex;
         tab->load = nullptr;
         tab->state = TAB_READY;
         start_pictures(tab);
@@ -75,7 +70,9 @@ static void finish_tab_load(tab_load *load, tab_t *tab)
     }
     else
     {
-        load->page.destroy_contents(&load->page);
+        /* cancelled: nobody will ever read this page -- release the slot
+           reserved for it instead of leaving it allocated forever. */
+        page_array_release(&app_instance()->pages, load->pageIndex);
     }
 }
 
@@ -164,31 +161,26 @@ tab_t *tab_array_get_next_free(tab_array_t *array)
     for (int index = 0; index < array->count; index++)
         if (array->items[index].free)
         {
-            array->items[index] = (tab_t){0};
+            array->items[index] = (tab_t){.pageIndex = -1};
             return &array->items[index];
         }
 
-    if (array->count >= array->capacity)
+    if (array->capacity == 0)
     {
-        if (array->capacity >= max_tabs)
-            return nullptr;
-
-        int newCapacity = array->capacity + tab_array_chunk;
-        if (newCapacity > max_tabs)
-            newCapacity = max_tabs;
-
-        tab_t *grown = DBJ_REALLOC(array->items, (size_t)newCapacity * sizeof(*grown));
-        if (!grown)
+        array->items = DBJ_CALLOC(max_tabs, sizeof(*array->items));
+        if (!array->items)
         {
-            DBJ_FATAL_LOG("Out of memory: tab_array_get_next_free: failed to grow tab array to %d slots", newCapacity);
+            DBJ_FATAL_LOG("Out of memory: tab_array_get_next_free: failed to allocate %d tab_t slots", max_tabs);
             exit(1);
         }
-        array->items = grown;
-        array->capacity = newCapacity;
+        array->capacity = max_tabs;
     }
 
+    if (array->count >= array->capacity)
+        return nullptr;
+
     tab_t *tab = &array->items[array->count++];
-    *tab = (tab_t){0};
+    *tab = (tab_t){.pageIndex = -1};
     return tab;
 }
 
@@ -204,10 +196,20 @@ void tab_array_remove(tab_array_t *array, int index)
     tab->free = true;
 }
 
+/* Releases tab's page (if it has one) and resets pageIndex to -1 -- the
+   tab_t-level counterpart to page_array_release, which only knows indices. */
+static void release_tab_page(tab_t *tab)
+{
+    if (tab->pageIndex < 0)
+        return;
+    page_array_release(&app_instance()->pages, tab->pageIndex);
+    tab->pageIndex = -1;
+}
+
 void tab_release(tab_t *tab)
 {
     cancel_tab_load(tab);
-    free_page(tab);
+    release_tab_page(tab);
     DBJ_FREE(tab->src);
     clear_history(tab->backStack, &tab->backCount);
     DBJ_FREE(tab->backStack);
@@ -263,10 +265,16 @@ bool fill_new_tab(tab_t *tab, const char *title, const char *logoSrc)
         return false;
     }
 
-    tab->page = page_create();
-    if (!tab->page)
+    tab->pageIndex = page_array_get_next_free(&app_instance()->pages);
+    if (tab->pageIndex < 0)
     {
-        DBJ_ERR_LOG("fill_new_tab: out of memory allocating tab->page");
+        /* tab_array_get_next_free just handed back a free tab slot, so a free
+           page slot should also exist -- both arrays are meant to stay in
+           lockstep, same capacity, same usage. Reaching here means they
+           didn't: a bug, same DBJ_FATAL_LOG severity as "no free tab slot"
+           above (debug builds exit, release builds log and this tab is
+           dropped by the caller's tab_array_remove). */
+        DBJ_FATAL_LOG("fill_new_tab: no free page slot (max_tabs reached) -- tab_array_t/page_array_t desync");
         return false;
     }
 
@@ -286,7 +294,7 @@ void navigate_tab(tab_t *tab, char *url)
     clear_history(tab->forwardStack, &tab->forwardCount);
 
     cancel_tab_load(tab);
-    free_page(tab);
+    release_tab_page(tab);
     taken = true;
     tab->src = url;
     tab->state = TAB_UNINITIALIZED;
@@ -301,7 +309,7 @@ void go_back_tab(tab_t *tab)
     push_history(&tab->forwardStack, &tab->forwardCount, &tab->forwardCap, tab->src);
 
     cancel_tab_load(tab);
-    free_page(tab);
+    release_tab_page(tab);
     tab->src = prevURL;
     tab->state = TAB_UNINITIALIZED;
 }
@@ -315,7 +323,7 @@ void go_forward_tab(tab_t *tab)
     push_history(&tab->backStack, &tab->backCount, &tab->backCap, tab->src);
 
     cancel_tab_load(tab);
-    free_page(tab);
+    release_tab_page(tab);
     tab->src = nextURL;
     tab->state = TAB_UNINITIALIZED;
 }
@@ -326,7 +334,7 @@ void reload_tab(tab_t *tab)
         return;
 
     cancel_tab_load(tab);
-    free_page(tab);
+    release_tab_page(tab);
     tab->state = TAB_UNINITIALIZED;
 }
 
