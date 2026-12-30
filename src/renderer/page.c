@@ -1,6 +1,5 @@
 #include "renderer/renderer.h"
-#include "browser/tabs.h"
-#include "browser/page.h"
+#include "browser/app_t.h"
 #include "html/parser.h"
 #include "html/dom_node.h"
 
@@ -33,7 +32,7 @@ void render_page(tab_t *tab)
     if (tab->state != TAB_READY)
         return;
 
-    page_t *page = tab->page; /* non-nullptr: TAB_READY only once a page exists */
+    page_t *page = page_of(tab); /* non-nullptr: TAB_READY only once a page exists */
     page->fit(page);
     page->hoveredLink = nullptr;
     page->hoveredDetails = nullptr;

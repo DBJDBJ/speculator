@@ -97,16 +97,17 @@ void draw_border(int tab_offset)
     SDL_SetRenderDrawColor(renderer, 150, 8, 255, 255);
     while (temp != nullptr)
     {
-        if (temp->state == TAB_READY && temp->page->titleSurface)
+        page_t *page = page_of(temp);
+        if (temp->state == TAB_READY && page->titleSurface)
         {
-            SDL_Texture *title = SDL_CreateTextureFromSurface(renderer, temp->page->titleSurface);
+            SDL_Texture *title = SDL_CreateTextureFromSurface(renderer, page->titleSurface);
             if (title)
             {
                 SDL_DestroyTexture(temp->titleTexture);
                 temp->titleTexture = title;
             }
-            SDL_FreeSurface(temp->page->titleSurface);
-            temp->page->titleSurface = nullptr;
+            SDL_FreeSurface(page->titleSurface);
+            page->titleSurface = nullptr;
         }
 
         int tabW = tab_width(temp);

@@ -20,7 +20,7 @@ int tab_offset = 0;
 struct tab_load
 {
     int pageIndex; /* reserved in app_instance()->pages before the thread starts;
-                       load_tab builds create_dom directly into page_at(pages, pageIndex)
+                       load_tab builds create_dom directly into pages.items[pageIndex]
                        -- no staging copy, so nothing it resolves (e.g. a system font's
                        path into page_t's own fontCache) ever needs to survive a move */
     char *src; /* the loader thread's own copy of the tab's src, read-only while it runs --
@@ -343,7 +343,10 @@ static int load_tab(void *arg)
     tab_load *load = arg;
     defer { network_thread_end(); }
     char *source = fetch_url_sync(load->src, &load->cancelled);
-    load->page.create_dom(source, &load->page, load->src, &load->cancelled);
+    /* items[] directly, not page_at(): that also reads pages.count, which the
+       main thread may be changing meanwhile. items itself never moves. */
+    page_t *page = &app_instance()->pages.items[load->pageIndex];
+    page->create_dom(source, page, load->src, &load->cancelled);
     atomic_store(&load->finished, 1);
     return 0;
 }
@@ -355,12 +358,9 @@ void start_tab_load(tab_t *tab)
 
     if (!tab->src || !tab->src[0])
     {
-        tab->page = page_create();
-        if (!tab->page)
-        {
-            DBJ_FATAL_LOG("Out of memory: start_tab_load: failed to allocate blank page_t");
-            exit(1);
-        }
+        tab->pageIndex = page_array_get_next_free(&app_instance()->pages);
+        if (tab->pageIndex < 0)
+            return; /* cancelled loads still hold slots; tried again next frame */
         tab->state = TAB_READY;
         return;
     }
@@ -371,12 +371,15 @@ void start_tab_load(tab_t *tab)
     bool ok = false;
     defer { if (!ok) DBJ_FREE(load); }
 
-    page_init(&load->page);
-
     load->src = DBJ_STRDUP(tab->src);
     if (!load->src)
         return;
     defer { if (!ok) DBJ_FREE(load->src); }
+
+    load->pageIndex = page_array_get_next_free(&app_instance()->pages);
+    if (load->pageIndex < 0)
+        return; /* cancelled loads still hold slots; tried again next frame */
+    defer { if (!ok) page_array_release(&app_instance()->pages, load->pageIndex); }
 
     atomic_init(&load->cancelled, 0);
     atomic_init(&load->finished, 0);

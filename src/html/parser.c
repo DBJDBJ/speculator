@@ -47,15 +47,6 @@ void free_page_contents(page_t *page)
     page->MAXHEIGHT = 0;
 }
 
-void free_page(tab_t *tab)
-{
-    if (!tab->page)
-        return;
-    tab->page->destroy_contents(tab->page);
-    DBJ_FREE(tab->page);
-    tab->page = nullptr;
-}
-
 /* Attaches a new DOM_TEXT child of parent holding its own plain-malloc'd copy of
    text -- the allocator dom_free() frees every text node's 'owned' with, whatever
    allocator the text originally came from (fetch_url_sync's result, used below, is

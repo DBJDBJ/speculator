@@ -20,12 +20,9 @@ typedef enum : unsigned short
 } serialize_error_code;
 
 /* Frees a page_t's own contents (DOM, CSOM, layout tree, ...) in place,
-   without freeing page itself -- for a page_t that is not heap-owned by a
-   tab_t::page pointer, e.g. a tab_load's own staging page_t. */
+   without freeing page itself -- its storage is a page_array_t slot, see
+   page_array_release (browser/page.h). */
 void free_page_contents(page_t *page);
-/* Frees tab->page's whole contents and the page_t block itself, then sets
-   tab->page back to nullptr. A no-op if tab->page is already nullptr. */
-void free_page(tab_t *tab);
 /* Takes over source, allocated with DBJ_MALLOC: page keeps it as long as its DOM, whose
    text and attributes point into it. src is the page's own URL, used only to resolve
    relative links (stylesheets, resources) and to build an error page on failure -- not

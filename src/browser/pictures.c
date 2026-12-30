@@ -1,8 +1,7 @@
 #include "browser/pictures.h"
 #include "css/parser.h"
 #include "html/dom_node.h"
-#include "browser/tabs.h"
-#include "browser/page.h"
+#include "browser/app_t.h"
 #include "network/network.h"
 #include "utils/dbj_browser_log.h"
 #include "utils/dbj_config.h"
@@ -109,8 +108,9 @@ void start_pictures(tab_t *tab)
     if (!dbj_config.render_images)
         return;
 
+    const page_t *page = page_of(tab);
     int count = 0, depth = 0;
-    for (const dom_node *tag = tab->page->DOM; tag; tag = dom_next(tag, tab->page->DOM, &depth))
+    for (const dom_node *tag = page->DOM; tag; tag = dom_next(tag, page->DOM, &depth))
         count += picture_src(tag) != nullptr;
     if (!count)
         return;
@@ -121,7 +121,7 @@ void start_pictures(tab_t *tab)
     atomic_init(&load->cancelled, false);
     atomic_init(&load->arrived, 0);
     depth = 0;
-    for (dom_node *tag = tab->page->DOM; tag; tag = (dom_node *)dom_next(tag, tab->page->DOM, &depth))
+    for (dom_node *tag = page->DOM; tag; tag = (dom_node *)dom_next(tag, page->DOM, &depth))
         if (picture_src(tag))
             load->pictures[load->count++] = (picture_t){.url = picture_url(tab, picture_src(tag)), .tag = tag};
 
@@ -144,6 +144,7 @@ void update_pictures(tab_t *tab)
     int arrived = atomic_load(&load->arrived);
     if (load->placed < arrived)
     {
+        page_t *page = page_of(tab);
         for (; load->placed < arrived; load->placed++)
         {
             const picture_t *picture = &load->pictures[load->placed];
@@ -152,9 +153,9 @@ void update_pictures(tab_t *tab)
             html->img.pixelWidth = picture->surface ? picture->surface->w : picture_failed;
             html->img.pixelHeight = picture->surface ? picture->surface->h : picture_failed;
             if (!picture->surface)
-                parse_style(picture->tag, &tab->page->fontCache); /* it gets a frame */
+                parse_style(picture->tag, &page->fontCache); /* it gets a frame */
         }
-        tab->page->layout(tab->page);
+        page->layout(page);
     }
 
     if (load->placed == load->count)

@@ -130,8 +130,11 @@ static void wheel(SDL_Event event, int mouseY)
         if (tab_offset < 0)
             tab_offset = 0;
     }
-    else if (current_tab() && current_tab()->page && mouseY > 2 * BORDER_HEIGHT)
+    else if (mouseY > 2 * BORDER_HEIGHT)
     {
+        page_t *page = current_tab() ? page_of(current_tab()) : nullptr;
+        if (!page)
+            return;
 
         int scroll = event.wheel.y;
 
@@ -140,9 +143,9 @@ static void wheel(SDL_Event event, int mouseY)
             scroll = -scroll;
         }
 
-        current_tab()->page->scrollY -= scroll * 80;
-        if (current_tab()->page->scrollY < 0)
-            current_tab()->page->scrollY = 0;
+        page->scrollY -= scroll * 80;
+        if (page->scrollY < 0)
+            page->scrollY = 0;
     }
 }
 
@@ -495,7 +498,8 @@ static void copy_parsed_html(void)
         DBJ_WARN_LOG("Cannot copy parsed HTML: no page is ready");
         return;
     }
-    serialized_html_ptr_result htmlResult = current_tab()->page->serialize(current_tab()->page);
+    const page_t *page = page_of(current_tab()); /* non-nullptr: TAB_READY only once a page exists */
+    serialized_html_ptr_result htmlResult = page->serialize(page);
     if (DBJ_RESULT_IS_FATAL(htmlResult))
     {
         DBJ_FATAL_LOG("Out of memory: failed to serialize parsed HTML: %s", htmlResult.err.message);
@@ -640,7 +644,8 @@ static void open_page_context_menu(int x, int y)
 
     DBJ_FREE(context_menu_link_href);
     context_menu_link_href = nullptr;
-    char *href = current_tab() && current_tab()->page ? href_attr_copy(current_tab()->page->hoveredLink) : nullptr;
+    const page_t *page = current_tab() ? page_of(current_tab()) : nullptr;
+    char *href = page ? href_attr_copy(page->hoveredLink) : nullptr;
     defer { DBJ_FREE(href); }
     if (href)
     {
@@ -836,14 +841,15 @@ static void mouse_down(SDL_Event event, bool *running)
         return;
     }
 
+    const page_t *page = current_tab() ? page_of(current_tab()) : nullptr;
     SDL_Rect scrollThumb;
-    if (current_tab() && current_tab()->page && current_tab()->page->scrollbar_rect(current_tab()->page, &scrollThumb) &&
+    if (page && page->scrollbar_rect(page, &scrollThumb) &&
         x >= scrollThumb.x && x < scrollThumb.x + scrollThumb.w &&
         y >= scrollThumb.y && y < scrollThumb.y + scrollThumb.h)
     {
         dragging_scrollbar = true;
         drag_start_mouse_y = y;
-        drag_start_scroll_y = current_tab()->page->scrollY;
+        drag_start_scroll_y = page->scrollY;
         return;
     }
 
@@ -976,9 +982,11 @@ static void mouse_down(SDL_Event event, bool *running)
 
     if (y > 2 * BORDER_HEIGHT)
     {
-        if (current_tab() && current_tab()->page && current_tab()->page->hoveredLink)
+        /* looked up again, not the one above: a click in the chrome may have switched tabs */
+        page_t *clicked = current_tab() ? page_of(current_tab()) : nullptr;
+        if (clicked && clicked->hoveredLink)
         {
-            char *href = href_attr_copy(current_tab()->page->hoveredLink);
+            char *href = href_attr_copy(clicked->hoveredLink);
             defer { DBJ_FREE(href); }
             if (href)
             {
@@ -1001,8 +1009,8 @@ static void mouse_down(SDL_Event event, bool *running)
                 }
             }
         }
-        else if (current_tab() && current_tab()->page && current_tab()->page->hoveredDetails)
-            current_tab()->page->toggle_details(current_tab()->page, current_tab()->page->hoveredDetails);
+        else if (clicked && clicked->hoveredDetails)
+            clicked->toggle_details(clicked, clicked->hoveredDetails);
     }
 }
 
@@ -1012,14 +1020,15 @@ static void mouse_motion(SDL_Event event)
     mouse_x = x;
     mouse_y = y;
 
-    if (dragging_scrollbar && current_tab() && current_tab()->page)
+    page_t *page = current_tab() ? page_of(current_tab()) : nullptr;
+    if (dragging_scrollbar && page)
     {
         SDL_Rect thumb;
-        if (current_tab()->page->scrollbar_rect(current_tab()->page, &thumb))
+        if (page->scrollbar_rect(page, &thumb))
         {
             int viewHeight = WINDOW_H - 2 * BORDER_HEIGHT;
             int trackRange = viewHeight - thumb.h;
-            int scrollRange = current_tab()->page->MAXHEIGHT - viewHeight;
+            int scrollRange = page->MAXHEIGHT - viewHeight;
             if (trackRange > 0 && scrollRange > 0)
             {
                 int deltaY = y - drag_start_mouse_y;
@@ -1028,7 +1037,7 @@ static void mouse_motion(SDL_Event event)
                     newScrollY = 0;
                 if (newScrollY > scrollRange)
                     newScrollY = scrollRange;
-                current_tab()->page->scrollY = newScrollY;
+                page->scrollY = newScrollY;
             }
         }
         return;
