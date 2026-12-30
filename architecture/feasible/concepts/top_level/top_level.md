@@ -16,7 +16,7 @@ uid: 2026-12-30-top-level-browser-structures
 
 Caveat Emptor: by done in here we mean: the concept is decided and presented. Various LADRs and AADRs are, and will be, how this concept becomes alive.
 
-# Top level browser structures
+# Top level browser logic 
 
 - [Top level browser structures](#top-level-browser-structures)
   - [What is described, and decided](#what-is-described-and-decided)
