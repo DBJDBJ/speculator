@@ -1,6 +1,7 @@
 #include "html/formatting.h"
 #include "html/dom_node.h"
 #include "browser/tabs.h"
+#include "browser/page.h"
 #include "utils/dbj_browser_log.h"
 
 #include <dbj_alloc.h>
@@ -30,7 +31,7 @@
     __builtin_unreachable(); /* no fake return; the switch has no default */
 }
 
-static layout_node *append_layout_node(tab_t *tab, layout_node *parent, layout_type type,
+static layout_node *append_layout_node(page_t *page, layout_node *parent, layout_type type,
                                         layout_parent_relation parentRelation, layout_text_line_relation lineRelation,
                                         dom_node *tag)
 {
@@ -40,8 +41,8 @@ static layout_node *append_layout_node(tab_t *tab, layout_node *parent, layout_t
         DBJ_FATAL_LOG("Out of memory: append_layout_node");
         exit(1);
     }
-    node->nextAllocation = tab->layoutAllocations;
-    tab->layoutAllocations = node;
+    node->nextAllocation = page->layoutAllocations;
+    page->layoutAllocations = node;
     node->type = type;
     node->behavior = make_behavior(type, parentRelation, lineRelation);
     node->tag = tag;
@@ -106,7 +107,7 @@ dom_node *details_of(const dom_node *tag)
    nullptr when the next inline thing starts a new one. An inline element gets no node of
    its own: its content goes straight into the run, and finds its style and its link
    through the DOM. */
-static void add_content(tab_t *tab, const dom_node *parent, layout_node *box, layout_node **run)
+static void add_content(page_t *page, const dom_node *parent, layout_node *box, layout_node **run)
 {
     bool ofItems = parent == box->tag && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
                                           box->tag->style.displayInner == DISPLAY_INNER_GRID);
@@ -116,8 +117,8 @@ static void add_content(tab_t *tab, const dom_node *parent, layout_node *box, la
 
     if (parent == box->tag && parent->style.marker && details_of(parent))
     {
-        *run = append_layout_node(tab, box, LAYOUT_RUN, directChildRelation, TEXT_LINE_OWNS, nullptr);
-        append_layout_node(tab, *run, LAYOUT_MARKER, PARENT_ORDINARY, TEXT_LINE_CONTENT, box->tag);
+        *run = append_layout_node(page, box, LAYOUT_RUN, directChildRelation, TEXT_LINE_OWNS, nullptr);
+        append_layout_node(page, *run, LAYOUT_MARKER, PARENT_ORDINARY, TEXT_LINE_CONTENT, box->tag);
     }
 
     for (dom_node *tag = parent->first; tag; tag = tag->next)
@@ -146,55 +147,55 @@ static void add_content(tab_t *tab, const dom_node *parent, layout_node *box, la
         if (!inLine)
             *run = nullptr;
         else if (!*run)
-            *run = append_layout_node(tab, box, LAYOUT_RUN, directChildRelation, TEXT_LINE_OWNS, nullptr);
+            *run = append_layout_node(page, box, LAYOUT_RUN, directChildRelation, TEXT_LINE_OWNS, nullptr);
 
         if (type == LAYOUT_BOX && !ownBox)
         {
-            add_content(tab, tag, box, run);
+            add_content(page, tag, box, run);
             continue;
         }
         layout_parent_relation relation = inLine ? PARENT_ORDINARY : directChildRelation;
         layout_text_line_relation lineRelation = inLine ? TEXT_LINE_CONTENT : TEXT_LINE_NONE;
-        layout_node *node = append_layout_node(tab, inLine ? *run : box, type, relation, lineRelation, tag);
+        layout_node *node = append_layout_node(page, inLine ? *run : box, type, relation, lineRelation, tag);
         if (ownBox && !is_replaced(tag))
         {
             layout_node *inner = nullptr;
-            add_content(tab, tag, node, &inner);
+            add_content(page, tag, node, &inner);
         }
     }
 }
 
-void layout_page(tab_t *tab)
+void layout_page(page_t *page)
 {
-    for (layout_node *node = tab->layoutAllocations; node; node = node->nextAllocation)
+    for (layout_node *node = page->layoutAllocations; node; node = node->nextAllocation)
         node->measured = node->settled = false;
 
     double width = 0, height = 0;
-    bfc_layout(tab->LAYOUT, 0, 0, &width, &height, false, false);
-    translate_boxes(tab->LAYOUT);
-    tab->MAXHEIGHT = tab->LAYOUT ? tab->LAYOUT->layout.h : 0;
+    bfc_layout(page->LAYOUT, 0, 0, &width, &height, false, false);
+    translate_boxes(page->LAYOUT);
+    page->MAXHEIGHT = page->LAYOUT ? page->LAYOUT->layout.h : 0;
 }
 
-void build_layout(tab_t *tab)
+void build_layout(page_t *page)
 {
-    tab->LAYOUT = nullptr;
-    if (tab->DOM && tab->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
+    page->LAYOUT = nullptr;
+    if (page->DOM && page->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
     {
         layout_node *run = nullptr;
-        tab->LAYOUT = append_layout_node(tab, nullptr, LAYOUT_BOX, PARENT_ORDINARY, TEXT_LINE_NONE, tab->DOM);
-        add_content(tab, tab->DOM, tab->LAYOUT, &run);
+        page->LAYOUT = append_layout_node(page, nullptr, LAYOUT_BOX, PARENT_ORDINARY, TEXT_LINE_NONE, page->DOM);
+        add_content(page, page->DOM, page->LAYOUT, &run);
     }
-    layout_page(tab);
+    page->layout(page);
 }
 
 /* What shows is decided when the layout tree is built, so that is built again. Styles stay:
    rules for details[open] keep going by the attribute in the page. */
-void toggle_details(tab_t *tab, dom_node *details)
+void toggle_details(page_t *page, dom_node *details)
 {
     details->element.html.details.toggled = !details->element.html.details.toggled;
-    free_layout(tab->layoutAllocations);
-    tab->layoutAllocations = nullptr;
-    build_layout(tab);
+    free_layout(page->layoutAllocations);
+    page->layoutAllocations = nullptr;
+    page->build_layout(page);
 }
 
 void free_layout(layout_node *nodes)

@@ -4,6 +4,7 @@
 #include "css/selectors.h"
 #include "css/system_fonts.h"
 #include "browser/tabs.h"
+#include "browser/page.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
@@ -15,35 +16,44 @@
 #include <stdlib.h>
 #include <string.h>
 
-void free_page(tab_t *tab)
+void free_page_contents(page_t *page)
 {
-    free_layout(tab->layoutAllocations);
-    tab->layoutAllocations = nullptr;
-    tab->LAYOUT = nullptr;
-    tab->hoveredLink = nullptr;
-    tab->hoveredDetails = nullptr;
+    free_layout(page->layoutAllocations);
+    page->layoutAllocations = nullptr;
+    page->LAYOUT = nullptr;
+    page->hoveredLink = nullptr;
+    page->hoveredDetails = nullptr;
 
-    dom_free(tab->DOM);
-    tab->DOM = nullptr;
-    DBJ_FREE(tab->source); /* after the DOM, which points into it */
-    tab->source = nullptr;
-    css_rules_free(tab->CSOM);
-    tab->CSOM = nullptr;
-    css_media_free(tab->media);
-    tab->media = nullptr;
-    css_font_face_free(tab->fontFaces);
-    tab->fontFaces = nullptr;
-    while (tab->stylenodes)
+    dom_free(page->DOM);
+    page->DOM = nullptr;
+    DBJ_FREE(page->source); /* after the DOM, which points into it */
+    page->source = nullptr;
+    css_rules_free(page->CSOM);
+    page->CSOM = nullptr;
+    css_media_free(page->media);
+    page->media = nullptr;
+    css_font_face_free(page->fontFaces);
+    page->fontFaces = nullptr;
+    while (page->stylenodes)
     {
-        css_style_node *style = tab->stylenodes;
-        tab->stylenodes = style->next;
+        css_style_node *style = page->stylenodes;
+        page->stylenodes = style->next;
         DBJ_FREE(style->normalizedCSS);
         DBJ_FREE(style);
     }
 
-    SDL_FreeSurface(tab->titleSurface);
-    tab->titleSurface = nullptr;
-    tab->MAXHEIGHT = 0;
+    SDL_FreeSurface(page->titleSurface);
+    page->titleSurface = nullptr;
+    page->MAXHEIGHT = 0;
+}
+
+void free_page(tab_t *tab)
+{
+    if (!tab->page)
+        return;
+    tab->page->destroy_contents(tab->page);
+    DBJ_FREE(tab->page);
+    tab->page = nullptr;
 }
 
 /* Attaches a new DOM_TEXT child of parent holding its own plain-malloc'd copy of
@@ -83,7 +93,7 @@ void free_page(tab_t *tab)
    Speculator never executes scripts, so unlike a scripting browser it does NOT skip
    a stylesheet found inside <noscript> -- that content is exactly what should apply.
    An "alternate" stylesheet is still skipped: it only applies if the user picks it. */
-[[nodiscard]] static bool collect_stylesheet(tab_t *tab, dom_node *tag, const atomic_bool *cancelled)
+[[nodiscard]] static bool collect_stylesheet(page_t *page, const char *src, dom_node *tag, const atomic_bool *cancelled)
 {
     if (tag->element.html.enum_ == HTML_ELEMENT_LINK)
     {
@@ -104,7 +114,7 @@ void free_page(tab_t *tab)
                 hrefText[hrefLen] = '\0';
                 defer { DBJ_FREE(hrefText); }
 
-                ResolvedUrlPtrResult resolved = resolve_url(tab->src, hrefText);
+                ResolvedUrlPtrResult resolved = resolve_url(src, hrefText);
                 if (DBJ_RESULT_IS_FATAL(resolved))
                 {
                     DBJ_FATAL_LOG("Out of memory: collect_stylesheet: resolve_url failed: %s", resolved.err.message);
@@ -131,8 +141,8 @@ void free_page(tab_t *tab)
     if (!style)
         return false;
     style->node = tag;
-    style->next = tab->stylenodes;
-    tab->stylenodes = style;
+    style->next = page->stylenodes;
+    page->stylenodes = style;
     return true;
 }
 
@@ -176,7 +186,7 @@ void free_page(tab_t *tab)
     return true;
 }
 
-[[nodiscard]] static bool update_title(tab_t *tab, dom_node *titleTag)
+[[nodiscard]] static bool update_title(page_t *page, dom_node *titleTag)
 {
     if (!titleTag->first)
         return false;
@@ -220,8 +230,8 @@ void free_page(tab_t *tab)
     if (!title)
         return false;
 
-    SDL_FreeSurface(tab->titleSurface);
-    tab->titleSurface = title;
+    SDL_FreeSurface(page->titleSurface);
+    page->titleSurface = title;
     return true;
 }
 
@@ -233,7 +243,7 @@ void free_page(tab_t *tab)
    css_style_node-prepending relied on. Exhaustive over html_element_enum, not a
    default: a new kind this should special-case, or shouldn't, is a build
    decision -Wswitch-enum catches, not a silent no-op. */
-[[nodiscard]] static bool collect_resources(tab_t *tab, dom_node *root, const atomic_bool *cancelled)
+[[nodiscard]] static bool collect_resources(page_t *page, const char *src, dom_node *root, const atomic_bool *cancelled)
 {
     int depth = 0;
     for (dom_node *node = root; node; node = (dom_node *)dom_next(node, root, &depth))
@@ -247,7 +257,7 @@ void free_page(tab_t *tab)
         {
         case HTML_ELEMENT_LINK:
         case HTML_ELEMENT_STYLE:
-            if (!collect_stylesheet(tab, node, cancelled))
+            if (!collect_stylesheet(page, src, node, cancelled))
                 return false;
             break;
         case HTML_ELEMENT_IMG: /* arrives once the page is shown, src/browser/pictures.c */
@@ -255,7 +265,7 @@ void free_page(tab_t *tab)
                 node->element.html.img.pixelWidth = node->element.html.img.pixelHeight = picture_failed;
             break;
         case HTML_ELEMENT_TITLE:
-            if (!update_title(tab, node))
+            if (!update_title(page, node))
                 return false;
             break;
         case HTML_ELEMENT_UNKNOWN:
@@ -342,27 +352,27 @@ static void blank_comments(char *css)
 }
 
 /* True if the condition of an @media block changed. */
-static bool update_media(tab_t *tab)
+static bool update_media(page_t *page)
 {
-    tab->fittedWidth = WINDOW_W;
-    tab->fittedHeight = WINDOW_H;
-    return css_media_update(tab->media, tab->fittedWidth, tab->fittedHeight - 2 * BORDER_HEIGHT);
+    page->fittedWidth = WINDOW_W;
+    page->fittedHeight = WINDOW_H;
+    return css_media_update(page->media, page->fittedWidth, page->fittedHeight - 2 * BORDER_HEIGHT);
 }
 
-static void match_styles(tab_t *tab)
+static void match_styles(page_t *page)
 {
-    if (!css_rules_match(tab->DOM, tab->CSOM))
+    if (!css_rules_match(page->DOM, page->CSOM))
     {
         DBJ_FATAL_LOG("Out of memory: match_styles: css_rules_match failed");
         exit(1);
     }
-    tab->fontCache.fontFaces = tab->fontFaces;
-    parse_css(tab->DOM, &tab->fontCache);
+    page->fontCache.fontFaces = page->fontFaces;
+    parse_css(page->DOM, &page->fontCache);
 }
 
-static void apply_styles(tab_t *tab, const atomic_bool *cancelled)
+static void apply_styles(page_t *page, const atomic_bool *cancelled)
 {
-    for (css_style_node *style = tab->stylenodes; style; style = style->next)
+    for (css_style_node *style = page->stylenodes; style; style = style->next)
     {
         if (cancelled && atomic_load(cancelled))
             return;
@@ -397,54 +407,54 @@ static void apply_styles(tab_t *tab, const atomic_bool *cancelled)
         css_rule_list rules = parsed.ok.my_value;
         if (rules.last)
         {
-            rules.last->next = tab->CSOM;
-            tab->CSOM = rules.first;
+            rules.last->next = page->CSOM;
+            page->CSOM = rules.first;
         }
         if (rules.media.last)
         {
-            rules.media.last->next = tab->media;
-            tab->media = rules.media.first;
+            rules.media.last->next = page->media;
+            page->media = rules.media.first;
         }
         if (rules.fontFaces.last)
         {
-            rules.fontFaces.last->next = tab->fontFaces;
-            tab->fontFaces = rules.fontFaces.first;
+            rules.fontFaces.last->next = page->fontFaces;
+            page->fontFaces = rules.fontFaces.first;
         }
     }
-    update_media(tab);
-    match_styles(tab);
+    update_media(page);
+    match_styles(page);
 }
 
-/* css_styles and lays out tab's whole page again: for when something that changes a style
+/* css_styles and lays out page again: for when something that changes a style
    decision -- a resize that flips an @media condition, an @font-face file arriving --
    needs every element re-evaluated, not just relaid-out. */
-void restyle_page(tab_t *tab)
+void restyle_page(page_t *page)
 {
     /* The layout tree goes first: it points at what is cleared. */
-    free_layout(tab->layoutAllocations);
-    tab->layoutAllocations = nullptr;
-    dom_clear_styles(tab->DOM);
-    match_styles(tab);
-    drop_stale_texts(tab->DOM);
-    build_layout(tab);
+    free_layout(page->layoutAllocations);
+    page->layoutAllocations = nullptr;
+    dom_clear_styles(page->DOM);
+    match_styles(page);
+    drop_stale_texts(page->DOM);
+    page->build_layout(page);
 }
 
-void fit_page(tab_t *tab)
+void fit_page(page_t *page)
 {
-    if (tab->fittedWidth == WINDOW_W && tab->fittedHeight == WINDOW_H)
+    if (page->fittedWidth == WINDOW_W && page->fittedHeight == WINDOW_H)
         return;
-    if (!update_media(tab))
+    if (!update_media(page))
     {
-        layout_page(tab);
+        page->layout(page);
         return;
     }
-    restyle_page(tab);
+    page->restyle(page);
 }
 
-void create_dom(char *source, tab_t *tab, const atomic_bool *cancelled)
+void create_dom(char *source, page_t *page, const char *src, const atomic_bool *cancelled)
 {
-    DBJ_FREE(tab->source);
-    tab->source = source;
+    DBJ_FREE(page->source);
+    page->source = source;
     if (!source || (cancelled && atomic_load(cancelled)))
         return;
 
@@ -454,23 +464,23 @@ void create_dom(char *source, tab_t *tab, const atomic_bool *cancelled)
         if (!cancelled || !atomic_load(cancelled))
             DBJ_ERR_LOG("create_dom: dom_parse failed: %s", result.err.message);
 
-        char *page = error_page(tab->src, result.err.message);
-        if (page)
-            create_dom(page, tab, cancelled);
+        char *errorSource = error_page(src, result.err.message);
+        if (errorSource)
+            page->create_dom(errorSource, page, src, cancelled);
         return;
     }
 
-    tab->DOM = result.ok.my_value;
+    page->DOM = result.ok.my_value;
 
-    if (!collect_resources(tab, tab->DOM, cancelled))
+    if (!collect_resources(page, src, page->DOM, cancelled))
     {
         if (!cancelled || !atomic_load(cancelled))
             DBJ_ERR_LOG("create_dom: failed to collect resources");
-        free_page(tab);
+        page->destroy_contents(page);
         return;
     }
 
-    apply_styles(tab, cancelled);
+    apply_styles(page, cancelled);
     if (!cancelled || !atomic_load(cancelled))
-        build_layout(tab);
+        page->build_layout(page);
 }

@@ -1,5 +1,6 @@
 #include "html/dom_node.h"
 #include "browser/tabs.h"
+#include "browser/page.h"
 #include "html/parser.h"
 
 #include <dbj_defer.h>
@@ -211,10 +212,10 @@ typedef struct
     return true;
 }
 
-serialized_html_ptr_result serialize_parsed_html(const tab_t *tab)
+serialized_html_ptr_result serialize_parsed_html(const page_t *page)
 {
-    if (!tab || !tab->DOM)
-        return DBJ_RESULT_ERR(SerializedHtmlPtr, SERIALIZE_ERR_NULL_TAB, __func__, "null tab or DOM");
+    if (!page || !page->DOM)
+        return DBJ_RESULT_ERR(SerializedHtmlPtr, SERIALIZE_ERR_NULL_TAB, __func__, "null page or DOM");
 
     html_buffer buffer = {0};
     bool ok = true;
@@ -224,8 +225,8 @@ serialized_html_ptr_result serialize_parsed_html(const tab_t *tab)
     bool hasHead = false;
     bool hasBody = false;
 
-    hasHtml = contains_tag_element(tab->DOM, HTML_ELEMENT_HTML);
-    for (const dom_node *node = tab->DOM; node; node = node->next)
+    hasHtml = contains_tag_element(page->DOM, HTML_ELEMENT_HTML);
+    for (const dom_node *node = page->DOM; node; node = node->next)
     {
         if (node->kind == DOM_ELEMENT)
         {
@@ -240,15 +241,15 @@ serialized_html_ptr_result serialize_parsed_html(const tab_t *tab)
         ok = append_html_string(&buffer, "<html>\n");
         if (ok && !hasHead)
             ok = append_html_string(&buffer, "<head>\n") &&
-                 append_parsed_styles(&buffer, tab->stylenodes) &&
+                 append_parsed_styles(&buffer, page->stylenodes) &&
                  append_html_string(&buffer, "</head>\n");
 
         if (ok && hasHead)
         {
-            for (const dom_node *node = tab->DOM; ok && node; node = node->next)
+            for (const dom_node *node = page->DOM; ok && node; node = node->next)
             {
                 if (node->kind == DOM_ELEMENT && node->element.html.enum_ == HTML_ELEMENT_HEAD)
-                    ok = append_parsed_element(&buffer, node, tab->stylenodes);
+                    ok = append_parsed_element(&buffer, node, page->stylenodes);
             }
         }
 
@@ -256,22 +257,22 @@ serialized_html_ptr_result serialize_parsed_html(const tab_t *tab)
            buildDOM(), there is no HTML_ELEMENT_DOCTYPE node to skip here. */
         if (ok && hasBody)
         {
-            for (const dom_node *node = tab->DOM; ok && node; node = node->next)
+            for (const dom_node *node = page->DOM; ok && node; node = node->next)
             {
                 if (node->kind == DOM_ELEMENT && node->element.html.enum_ == HTML_ELEMENT_HEAD)
                     continue;
-                ok = append_parsed_element(&buffer, node, tab->stylenodes);
+                ok = append_parsed_element(&buffer, node, page->stylenodes);
             }
         }
         else if (ok)
         {
             ok = append_html_string(&buffer, "<body>\n");
 
-            for (const dom_node *node = tab->DOM; ok && node; node = node->next)
+            for (const dom_node *node = page->DOM; ok && node; node = node->next)
             {
                 if (node->kind == DOM_ELEMENT && node->element.html.enum_ == HTML_ELEMENT_HEAD)
                     continue;
-                ok = append_parsed_element(&buffer, node, tab->stylenodes);
+                ok = append_parsed_element(&buffer, node, page->stylenodes);
             }
         }
 
@@ -282,7 +283,7 @@ serialized_html_ptr_result serialize_parsed_html(const tab_t *tab)
     }
     else if (ok)
     {
-        ok = append_parsed_node(&buffer, tab->DOM, tab->stylenodes);
+        ok = append_parsed_node(&buffer, page->DOM, page->stylenodes);
     }
 
     if (!ok)

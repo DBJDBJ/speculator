@@ -3,6 +3,7 @@
 #include "html/dom_node.h"
 #include "html/parser.h"
 #include "browser/tabs.h"
+#include "browser/page.h"
 #include "network/network.h"
 #include "utils/dbj_browser_log.h"
 #include "utils/dbj_config.h"
@@ -184,11 +185,11 @@ static void free_font_faces(font_face_load *load)
 
 void start_font_faces(tab_t *tab)
 {
-    if (!dbj_config.render_fonts || !tab->fontFaces)
+    if (!dbj_config.render_fonts || !tab->page->fontFaces)
         return;
 
     int count = 0;
-    for (const css_font_face *face = tab->fontFaces; face; face = face->next)
+    for (const css_font_face *face = tab->page->fontFaces; face; face = face->next)
         count++;
 
     font_face_load *load = DBJ_CALLOC(1, sizeof(*load) + (size_t)count * sizeof(load->fetches[0]));
@@ -196,7 +197,7 @@ void start_font_faces(tab_t *tab)
         return;
     atomic_init(&load->cancelled, false);
     atomic_init(&load->arrived, 0);
-    for (css_font_face *face = tab->fontFaces; face; face = face->next)
+    for (css_font_face *face = tab->page->fontFaces; face; face = face->next)
     {
         char *rawUrl = first_loadable_url(face->srcList);
         char *url = rawUrl ? font_face_url(tab, rawUrl) : nullptr;
@@ -232,9 +233,9 @@ void update_font_faces(tab_t *tab)
             anyLoaded = anyLoaded || fetch->bytes != nullptr;
         }
         /* A fetched font can change which family every matching element uses, not just one
-           box's size, so this needs the same full restyle fit_page() does for @media. */
+           box's size, so this needs the same full restyle page->fit() does for @media. */
         if (anyLoaded)
-            restyle_page(tab);
+            tab->page->restyle(tab->page);
     }
 
     if (load->placed == load->count)

@@ -2,6 +2,7 @@
 #include "renderer/chrome.h"
 #include "renderer/suggestions.h"
 #include "browser/tabs.h"
+#include "browser/app_t.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
@@ -283,7 +284,7 @@ void draw_search_bar()
         BORDER_ICON_H};
     if (search_icons.r4)
         filledCircleRGBA(renderer, r5.x + BORDER_ICON_H / 2, 3 * BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
-    SDL_RenderCopy(renderer, current_tab && current_tab->bookmarked ? search_icons.t8 : search_icons.t5, nullptr, &r5);
+    SDL_RenderCopy(renderer, current_tab() && current_tab()->bookmarked ? search_icons.t8 : search_icons.t5, nullptr, &r5);
 
     if (SHOW_SEARCH_SUGGESTION && search_bar.r1 && search_bar.text[0])
     {

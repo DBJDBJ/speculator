@@ -1,4 +1,6 @@
 #include "browser/tabs.h"
+#include "browser/app_t.h"
+#include "browser/page.h"
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 
@@ -63,7 +65,7 @@ static void draw_loading_indicator(SDL_Rect area)
     SDL_RenderCopy(renderer, glyph, nullptr, &glyphRect);
 }
 
-void draw_border(tab_t *tab_head, int tab_offset)
+void draw_border(int tab_offset)
 {
 
     if (border_icons.t1 == 0)
@@ -89,22 +91,22 @@ void draw_border(tab_t *tab_head, int tab_offset)
         filledCircleRGBA(renderer, menuRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, border_icons.t8, nullptr, &menuRect);
 
-    tab_t *temp = tab_head;
+    tab_t *temp = first_tab();
     int x = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tab_offset;
 
     SDL_SetRenderDrawColor(renderer, 150, 8, 255, 255);
     while (temp != nullptr)
     {
-        if (temp->state == TAB_READY && temp->titleSurface)
+        if (temp->state == TAB_READY && temp->page->titleSurface)
         {
-            SDL_Texture *title = SDL_CreateTextureFromSurface(renderer, temp->titleSurface);
+            SDL_Texture *title = SDL_CreateTextureFromSurface(renderer, temp->page->titleSurface);
             if (title)
             {
                 SDL_DestroyTexture(temp->titleTexture);
                 temp->titleTexture = title;
             }
-            SDL_FreeSurface(temp->titleSurface);
-            temp->titleSurface = nullptr;
+            SDL_FreeSurface(temp->page->titleSurface);
+            temp->page->titleSurface = nullptr;
         }
 
         int tabW = tab_width(temp);
@@ -114,7 +116,7 @@ void draw_border(tab_t *tab_head, int tab_offset)
             tabW,
             BORDER_HEIGHT - 2.6 * BORDER_PADDING};
 
-        if (temp == current_tab)
+        if (temp == current_tab())
         {
             roundedBoxRGBA(renderer,
                            r.x,
@@ -171,7 +173,7 @@ void draw_border(tab_t *tab_head, int tab_offset)
         SDL_RenderCopy(renderer, border_icons.t5, nullptr, &buttonRect);
 
         x += tabW + 2 * BORDER_PADDING;
-        temp = temp->next;
+        temp = next_tab(temp);
     }
 
     SDL_Rect buttons_rect = {

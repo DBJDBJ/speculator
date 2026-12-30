@@ -1,6 +1,7 @@
 #include "css/system_fonts.h"
 #include "browser/events.h"
 #include "browser/tabs.h"
+#include "browser/app_t.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
@@ -37,8 +38,8 @@ static void draw_frame(void)
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
 
-    render_page(current_tab);
-    draw_border(tab_head, tab_offset);
+    render_page(current_tab());
+    draw_border(tab_offset);
     draw_search_bar();
     render_setting();
     draw_context_menu();
@@ -100,8 +101,8 @@ int main(int argc, char *argv[static argc + 1])
             char *homeCopy = DBJ_STRDUP(dbj_config.home_url);
             if (homeCopy)
             {
-                navigate_tab(current_tab, homeCopy);
-                start_tab_load(current_tab);
+                navigate_tab(current_tab(), homeCopy);
+                start_tab_load(current_tab());
             }
         }
     }
@@ -129,8 +130,8 @@ int main(int argc, char *argv[static argc + 1])
             char *urlCopy = DBJ_STRDUP(url);
             if (urlCopy)
             {
-                navigate_tab(current_tab, urlCopy);
-                start_tab_load(current_tab);
+                navigate_tab(current_tab(), urlCopy);
+                start_tab_load(current_tab());
             }
         }
 #endif
@@ -152,7 +153,7 @@ int main(int argc, char *argv[static argc + 1])
 
         if (!running)
             break;
-        if (!current_tab)
+        if (!current_tab())
             running = false;
         draw_frame();
     }

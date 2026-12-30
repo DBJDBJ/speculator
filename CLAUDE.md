@@ -85,6 +85,18 @@ here instead.
 - Code style: plain ISO C23 
   - no OOP idioms — no vtables,
   - no `this`, no inheritance. The whole point of these examples is explicit tagged unions with an exhaustive `switch`.
+  - Function pointers are not OOP. "No vtables" means no dynamic dispatch tied to
+    a type tag or an inheritance hierarchy. A fixed, single-implementation table
+    of function pointers (an `..._api_t`) is an ordinary C encapsulation device —
+    one `const` table, assigned once, reached through a single accessor function,
+    with the owning struct opaque or data-only behind it. A module that owns
+    exactly one process-wide instance (e.g. `app_t`, built as a singleton
+    with a GCC `constructor`/`destructor` pair) or that hides its data behind a
+    stable call surface (e.g. `page_t`) may be built this way. Every function
+    reached through such a table locks a mutex owned by the instance for the
+    call's duration, so it is safe to call from any thread. See
+    `include/browser/application.h`/`src/browser/application.c` and
+    `include/browser/page.h`/`src/browser/page.c`.
 - Never add a `default` case to a `switch` over an enum/tag in these
   examples — the missing `default` is intentional, so `-Werror` can
   catch unhandled enum variants at compile time. Build with

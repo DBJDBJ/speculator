@@ -1,25 +1,27 @@
 #include "browser/tabs.h"
+#include "browser/app_t.h"
+#include "browser/page.h"
 #include "browser/font_faces.h"
 #include "browser/pictures.h"
 #include "html/parser.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
+#include "utils/dbj_config.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
 
 #include <stdatomic.h>
 
-tab_t *tab_head = nullptr;
-tab_t *tab_tail = nullptr;
-tab_t *current_tab = nullptr;
 tab_t *hovered_close_tab = nullptr;
 int tab_offset = 0;
 
 struct tab_load
 {
-    tab_t page;
+    page_t page;
+    char *src; /* the loader thread's own copy of the tab's src, read-only while it runs --
+                  never the live tab_t::src, which the main thread could mutate meanwhile */
     SDL_Thread *thread;
     atomic_bool cancelled;
     atomic_bool finished;
@@ -50,27 +52,22 @@ static void cancel_tab_load(tab_t *tab)
 
 static void finish_tab_load(tab_load *load, tab_t *tab)
 {
-    defer { DBJ_FREE(load->page.src); DBJ_FREE(load); }
+    defer { DBJ_FREE(load->src); DBJ_FREE(load); }
 
     SDL_WaitThread(load->thread, nullptr);
     if (tab)
     {
-        tab->source = load->page.source;
-        tab->DOM = load->page.DOM;
-        tab->CSOM = load->page.CSOM;
-        tab->media = load->page.media;
-        tab->fittedWidth = load->page.fittedWidth;
-        tab->fittedHeight = load->page.fittedHeight;
-        tab->LAYOUT = load->page.LAYOUT;
-        tab->layoutAllocations = load->page.layoutAllocations;
-        tab->stylenodes = load->page.stylenodes;
-        tab->titleSurface = load->page.titleSurface;
-        tab->MAXHEIGHT = load->page.MAXHEIGHT;
-        /* DOM nodes above point their css_font_family.systemFontPath straight into this --
-           load->page is about to be freed, so it has to move, not just be read from. */
-        tab->fontCache = load->page.fontCache;
-        /* Same reason: these are the page's own @font-face rules, not yet fetched. */
-        tab->fontFaces = load->page.fontFaces;
+        /* DOM nodes in load->page point their css_font_family.systemFontPath, and other
+           fields, straight into it -- it has to move as one block, not be read field by
+           field into an already-live page_t. */
+        page_t *page = page_create();
+        if (!page)
+        {
+            DBJ_FATAL_LOG("Out of memory: finish_tab_load: failed to allocate page_t");
+            exit(1);
+        }
+        *page = load->page;
+        tab->page = page;
         tab->load = nullptr;
         tab->state = TAB_READY;
         start_pictures(tab);
@@ -78,7 +75,7 @@ static void finish_tab_load(tab_load *load, tab_t *tab)
     }
     else
     {
-        free_page(&load->page);
+        load->page.destroy_contents(&load->page);
     }
 }
 
@@ -103,7 +100,7 @@ static void collect_cancelled_loads(int wait)
 void update_tab_loads(void)
 {
     bool slowLoad = false;
-    for (tab_t *tab = tab_head; tab; tab = tab->next)
+    for (tab_t *tab = first_tab(); tab; tab = next_tab(tab))
     {
         update_pictures(tab);
         update_font_faces(tab);
@@ -152,7 +149,7 @@ static void clear_history(char **stack, int *count)
     *count = 0;
 }
 
-static void destroy_tab(tab_t *tab)
+void tab_release(tab_t *tab)
 {
     cancel_tab_load(tab);
     free_page(tab);
@@ -163,67 +160,63 @@ static void destroy_tab(tab_t *tab)
     DBJ_FREE(tab->forwardStack);
     SDL_DestroyTexture(tab->titleTexture);
     SDL_DestroyTexture(tab->logoTexture);
-    DBJ_FREE(tab);
 }
 
 [[nodiscard]] static SDL_Texture *load_tab_texture(SDL_Surface *surface)
 {
-    if (!surface)
-        return nullptr;
     defer { SDL_FreeSurface(surface); }
     return SDL_CreateTextureFromSurface(renderer, surface);
 }
 
-void add_tab(const char *title, const char *logoSrc)
+bool fill_new_tab(tab_t *tab, const char *title, const char *logoSrc)
 {
-    tab_t *tab = DBJ_CALLOC(1, sizeof(*tab));
-    if (!tab)
-    {
-        DBJ_ERR_LOG("add_tab: failed to allocate tab");
-        return;
-    }
-
-    tab->state = TAB_UNINITIALIZED;
     dbj_ttf_lock();
     SDL_Surface *titleSurface = TTF_RenderUTF8_Blended(chrome_font_bold, title, tab_fg);
     dbj_ttf_unlock();
+    if (!titleSurface)
+    {
+        DBJ_ERR_LOG("fill_new_tab: TTF_RenderUTF8_Blended failed for title '%s'", title);
+        return false;
+    }
     tab->titleTexture = load_tab_texture(titleSurface);
     if (!tab->titleTexture)
     {
-        DBJ_ERR_LOG("add_tab: failed to create title texture: %s", SDL_GetError());
-        destroy_tab(tab);
-        return;
+        DBJ_ERR_LOG("fill_new_tab: failed to create title texture for '%s'", title);
+        return false;
     }
 
     if (logoSrc && *logoSrc)
     {
-        tab->logoTexture = load_tab_texture(IMG_Load(logoSrc));
+        SDL_Surface *logoSurface = IMG_Load(logoSrc);
+        if (!logoSurface)
+        {
+            DBJ_ERR_LOG("fill_new_tab: IMG_Load failed for '%s'", logoSrc);
+            return false;
+        }
+        tab->logoTexture = load_tab_texture(logoSurface);
         if (!tab->logoTexture)
         {
-            DBJ_ERR_LOG("add_tab: failed to load logo '%s': %s", logoSrc, IMG_GetError());
-            destroy_tab(tab);
-            return;
+            DBJ_ERR_LOG("fill_new_tab: failed to create logo texture for '%s'", logoSrc);
+            return false;
         }
     }
 
     tab->src = DBJ_CALLOC(1, 1);
     if (!tab->src)
     {
-        DBJ_ERR_LOG("add_tab: failed to allocate URL");
-        destroy_tab(tab);
-        return;
+        DBJ_ERR_LOG("fill_new_tab: out of memory allocating tab->src");
+        return false;
     }
+
+    tab->page = page_create();
+    if (!tab->page)
+    {
+        DBJ_ERR_LOG("fill_new_tab: out of memory allocating tab->page");
+        return false;
+    }
+
     tab->state = TAB_READY;
-
-    tab->prev = tab_tail;
-    if (tab_tail)
-        tab_tail->next = tab;
-    else
-        tab_head = tab;
-    tab_tail = tab;
-    current_tab = tab;
-
-    DBJ_LOG("add_tab: new tab ready, title='%s'", title);
+    return true;
 }
 
 void navigate_tab(tab_t *tab, char *url)
@@ -286,8 +279,8 @@ static int load_tab(void *arg)
 {
     tab_load *load = arg;
     defer { network_thread_end(); }
-    char *source = fetch_url_sync(load->page.src, &load->cancelled);
-    create_dom(source, &load->page, &load->cancelled);
+    char *source = fetch_url_sync(load->src, &load->cancelled);
+    load->page.create_dom(source, &load->page, load->src, &load->cancelled);
     atomic_store(&load->finished, 1);
     return 0;
 }
@@ -299,6 +292,12 @@ void start_tab_load(tab_t *tab)
 
     if (!tab->src || !tab->src[0])
     {
+        tab->page = page_create();
+        if (!tab->page)
+        {
+            DBJ_FATAL_LOG("Out of memory: start_tab_load: failed to allocate blank page_t");
+            exit(1);
+        }
         tab->state = TAB_READY;
         return;
     }
@@ -309,10 +308,12 @@ void start_tab_load(tab_t *tab)
     bool ok = false;
     defer { if (!ok) DBJ_FREE(load); }
 
-    load->page.src = DBJ_STRDUP(tab->src);
-    if (!load->page.src)
+    page_init(&load->page);
+
+    load->src = DBJ_STRDUP(tab->src);
+    if (!load->src)
         return;
-    defer { if (!ok) DBJ_FREE(load->page.src); }
+    defer { if (!ok) DBJ_FREE(load->src); }
 
     atomic_init(&load->cancelled, 0);
     atomic_init(&load->finished, 0);
@@ -324,56 +325,6 @@ void start_tab_load(tab_t *tab)
     ok = true;
     tab->load = load;
     tab->state = TAB_LOADING;
-}
-
-void close_tab(tab_t *tab)
-{
-    if (tab == nullptr)
-        return;
-
-    if (hovered_close_tab == tab)
-        hovered_close_tab = nullptr;
-
-    if (tab->prev)
-    {
-        tab->prev->next = tab->next;
-    }
-    else
-    {
-        tab_head = tab->next;
-    }
-
-    if (tab->next)
-    {
-        tab->next->prev = tab->prev;
-        if (current_tab == tab)
-            current_tab = tab->next;
-    }
-    else
-    {
-        tab_tail = tab->prev;
-        if (current_tab == tab)
-            current_tab = tab->prev;
-    }
-
-    if (!tab->next && !tab->prev)
-    {
-        current_tab = nullptr;
-    }
-
-    destroy_tab(tab);
-}
-
-int max_tab_offset(void)
-{
-    int tabsWidth = 0;
-    for (tab_t *tab = tab_head; tab; tab = tab->next)
-        tabsWidth += tab_width(tab) + 2 * BORDER_PADDING;
-
-    int visibleWidth = (WINDOW_W - BORDER_PADDING * 8 - 3 * BORDER_ICON_H) - MENU_BUTTON_WIDTH;
-
-    int max = tabsWidth - visibleWidth;
-    return max > 0 ? max : 0;
 }
 
 int tab_width(const tab_t *tab)
@@ -398,8 +349,8 @@ int tab_width(const tab_t *tab)
 
 void clear_tabs(void)
 {
-    while (tab_head)
-        close_tab(tab_head);
+    while (first_tab())
+        close_tab(first_tab());
     collect_cancelled_loads(1);
     collect_cancelled_pictures(true);
     collect_cancelled_font_faces(true);

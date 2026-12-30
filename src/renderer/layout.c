@@ -2,6 +2,7 @@
 #include "html/dom_node.h"
 #include "html/parser.h"
 #include "browser/tabs.h"
+#include "browser/page.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_config.h"
 #include "utils/mouse.h"
@@ -44,7 +45,7 @@ static void set_color(SDL_Color color, double opacity)
 
 /* A link can be several words, on several lines; the part of it on this line is one area,
    spaces included. */
-static void hover_links(const line_node *line, tab_t *tab)
+static void hover_links(const line_node *line, page_t *page)
 {
     for (const positioned_word *item = line->text, *next; item; item = next)
     {
@@ -57,26 +58,26 @@ static void hover_links(const line_node *line, tab_t *tab)
             top = SDL_min(top, next->layout.y);
             bottom = SDL_max(bottom, next->layout.y + next->layout.h);
         }
-        SDL_Rect area = {(int)left, (int)top - tab->scrollY + 2 * BORDER_HEIGHT,
+        SDL_Rect area = {(int)left, (int)top - page->scrollY + 2 * BORDER_HEIGHT,
                          (int)(right - left), (int)(bottom - top)};
         if (link && is_mouse_in(area))
         {
-            tab->hoveredLink = link;
-            tab->hoveredRect = area;
+            page->hoveredLink = link;
+            page->hoveredRect = area;
         }
     }
 }
 
 /* The triangle of a summary: pointing right, or down once its details is open. Every pixel
    is as solid as the part of it that is covered, which keeps the slanted sides smooth. */
-static void render_marker(const positioned_word *item, const tab_t *tab)
+static void render_marker(const positioned_word *item, const page_t *page)
 {
     constexpr int steps = 4; /* each pixel is looked at in 4 x 4 places */
     bool open = is_open(item->node->tag->parent);
     SDL_Color color = item->node->tag->style.color;
     double opacity = opacity_of(item->node->tag);
     double size = item->layout.h, left = item->layout.x;
-    double top = item->layout.y - tab->scrollY + 2 * BORDER_HEIGHT;
+    double top = item->layout.y - page->scrollY + 2 * BORDER_HEIGHT;
 
     for (int y = (int)floor(top); y < top + size; y++)
         for (int x = (int)floor(left); x < left + size; x++)
@@ -111,7 +112,7 @@ static void render_marker(const positioned_word *item, const tab_t *tab)
 }
 
 /* One stroke below all the words of the same element, and below the spaces between them. */
-static void render_underlines(const line_node *line, const tab_t *tab)
+static void render_underlines(const line_node *line, const page_t *page)
 {
     /* From the font files, as parts of the font size. FONT_DEFAULT, FONT_SYSTEM and
        FONT_FACE borrow Noto Sans' own numbers as a placeholder, same reasoning as
@@ -136,7 +137,7 @@ static void render_underlines(const line_node *line, const tab_t *tab)
                                                           : floor(metrics[family].offset * size);
         int left = (int)lround(item->layout.x);
         SDL_Rect stroke = {left,
-                           (int)round(line->baseline) + (int)lround(offset) - tab->scrollY + 2 * BORDER_HEIGHT,
+                           (int)round(line->baseline) + (int)lround(offset) - page->scrollY + 2 * BORDER_HEIGHT,
                            (int)lround(right) - left,
                            SDL_max(1, (int)(metrics[family].thickness * size))};
         set_color(tag->style.color, opacity_of(tag));
@@ -144,18 +145,18 @@ static void render_underlines(const line_node *line, const tab_t *tab)
     }
 }
 
-static void render_inline_lines(const layout_node *node, tab_t *tab)
+static void render_inline_lines(const layout_node *node, page_t *page)
 {
     for (const line_node *line = node->lines; line; line = line->next)
     {
-        hover_links(line, tab);
-        render_underlines(line, tab);
+        hover_links(line, page);
+        render_underlines(line, page);
         for (const positioned_word *item = line->text; item; item = item->next)
         {
             if (item->node->tag->style.hidden)
                 continue;
             if (item->node->type == LAYOUT_MARKER)
-                render_marker(item, tab);
+                render_marker(item, page);
             text_word *word = item->word;
             if (!word || (!word->s && !word->t))
                 continue;
@@ -167,7 +168,7 @@ static void render_inline_lines(const layout_node *node, tab_t *tab)
                 word->s = nullptr;
             }
 
-            SDL_Rect r = {(int)lround(item->layout.x), (int)round(line->baseline) - word->ascent - tab->scrollY + 2 * BORDER_HEIGHT,
+            SDL_Rect r = {(int)lround(item->layout.x), (int)round(line->baseline) - word->ascent - page->scrollY + 2 * BORDER_HEIGHT,
                           word->width, word->height};
             if (word->t && r.x + r.w >= 0 && r.x <= WINDOW_W && r.y <= WINDOW_H && r.y + r.h >= 0)
             {
@@ -181,35 +182,35 @@ static void render_inline_lines(const layout_node *node, tab_t *tab)
 #define SCROLLBAR_WIDTH 8
 #define SCROLLBAR_MIN_THUMB 30
 
-bool vertical_scrollbar_rect(const tab_t *tab, SDL_Rect *thumbOut)
+bool vertical_scrollbar_rect(const page_t *page, SDL_Rect *thumbOut)
 {
-    if (!tab)
+    if (!page)
         return false;
 
     int viewTop = 2 * BORDER_HEIGHT;
     int viewHeight = WINDOW_H - viewTop;
-    if (viewHeight <= 0 || tab->MAXHEIGHT <= viewHeight)
+    if (viewHeight <= 0 || page->MAXHEIGHT <= viewHeight)
         return false;
 
-    int thumbHeight = (int)((double)viewHeight * viewHeight / tab->MAXHEIGHT);
+    int thumbHeight = (int)((double)viewHeight * viewHeight / page->MAXHEIGHT);
     if (thumbHeight < SCROLLBAR_MIN_THUMB)
         thumbHeight = SCROLLBAR_MIN_THUMB;
     if (thumbHeight > viewHeight)
         thumbHeight = viewHeight;
 
-    int scrollRange = tab->MAXHEIGHT - viewHeight;
+    int scrollRange = page->MAXHEIGHT - viewHeight;
     int trackRange = viewHeight - thumbHeight;
-    int thumbY = viewTop + (scrollRange > 0 && trackRange > 0 ? (int)((double)tab->scrollY / scrollRange * trackRange) : 0);
+    int thumbY = viewTop + (scrollRange > 0 && trackRange > 0 ? (int)((double)page->scrollY / scrollRange * trackRange) : 0);
 
     if (thumbOut)
         *thumbOut = (SDL_Rect){WINDOW_W - SCROLLBAR_WIDTH, thumbY, SCROLLBAR_WIDTH, thumbHeight};
     return true;
 }
 
-void draw_vertical_scrollbar(const tab_t *tab)
+void draw_vertical_scrollbar(const page_t *page)
 {
     SDL_Rect thumb;
-    if (!vertical_scrollbar_rect(tab, &thumb))
+    if (!page->scrollbar_rect(page, &thumb))
         return;
 
     int viewTop = 2 * BORDER_HEIGHT;
@@ -363,9 +364,9 @@ static void render_box(const layout_node *node, SDL_Rect r)
     return nullptr;
 }
 
-void render_page_background(const tab_t *tab)
+void render_page_background(const page_t *page)
 {
-    const dom_node *html = tab->DOM;
+    const dom_node *html = page->DOM;
     if (html && html->element.html.enum_ != HTML_ELEMENT_HTML)
         html = child_of_kind(html, HTML_ELEMENT_HTML);
     const dom_node *body = child_of_kind(html, HTML_ELEMENT_BODY);
@@ -373,24 +374,24 @@ void render_page_background(const tab_t *tab)
     if (!from)
         return;
 
-    SDL_Rect page = {0, 2 * BORDER_HEIGHT, WINDOW_W, WINDOW_H - 2 * BORDER_HEIGHT};
+    SDL_Rect viewport = {0, 2 * BORDER_HEIGHT, WINDOW_W, WINDOW_H - 2 * BORDER_HEIGHT};
     set_color(from->style.background, 1);
-    SDL_RenderFillRect(renderer, &page);
+    SDL_RenderFillRect(renderer, &viewport);
 }
 
-void render_layout(layout_node *root, tab_t *tab)
+void render_layout(layout_node *root, page_t *page)
 {
     if (!root)
         return;
 
-    if ((*tab).MAXHEIGHT > WINDOW_H)
+    if ((*page).MAXHEIGHT > WINDOW_H)
     {
-        if (tab->scrollY + WINDOW_H - 2 * BORDER_HEIGHT > (*tab).MAXHEIGHT)
-            tab->scrollY = (*tab).MAXHEIGHT - WINDOW_H + 2 * BORDER_HEIGHT;
+        if (page->scrollY + WINDOW_H - 2 * BORDER_HEIGHT > (*page).MAXHEIGHT)
+            page->scrollY = (*page).MAXHEIGHT - WINDOW_H + 2 * BORDER_HEIGHT;
     }
     else
     {
-        tab->scrollY = 0;
+        page->scrollY = 0;
     }
 
     layout_node *ptr = root;
@@ -404,13 +405,13 @@ void render_layout(layout_node *root, tab_t *tab)
         }
         else if (ptr->type == LAYOUT_RUN)
         {
-            render_inline_lines(ptr, tab);
+            render_inline_lines(ptr, page);
         }
         else
         {
             SDL_Rect r = ptr->layout.r;
 
-            r.y -= tab->scrollY - 2 * BORDER_HEIGHT;
+            r.y -= page->scrollY - 2 * BORDER_HEIGHT;
 
             if (r.x + r.w < 0 || r.x > WINDOW_W || r.y > WINDOW_H || r.y + r.h < 0)
             {
@@ -420,10 +421,10 @@ void render_layout(layout_node *root, tab_t *tab)
 
             if (is_mouse_in(r) && !ptr->tag->style.hidden)
             {
-                tab->hoveredLink = link_around(ptr->tag);
-                tab->hoveredRect = r;
+                page->hoveredLink = link_around(ptr->tag);
+                page->hoveredRect = r;
                 if (details_of(ptr->tag))
-                    tab->hoveredDetails = details_of(ptr->tag);
+                    page->hoveredDetails = details_of(ptr->tag);
             }
 
             if (!ptr->tag->style.hidden)
@@ -432,7 +433,7 @@ void render_layout(layout_node *root, tab_t *tab)
 
         if (ptr->child)
         {
-            render_layout(ptr->child, tab);
+            page->render(ptr->child, page);
         }
 
         ptr = ptr->next;

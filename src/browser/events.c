@@ -2,6 +2,8 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 #include "browser/tabs.h"
+#include "browser/app_t.h"
+#include "browser/page.h"
 #include "browser/address_resolve.h"
 #include "html/parser.h"
 #include "html/dom_node.h"
@@ -90,18 +92,18 @@ static const char *last_synced_src = nullptr;
 
 void sync_address_bar_text(void)
 {
-    if (!current_tab)
+    if (!current_tab())
         return;
 
-    if (current_tab == last_synced_tab && current_tab->src == last_synced_src)
+    if (current_tab() == last_synced_tab && current_tab()->src == last_synced_src)
         return;
 
-    char *copy = DBJ_STRDUP(current_tab->src ? current_tab->src : "");
+    char *copy = DBJ_STRDUP(current_tab()->src ? current_tab()->src : "");
     if (!copy)
         return;
 
-    last_synced_tab = current_tab;
-    last_synced_src = current_tab->src;
+    last_synced_tab = current_tab();
+    last_synced_src = current_tab()->src;
 
     DBJ_FREE(search_bar.text);
     search_bar.text = copy;
@@ -128,7 +130,7 @@ static void wheel(SDL_Event event, int mouseY)
         if (tab_offset < 0)
             tab_offset = 0;
     }
-    else if (current_tab && mouseY > 2 * BORDER_HEIGHT)
+    else if (current_tab() && current_tab()->page && mouseY > 2 * BORDER_HEIGHT)
     {
 
         int scroll = event.wheel.y;
@@ -138,9 +140,9 @@ static void wheel(SDL_Event event, int mouseY)
             scroll = -scroll;
         }
 
-        current_tab->scrollY -= scroll * 80;
-        if (current_tab->scrollY < 0)
-            current_tab->scrollY = 0;
+        current_tab()->page->scrollY -= scroll * 80;
+        if (current_tab()->page->scrollY < 0)
+            current_tab()->page->scrollY = 0;
     }
 }
 
@@ -364,13 +366,13 @@ static void key_down(SDL_Event event, bool *running)
             }
         }
 
-        if (key == SDLK_RETURN && search_bar.text && current_tab)
+        if (key == SDLK_RETURN && search_bar.text && current_tab())
         {
             char *url = selectedSuggestion >= 0 ? suggestion_text_at(selectedSuggestion) : nullptr;
             if (!url)
                 url = resolve_address_bar_input(search_bar.text);
             if (url)
-                navigate_tab(current_tab, url);
+                navigate_tab(current_tab(), url);
         }
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_a)
@@ -415,88 +417,85 @@ static void key_down(SDL_Event event, bool *running)
     if ((event.key.keysym.mod & KMOD_CTRL) &&
         key == SDLK_w)
     {
-        close_tab(current_tab);
-        if (!current_tab)
+        close_tab(current_tab());
+        if (!current_tab())
             *running = false;
     }
 
-    if (tab_head && (event.key.keysym.mod & KMOD_CTRL) &&
+    if (first_tab() && (event.key.keysym.mod & KMOD_CTRL) &&
         key >= SDLK_1 && key < SDLK_9)
     {
         int tab = key - SDLK_1;
-        tab_t *node = tab_head;
+        tab_t *node = first_tab();
         int i = 0;
         for (; i < tab; i++)
         {
-            if (!node->next)
+            tab_t *advanced = next_tab(node);
+            if (!advanced)
                 break;
-            node = node->next;
+            node = advanced;
         }
-        current_tab = node;
+        set_current_tab(node);
     }
 
-    if (tab_head && (event.key.keysym.mod & KMOD_CTRL) &&
+    if (first_tab() && (event.key.keysym.mod & KMOD_CTRL) &&
         key == SDLK_9)
     {
-        current_tab = tab_tail;
+        set_current_tab(last_tab());
     }
 
-    if (tab_head && (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
+    if (first_tab() && (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
         key == SDLK_TAB)
     {
-        if (current_tab->prev)
-            current_tab = current_tab->prev;
-        else
-            current_tab = tab_tail;
+        tab_t *previous = prev_tab(current_tab());
+        set_current_tab(previous ? previous : last_tab());
     }
-    else if (tab_head && (event.key.keysym.mod & KMOD_CTRL) &&
+    else if (first_tab() && (event.key.keysym.mod & KMOD_CTRL) &&
              key == SDLK_TAB)
     {
-        if (current_tab->next)
-            current_tab = current_tab->next;
-        else
-            current_tab = tab_head;
+        tab_t *advanced = next_tab(current_tab());
+        set_current_tab(advanced ? advanced : first_tab());
     }
 }
 
 static void open_github(void)
 {
-    if (!current_tab)
+    if (!current_tab())
         return;
     char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator");
     if (url)
-        navigate_tab(current_tab, url);
+        navigate_tab(current_tab(), url);
 }
 
 static void open_help(void)
 {
-    if (!current_tab)
+    if (!current_tab())
         return;
     char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator/blob/main/README.md");
     if (url)
-        navigate_tab(current_tab, url);
+        navigate_tab(current_tab(), url);
 }
 
 static void print_history(void)
 {
-    if (!current_tab)
+    if (!current_tab())
         return;
     DBJ_LOG("History for current tab:");
-    for (int k = 0; k < current_tab->backCount; k++)
-        DBJ_LOG("  %s", current_tab->backStack[k]);
-    DBJ_LOG("  %s (current)", current_tab->src);
-    for (int k = current_tab->forwardCount - 1; k >= 0; k--)
-        DBJ_LOG("  %s", current_tab->forwardStack[k]);
+    for (int k = 0; k < current_tab()->backCount; k++)
+        DBJ_LOG("  %s", current_tab()->backStack[k]);
+    DBJ_LOG("  %s (current)", current_tab()->src);
+    for (int k = current_tab()->forwardCount - 1; k >= 0; k--)
+        DBJ_LOG("  %s", current_tab()->forwardStack[k]);
 }
 
 static void copy_parsed_html(void)
 {
-    if (!current_tab || current_tab->state != TAB_READY)
+    if (!current_tab() || current_tab()->state != TAB_READY)
     {
         DBJ_WARN_LOG("Cannot copy parsed HTML: no page is ready");
         return;
     }
-    serialized_html_ptr_result htmlResult = serialize_parsed_html(current_tab);
+    serialized_html_ptr_result htmlResult = current_tab()->page->serialize(current_tab()->page);
     if (DBJ_RESULT_IS_FATAL(htmlResult))
     {
         DBJ_FATAL_LOG("Out of memory: failed to serialize parsed HTML: %s", htmlResult.err.message);
@@ -641,11 +640,11 @@ static void open_page_context_menu(int x, int y)
 
     DBJ_FREE(context_menu_link_href);
     context_menu_link_href = nullptr;
-    char *href = current_tab ? href_attr_copy(current_tab->hoveredLink) : nullptr;
+    char *href = current_tab() && current_tab()->page ? href_attr_copy(current_tab()->page->hoveredLink) : nullptr;
     defer { DBJ_FREE(href); }
     if (href)
     {
-        ResolvedUrlPtrResult resolved = resolve_url(current_tab->src, href);
+        ResolvedUrlPtrResult resolved = resolve_url(current_tab()->src, href);
         if (DBJ_RESULT_IS_FATAL(resolved))
         {
             DBJ_FATAL_LOG("Out of memory: open_page_context_menu: resolve_url failed: %s", resolved.err.message);
@@ -697,13 +696,13 @@ static void activate_context_menu_row(int row)
         address_bar_select_all();
         break;
     case CTX_BACK:
-        go_back_tab(current_tab);
+        go_back_tab(current_tab());
         break;
     case CTX_FORWARD:
-        go_forward_tab(current_tab);
+        go_forward_tab(current_tab());
         break;
     case CTX_RELOAD:
-        reload_tab(current_tab);
+        reload_tab(current_tab());
         break;
     case CTX_COPY_LINK:
         if (context_menu_link_href)
@@ -804,7 +803,7 @@ static void mouse_down(SDL_Event event, bool *running)
             x > addressRect.x && x < addressRect.x + addressRect.w &&
             y > addressRect.y && y < addressRect.y + addressRect.h)
             open_address_context_menu(x, y);
-        else if (current_tab && y > 2 * BORDER_HEIGHT)
+        else if (current_tab() && y > 2 * BORDER_HEIGHT)
             open_page_context_menu(x, y);
         else
             close_context_menu();
@@ -828,23 +827,23 @@ static void mouse_down(SDL_Event event, bool *running)
     char *suggestion = suggestion_at(x, y);
     if (suggestion)
     {
-        bool taken = current_tab != nullptr;
+        bool taken = current_tab() != nullptr;
         defer { if (!taken) DBJ_FREE(suggestion); }
         if (taken)
-            navigate_tab(current_tab, suggestion);
+            navigate_tab(current_tab(), suggestion);
         SHOW_SEARCH_SUGGESTION = false;
         selectedSuggestion = -1;
         return;
     }
 
     SDL_Rect scrollThumb;
-    if (current_tab && vertical_scrollbar_rect(current_tab, &scrollThumb) &&
+    if (current_tab() && current_tab()->page && current_tab()->page->scrollbar_rect(current_tab()->page, &scrollThumb) &&
         x >= scrollThumb.x && x < scrollThumb.x + scrollThumb.w &&
         y >= scrollThumb.y && y < scrollThumb.y + scrollThumb.h)
     {
         dragging_scrollbar = true;
         drag_start_mouse_y = y;
-        drag_start_scroll_y = current_tab->scrollY;
+        drag_start_scroll_y = current_tab()->page->scrollY;
         return;
     }
 
@@ -881,25 +880,25 @@ static void mouse_down(SDL_Event event, bool *running)
 
         if (x > backRect.x && x < backRect.x + backRect.w && y > backRect.y && y < backRect.y + backRect.h)
         {
-            go_back_tab(current_tab);
+            go_back_tab(current_tab());
         }
         else if (x > forwardRect.x && x < forwardRect.x + forwardRect.w && y > forwardRect.y && y < forwardRect.y + forwardRect.h)
         {
-            go_forward_tab(current_tab);
+            go_forward_tab(current_tab());
         }
         else if (x > reloadRect.x && x < reloadRect.x + reloadRect.w && y > reloadRect.y && y < reloadRect.y + reloadRect.h)
         {
-            reload_tab(current_tab);
+            reload_tab(current_tab());
         }
-        else if (current_tab && x > homeRect.x && x < homeRect.x + homeRect.w && y > homeRect.y && y < homeRect.y + homeRect.h)
+        else if (current_tab() && x > homeRect.x && x < homeRect.x + homeRect.w && y > homeRect.y && y < homeRect.y + homeRect.h)
         {
             char *url = DBJ_STRDUP(dbj_config.home_url[0] ? dbj_config.home_url : "file://pages/chapter.html");
             if (url)
-                navigate_tab(current_tab, url);
+                navigate_tab(current_tab(), url);
         }
-        else if (current_tab && x > starRect.x && x < starRect.x + starRect.w && y > starRect.y && y < starRect.y + starRect.h)
+        else if (current_tab() && x > starRect.x && x < starRect.x + starRect.w && y > starRect.y && y < starRect.y + starRect.h)
         {
-            current_tab->bookmarked = !current_tab->bookmarked;
+            current_tab()->bookmarked = !current_tab()->bookmarked;
         }
     }
     else
@@ -926,10 +925,10 @@ static void mouse_down(SDL_Event event, bool *running)
     if (y < BORDER_HEIGHT + 50)
     {
         int tabX = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tab_offset;
-        tab_t *ptr = tab_head;
+        tab_t *ptr = first_tab();
         while (ptr != nullptr)
         {
-            tab_t *next = ptr->next;
+            tab_t *next = next_tab(ptr);
             int tabW = tab_width(ptr);
 
             int closeCenterX = tabX + tabW - 2 * BORDER_PADDING - BORDER_ICON_H / 2;
@@ -942,7 +941,7 @@ static void mouse_down(SDL_Event event, bool *running)
             }
             else if (x > tabX && x < tabX + tabW && y > BORDER_PADDING * 1.3 && y < BORDER_HEIGHT - BORDER_PADDING)
             {
-                current_tab = ptr;
+                set_current_tab(ptr);
             }
 
             tabX += tabW + 2 * BORDER_PADDING;
@@ -977,14 +976,14 @@ static void mouse_down(SDL_Event event, bool *running)
 
     if (y > 2 * BORDER_HEIGHT)
     {
-        if (current_tab && current_tab->hoveredLink)
+        if (current_tab() && current_tab()->page && current_tab()->page->hoveredLink)
         {
-            char *href = href_attr_copy(current_tab->hoveredLink);
+            char *href = href_attr_copy(current_tab()->page->hoveredLink);
             defer { DBJ_FREE(href); }
             if (href)
             {
                 char *url = nullptr;
-                ResolvedUrlPtrResult resolved = resolve_url(current_tab->src, href);
+                ResolvedUrlPtrResult resolved = resolve_url(current_tab()->src, href);
                 if (DBJ_RESULT_IS_FATAL(resolved))
                 {
                     DBJ_FATAL_LOG("Out of memory: mouse_down: resolve_url failed: %s", resolved.err.message);
@@ -998,12 +997,12 @@ static void mouse_down(SDL_Event event, bool *running)
                 if (url)
                 {
                     DBJ_LOG("navigating to %s", url);
-                    navigate_tab(current_tab, url);
+                    navigate_tab(current_tab(), url);
                 }
             }
         }
-        else if (current_tab && current_tab->hoveredDetails)
-            toggle_details(current_tab, current_tab->hoveredDetails);
+        else if (current_tab() && current_tab()->page && current_tab()->page->hoveredDetails)
+            current_tab()->page->toggle_details(current_tab()->page, current_tab()->page->hoveredDetails);
     }
 }
 
@@ -1013,14 +1012,14 @@ static void mouse_motion(SDL_Event event)
     mouse_x = x;
     mouse_y = y;
 
-    if (dragging_scrollbar && current_tab)
+    if (dragging_scrollbar && current_tab() && current_tab()->page)
     {
         SDL_Rect thumb;
-        if (vertical_scrollbar_rect(current_tab, &thumb))
+        if (current_tab()->page->scrollbar_rect(current_tab()->page, &thumb))
         {
             int viewHeight = WINDOW_H - 2 * BORDER_HEIGHT;
             int trackRange = viewHeight - thumb.h;
-            int scrollRange = current_tab->MAXHEIGHT - viewHeight;
+            int scrollRange = current_tab()->page->MAXHEIGHT - viewHeight;
             if (trackRange > 0 && scrollRange > 0)
             {
                 int deltaY = y - drag_start_mouse_y;
@@ -1029,7 +1028,7 @@ static void mouse_motion(SDL_Event event)
                     newScrollY = 0;
                 if (newScrollY > scrollRange)
                     newScrollY = scrollRange;
-                current_tab->scrollY = newScrollY;
+                current_tab()->page->scrollY = newScrollY;
             }
         }
         return;
@@ -1095,7 +1094,7 @@ static void mouse_motion(SDL_Event event)
     if (y < BORDER_HEIGHT + 50)
     {
         int tabX = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tab_offset;
-        for (tab_t *ptr = tab_head; ptr; ptr = ptr->next)
+        for (tab_t *ptr = first_tab(); ptr; ptr = next_tab(ptr))
         {
             int tabW = tab_width(ptr);
             int closeCenterX = tabX + tabW - 2 * BORDER_PADDING - BORDER_ICON_H / 2;
@@ -1176,7 +1175,7 @@ void handle_event(SDL_Event event, bool *running)
             event.window.event == SDL_WINDOWEVENT_MAXIMIZED ||
             event.window.event == SDL_WINDOWEVENT_RESTORED)
         {
-            update_window_size(); /* pages follow when they are drawn: fit_page() */
+            update_window_size(); /* pages follow when they are drawn: page->fit() */
         }
         break;
     }

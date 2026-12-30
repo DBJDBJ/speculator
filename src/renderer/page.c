@@ -1,5 +1,6 @@
 #include "renderer/renderer.h"
 #include "browser/tabs.h"
+#include "browser/page.h"
 #include "html/parser.h"
 #include "html/dom_node.h"
 
@@ -32,17 +33,18 @@ void render_page(tab_t *tab)
     if (tab->state != TAB_READY)
         return;
 
-    fit_page(tab);
-    tab->hoveredLink = nullptr;
-    tab->hoveredDetails = nullptr;
-    render_page_background(tab);
-    render_layout(tab->LAYOUT, tab);
-    draw_vertical_scrollbar(tab);
+    page_t *page = tab->page; /* non-nullptr: TAB_READY only once a page exists */
+    page->fit(page);
+    page->hoveredLink = nullptr;
+    page->hoveredDetails = nullptr;
+    page->render_background(page);
+    page->render(page->LAYOUT, page);
+    page->draw_scrollbar(page);
 
-    set_link_cursor(tab->hoveredLink || tab->hoveredDetails);
-    if (tab->hoveredLink)
+    set_link_cursor(page->hoveredLink || page->hoveredDetails);
+    if (page->hoveredLink)
     {
         SDL_SetRenderDrawColor(renderer, 80, 110, 230, 255);
-        SDL_RenderDrawRect(renderer, &tab->hoveredRect);
+        SDL_RenderDrawRect(renderer, &page->hoveredRect);
     }
 }

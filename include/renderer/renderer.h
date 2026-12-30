@@ -60,6 +60,7 @@ typedef struct{
 } search_bar_state;
 
 typedef struct tab_t tab_t;
+typedef struct page_t page_t;
 
 extern SDL_Window* window;
 extern SDL_Renderer* renderer;
@@ -108,7 +109,7 @@ extern int selectedSuggestion;
 [[nodiscard]] bool init_renderer(void);
 void shutdown_renderer(void);
 void update_window_size(void);
-void draw_border(tab_t* tab_head, int tab_offset);
+void draw_border(int tab_offset);
 void draw_search_bar(void);
 void draw_status_bar(void);
 /* Sets the message drawn in the status bar's wider, right-hand region.
@@ -117,8 +118,8 @@ void draw_status_bar(void);
    used for low heap headroom) over the normal foreground. */
 void set_status_message(const char *message, bool isWarning);
 void render_page(tab_t* tab);
-[[nodiscard]] bool vertical_scrollbar_rect(const tab_t *tab, SDL_Rect *thumbOut);
-void draw_vertical_scrollbar(const tab_t *tab);
+[[nodiscard]] bool vertical_scrollbar_rect(const page_t *page, SDL_Rect *thumbOut);
+void draw_vertical_scrollbar(const page_t *page);
 void render_setting(void);
 [[nodiscard]] int settings_row_height(void);
 [[nodiscard]] SDL_Rect settings_menu_rect(void);
