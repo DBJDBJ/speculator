@@ -1,0 +1,62 @@
+---
+version: 0.1
+author: dbj@dbj.org
+description: "Ordering by importance and high, medium low grouping"
+statuses:
+# tbd == To Be Decided
+  - tbd
+  - doing
+  - done
+# "not started", or "skip it for now"
+  - none
+# This list
+status: doing
+uid: 2026-12-30-aadr-categorization-and-ordering
+---
+
+<style>
+b.dbj_tbd, b.dbj_doing, b.dbj_done, b.dbj_none { display:inline-block; border:none; font-weight:bold; color:#000; padding:1px 6px; border-radius:3px; white-space:nowrap; }
+b.dbj_tbd { background:#f4a6a6; } b.dbj_doing { background:#f7e27a; } b.dbj_done { background:#a8dca8; } b.dbj_none { background:#fff; }
+b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; } b.dbj_done::before { content:"done"; } b.dbj_none::before { content:"none"; }
+</style>
+
+# Ordering by importance and high, medium low grouping
+
+
+
+## **1. High: users feel it on every page**
+
+| | Issue | Status | State |
+|---|---|---|---|
+| 1.1 | No cache | <b class="dbj_tbd"></b> | LADR first, then AADR<br>[The Cache Issue](#the-cache-issue) |
+| 1.2 | Downloads aren't compressed (we never ask the server for it), and no time limit is set for a server that stops answering | <b class="dbj_tbd"></b> | small fix, found just now |
+
+## **2. Medium: the program's structure**
+
+| | Issue | Status | State |
+|---|---|---|---|
+| 2.1 | Event-driven loop instead of 60 redraws a second | <b class="dbj_tbd"></b> | direction agreed, no AADR yet |
+| 2.2 | Layout runs while drawing | <b class="dbj_tbd"></b> | do it as part of 2.1 |
+| 2.3 | Layout rethink | <b class="dbj_tbd"></b> | AADR open, no fix decided<br>[Layout rethink](../logic/layout-rethink/layout_rethink.md)<br>[Layout behavior](layout_behavior/layout_behavior.md) |
+
+## **3. Low: useful, can wait**
+
+| | Issue | Status | State |
+|---|---|---|---|
+| 3.1 | Text moves when a picture arrives above it | <b class="dbj_none"></b> | accepted for now in the pictures AADR<br>[Showing a page before its pictures arrive](pictures_after_page/pictures_after_page.md) |
+| 3.2 | One-command leak check | <b class="dbj_tbd"></b> | on the leak detection AADR's roadmap<br>[Leak detection](memory/mem_leaks.md) |
+| 3.3 | Missing HTML: real tables, italics, list bullets, entities such as `&copy;` | <b class="dbj_doing"></b> | tracked in two tables<br>[Supported markup](supported_markup/supported_markup.md)<br>[Supported HTML entities](entity_decoding/entity_decoding.md) |
+| 3.4 | Window, search bar and menu state moved into the application | <b class="dbj_none"></b> | its own later AADR<br>[Application structure](application_structure/application_structure.md) |
+| 3.5 | Broken links in the architecture docs, and old document paths in code comments | <b class="dbj_tbd"></b> | small fix: files moved to `memory/`, and folders renamed to lowercase |
+
+
+## The Cache Issue
+
+There is none. Nothing downloaded is kept, so Back, Forward, Reload, or opening the same page in a second tab downloads everything again. Back even throws away the finished page first. On iceberg.dbj.org that means 22 MB of pictures each time.
+
+**Why the cache comes first:** it saves the most waiting, and it doesn't depend on the event-driven loop. That loop mainly saves processor time; pages won't load faster.
+
+**The main cache question is where to keep it.** Our whole memory pool is 64 MB, and that one page would take 22 MB of it. So I lean towards keeping downloads on disk, with a size limit. The AADR would settle that, plus when a stored copy is too old and what Reload does.
+
+To stop the drifting, we work on one item at a time, and anything new goes into this list instead of being started.
+
