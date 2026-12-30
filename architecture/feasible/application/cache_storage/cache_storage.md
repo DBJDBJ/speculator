@@ -1,5 +1,5 @@
 ---
-version: 0.4
+version: 0.5
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -40,7 +40,8 @@ uid: 2026-12-30-cache-storage
 | Setting | Decision |
 |---|---|
 | Place | the user's own cache folder, readable by that user only |
-| Size limit | 256 MB, can be changed in `speculator.ini`; 0 switches the cache off |
+| Size limit | 256 MB, can be changed with `cache_folders_max_size` in `speculator.ini`; 0 switches the cache off |
+| When the limit is applied | when the browser closes. Copies unused the longest are dropped, until a tenth of the limit is free |
 | Largest single copy | one eighth of the limit, so one huge picture cannot push out everything else |
 | Emptying | an entry in the browser's menu |
 | Database connection | one, shared by all threads, used by one thread at a time |
@@ -75,6 +76,7 @@ Everything the browser can ask of a cache:
 | Find an address, for a normal visit, back or forward, or reload | no copy, still good, or may be old; with the bytes, and what to ask the site |
 | Keep these bytes, with what the site said about them | kept, or refused |
 | The site says it has not changed | the copy is good again |
+| Prune, with the largest size allowed | done, nearly full, or failed |
 | Empty | done |
 | Close | done |
 
@@ -90,6 +92,8 @@ What makes it replaceable:
 Only network fetch knows that there is a cache. The loaders just pass on what the user did: a normal visit, back or forward, or reload. The stylesheets, pictures and fonts of a page follow the same rule as the page.
 
 When a site sends the browser on to another address, the copy is kept under that last address only. The first one may lead elsewhere next time, so it is always asked.
+
+The browser follows such a chain itself, one address at a time, and looks for a copy of each. That way a question about one copy never reaches another address.
 
 The least simple case, a copy that may be old:
 
@@ -131,9 +135,9 @@ None can be used as it is, so the cache is our own. If a better one appears, it 
 ## Roadmap
 
 1. The interface, its tests, and the library that keeps and finds copies. The browser does not use it yet. **Done.**
-2. The browser uses copies that are still good and those needed by back and forward. **Done.** Until step 3, a copy that may be old is downloaded again.
-3. Ask the site about copies that may be old. Reload always asks.
-4. Size limit, and emptying from the menu. Until then only the size of a single copy is limited, so the cache keeps growing.
+2. The browser uses copies that are still good and those needed by back and forward. **Done.**
+3. Ask the site about copies that may be old. Reload always asks. **Done.**
+4. Size limit: **done.** Emptying from the menu: not yet.
 5. Measure the same page again, first and second visit, and record it here.
 
 Each step is built, checked with the sanitizers, and agreed before the next.
@@ -146,6 +150,7 @@ Each step is built, checked with the sanitizers, and agreed before the next.
 - A copy whose file is missing, or is not of the size noted in the index, is not used. It is downloaded again.
 - Two running browsers share the cache. When one has to wait too long for the other, it downloads instead.
 - SQLite's faster "write-ahead" mode is not used. It has a rare fault that can damage a database written by two programs at once. SQLite fixed it in 3.51.3 and a few older releases; ours, 3.46.1, is not one of those listed.
+- While the browser is open the cache can grow past the limit. It is brought back when the browser closes. If the browser crashes, that happens the next time it closes.
 - Emptying the cache does not touch history or bookmarks.
 
 ---

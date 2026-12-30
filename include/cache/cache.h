@@ -84,5 +84,13 @@ void cache_found_release(cache_found_t *found);
 /* The site answered "not changed" (304): the copy counts as new again. */
 void cache_not_changed(cache_t *cache, const char *address, const cache_headers_t *headers);
 
+/* Keeps the copies within max_allowed_size bytes; to be called when the browser
+   closes. When they are above it, those unused the longest are dropped, until
+   there is some room again. */
+constexpr int cache_prune_ok = 0;      /* done, there is room left */
+constexpr int cache_prune_warning = 1; /* nothing dropped, but nearly full */
+constexpr int cache_prune_error = 2;
+[[nodiscard]] int cache_prune(cache_t *cache, size_t max_allowed_size);
+
 /* Drops every copy. false when some could not be removed. */
 [[nodiscard]] bool cache_empty(cache_t *cache);

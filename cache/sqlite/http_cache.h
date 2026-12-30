@@ -63,5 +63,10 @@ void http_cache_close(http_cache *cache);
 [[nodiscard]] http_cache_status http_cache_remove(http_cache *cache, const char *uri);
 [[nodiscard]] http_cache_status http_cache_clear(http_cache *cache);
 
+// When the bodies together are larger than above, removes those with the oldest
+// file time until they are not larger than down_to. *left is their size after.
+[[nodiscard]] http_cache_status http_cache_shrink(http_cache *cache, int64_t above, int64_t down_to,
+                                                  int64_t *left);
+
 // Frees the strings and zeroes *entry. Safe on a zeroed entry.
 void http_cache_entry_free(http_cache_entry *entry);

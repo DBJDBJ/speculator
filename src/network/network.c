@@ -14,9 +14,10 @@
 
 /* The one cache, shared by all tabs. nullptr: there is none, everything is downloaded. */
 static cache_t *cache = nullptr;
+static size_t cache_limit = 0; /* in bytes */
 
 /* The user's own cache folder, as the XDG Base Directory rules have it. */
-[[nodiscard]] static cache_t *open_cache(int megabytes)
+[[nodiscard]] static cache_t *open_cache(size_t limit)
 {
     const char *base = getenv("XDG_CACHE_HOME");
     const char *below = "";
@@ -32,7 +33,7 @@ static cache_t *cache = nullptr;
     int length = snprintf(folder, sizeof folder, "%s%s/speculator", base, below);
     if (length < 0 || (size_t)length >= sizeof folder)
         return nullptr;
-    return cache_open(folder, (int64_t)megabytes * 1024 * 1024);
+    return cache_open(folder, (int64_t)limit);
 }
 
 void network_init(int cacheMegabytes)
@@ -40,13 +41,26 @@ void network_init(int cacheMegabytes)
     curl_global_init(CURL_GLOBAL_DEFAULT);
     if (cacheMegabytes <= 0)
         return;
-    cache = open_cache(cacheMegabytes);
+    cache_limit = (size_t)cacheMegabytes * 1024 * 1024;
+    cache = open_cache(cache_limit);
     if (!cache)
         DBJ_WARN_LOG("network_init: the cache cannot be used, everything will be downloaded");
 }
 
+static void prune_cache(void)
+{
+    if (!cache)
+        return;
+    int outcome = cache_prune(cache, cache_limit);
+    if (outcome == cache_prune_warning)
+        DBJ_WARN_LOG("the cache is nearly full; raise cache_folders_max_size in speculator.ini to keep more");
+    else if (outcome != cache_prune_ok)
+        DBJ_ERR_LOG("the cache could not be brought back within its limit");
+}
+
 void network_shutdown(void)
 {
+    prune_cache();
     cache_close(cache);
     cache = nullptr;
     curl_global_cleanup();
@@ -129,81 +143,89 @@ void network_thread_end(void)
     return true;
 }
 
-/* Keeps a complete, successful response. When that fails it is merely downloaded again. */
-static void keep_response(CURL *curl, const char *url, const response_t *response)
+constexpr size_t header_size = 1024;
+
+/* What the cache wants to know of a response, with the room for its text. */
+typedef struct
 {
-    if (!cache || !response->data)
-        return;
+    cache_headers_t headers;
+    char cacheControl[header_size], expires[header_size], date[header_size];
+    char age[header_size], etag[header_size], lastModified[header_size];
+} site_headers_t;
 
-    /* After a redirect this is the content of the last address, not of url, which may
-       lead elsewhere next time. */
-    long redirects = 0;
-    curl_easy_getinfo(curl, CURLINFO_REDIRECT_COUNT, &redirects);
-    char *lastUrl = nullptr;
-    if (redirects > 0)
-        curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &lastUrl);
-    const char *address = lastUrl ? lastUrl : url;
-
-    constexpr size_t headerSize = 1024;
-    char cacheControl[headerSize], expires[headerSize], date[headerSize];
-    char age[headerSize], etag[headerSize], lastModified[headerSize];
-    cache_headers_t headers = {0};
-    if (!read_header(curl, "Cache-Control", headerSize, cacheControl, &headers.cache_control) ||
-        !read_header(curl, "Expires", headerSize, expires, &headers.expires) ||
-        !read_header(curl, "Date", headerSize, date, &headers.date) ||
-        !read_header(curl, "Age", headerSize, age, &headers.age) ||
-        !read_header(curl, "ETag", headerSize, etag, &headers.etag) ||
-        !read_header(curl, "Last-Modified", headerSize, lastModified, &headers.last_modified))
-        return;
-
-    if (cache_keep(cache, address, &headers, response->size, (const unsigned char *)response->data) == CACHE_FAILED)
-        DBJ_WARN_LOG("keep_response: no copy could be kept of %s", address);
+[[nodiscard]] static bool read_headers(CURL *curl, site_headers_t *site)
+{
+    cache_headers_t *headers = &site->headers;
+    return read_header(curl, "Cache-Control", header_size, site->cacheControl, &headers->cache_control) &&
+           read_header(curl, "Expires", header_size, site->expires, &headers->expires) &&
+           read_header(curl, "Date", header_size, site->date, &headers->date) &&
+           read_header(curl, "Age", header_size, site->age, &headers->age) &&
+           read_header(curl, "ETag", header_size, site->etag, &headers->etag) &&
+           read_header(curl, "Last-Modified", header_size, site->lastModified, &headers->last_modified);
 }
 
-/* The copy to use without asking the site, as memory of our own; data is nullptr when
-   there is none. One that may be old is downloaded again: step 3 of cache_storage.md's
-   roadmap will ask the site about it instead. */
-[[nodiscard]] static binary_fetch find_copy(const char *url, cache_reason_t reason)
+/* The bytes of copy as memory of our own; data is nullptr when there is none left. */
+[[nodiscard]] static binary_fetch take_copy(const cache_copy_t *copy)
 {
-    binary_fetch result = {.data = nullptr, .size = 0};
-    if (!cache)
-        return result;
-
-    cache_found_t found = cache_find(cache, url, reason);
-    defer { cache_found_release(&found); }
-    switch (found.tag)
-    {
-    case CACHE_NO_COPY:
-    case CACHE_MAY_BE_OLD:
-        break;
-    case CACHE_GOOD:
-        result.data = DBJ_MALLOC(found.good.size + 1);
-        if (result.data)
-        {
-            memcpy(result.data, found.good.bytes, found.good.size + 1); /* with its '\0' */
-            result.size = found.good.size;
-            DBJ_LOG("from the cache: %s", url);
-        }
-        break;
-    }
-    return result;
+    char *data = DBJ_MALLOC(copy->size + 1);
+    if (!data)
+        return (binary_fetch){.data = nullptr, .size = 0};
+    memcpy(data, copy->bytes, copy->size + 1); /* with its '\0' */
+    return (binary_fetch){.data = data, .size = copy->size};
 }
 
-[[nodiscard]] static char *fetch_site(const char *url, const atomic_bool *cancelled, long *statusOut, size_t *sizeOut)
+typedef struct
 {
+    long status; /* 0: the site gave no complete answer */
+    binary_fetch body;
+    char *redirect; /* the address it sends us on to, or nullptr */
+} site_answer_t;
+
+/* Adds "name: value" to list, which stays as it was when there is no value. */
+static void add_condition(struct curl_slist **list, const char *name, const char *value)
+{
+    if (!value)
+        return;
+    size_t size = strlen(name) + strlen(value) + sizeof ": ";
+    char *line = DBJ_MALLOC(size);
+    if (!line)
+        return;
+    defer { DBJ_FREE(line); }
+    snprintf(line, size, "%s: %s", name, value);
+    struct curl_slist *longer = curl_slist_append(*list, line);
+    if (longer)
+        *list = longer;
+}
+
+/* One question to the site, about url only: a redirect is not followed. With a copy that
+   may be old the question is whether it changed; if not, that copy is the answer, as
+   status 200. */
+[[nodiscard]] static site_answer_t ask_site(const char *url, const cache_found_t *found, const atomic_bool *cancelled)
+{
+    site_answer_t answer = {0};
     if (!thread_curl)
         thread_curl = curl_easy_init();
     CURL *curl = thread_curl;
     if (!curl)
-        return nullptr;
+        return answer;
     curl_easy_reset(curl); /* the options only: connections stay open */
 
     response_t response = {
         .data = nullptr,
         .size = 0
     };
-    bool ok = false;
-    defer { if (!ok) DBJ_FREE(response.data); }
+    defer { DBJ_FREE(response.data); }
+
+    bool haveCopy = found->tag == CACHE_MAY_BE_OLD;
+    struct curl_slist *conditions = nullptr;
+    defer { curl_slist_free_all(conditions); }
+    if (haveCopy)
+    {
+        add_condition(&conditions, "If-None-Match", found->may_be_old.etag);
+        add_condition(&conditions, "If-Modified-Since", found->may_be_old.last_modified);
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, conditions);
+    }
+    defer { curl_easy_setopt(curl, CURLOPT_HTTPHEADER, nullptr); }
 
     curl_easy_setopt(curl, CURLOPT_URL, url);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_response);
@@ -216,23 +238,78 @@ static void keep_response(CURL *curl, const char *url, const response_t *respons
         curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancelled);
     }
 
-    /* Follow redirects */
-    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    if (curl_easy_perform(curl) != CURLE_OK)
+        return answer;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &answer.status);
 
-    CURLcode result = curl_easy_perform(curl);
+    char *redirect = nullptr;
+    curl_easy_getinfo(curl, CURLINFO_REDIRECT_URL, &redirect);
+    if (redirect)
+    {
+        answer.redirect = DBJ_STRDUP(redirect);
+        return answer;
+    }
 
-    if (result == CURLE_OK)
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, statusOut);
+    site_headers_t site = {0};
+    bool readable = read_headers(curl, &site);
+    if (answer.status == 304 && haveCopy)
+    {
+        /* without its headers the copy merely stays old, and the site is asked again next time */
+        if (readable)
+            cache_not_changed(cache, url, &site.headers);
+        answer.body = take_copy(&found->may_be_old.copy);
+        answer.status = 200;
+        DBJ_LOG("not changed, from the cache: %s", url);
+        return answer;
+    }
 
-    if (result != CURLE_OK)
-        return nullptr;
+    if (answer.status == 200 && readable && cache && response.data &&
+        cache_keep(cache, url, &site.headers, response.size, (const unsigned char *)response.data) == CACHE_FAILED)
+        DBJ_WARN_LOG("ask_site: no copy could be kept of %s", url); /* merely downloaded again */
 
-    if (*statusOut == 200)
-        keep_response(curl, url, &response);
+    answer.body = (binary_fetch){.data = response.data, .size = response.size};
+    response.data = nullptr; /* handed over */
+    return answer;
+}
 
-    ok = true;
-    *sizeOut = response.size;
-    return response.data;
+/* From the cache when it has a copy that will do, otherwise from the site. Redirects are
+   followed here, not by libcurl: every address on the way has its own copy, and a question
+   about one copy must not reach another address. */
+[[nodiscard]] static binary_fetch fetch_web(const char *url, cache_reason_t reason, const atomic_bool *cancelled, long *statusOut)
+{
+    constexpr int maxRedirects = 30; /* as libcurl has it */
+    *statusOut = 0;
+    char *next = nullptr;
+    defer { DBJ_FREE(next); }
+    for (int i = 0; i <= maxRedirects; i++)
+    {
+        const char *address = next ? next : url;
+        cache_found_t found = cache_find(cache, address, reason);
+        defer { cache_found_release(&found); }
+        if (found.tag == CACHE_GOOD)
+        {
+            binary_fetch copy = take_copy(&found.good);
+            if (copy.data)
+            {
+                DBJ_LOG("from the cache: %s", address);
+                *statusOut = 200;
+                return copy;
+            }
+        }
+
+        site_answer_t answer = ask_site(address, &found, cancelled);
+        if (!answer.redirect)
+        {
+            *statusOut = answer.status;
+            return answer.body;
+        }
+        DBJ_FREE(next);
+        next = answer.redirect;
+        /* a site must not send us to a file on this computer */
+        if (strncasecmp(next, "http://", 7) != 0 && strncasecmp(next, "https://", 8) != 0)
+            break;
+    }
+    return (binary_fetch){.data = nullptr, .size = 0};
 }
 
 /* Builds a minimal HTML page reporting a load failure, so it renders through
@@ -368,20 +445,13 @@ binary_fetch fetch_url_sync_binary(const char *url, cache_reason_t reason, const
         return result;
     }
 
-    result = find_copy(url, reason);
-    if (result.data)
-        return result;
-
     long status = 0;
-    char *body = fetch_site(url, cancelled, &status, &result.size);
-    if (!body || status != 200)
+    result = fetch_web(url, reason, cancelled, &status);
+    if (status != 200)
     {
-        DBJ_FREE(body);
-        result.size = 0;
-        return result;
+        DBJ_FREE(result.data);
+        result = (binary_fetch){.data = nullptr, .size = 0};
     }
-
-    result.data = body;
     return result;
 }
 
@@ -398,24 +468,14 @@ char *fetch_url_sync(const char *url, cache_reason_t reason, const atomic_bool *
         return content;
     }
 
-    binary_fetch copy = find_copy(url, reason);
-    if (copy.data)
-        return copy.data;
-
     long status = 0;
-    size_t size = 0;
-    char *body = fetch_site(url, cancelled, &status, &size);
-    if (!body)
-        return error_page(url, "Could not connect");
-    bool ok = status == 200;
-    defer { if (!ok) DBJ_FREE(body); }
-
-    if (!ok)
+    char *body = fetch_web(url, reason, cancelled, &status).data;
+    if (status != 0 && status != 200)
     {
+        DBJ_FREE(body);
         char detail[32];
         snprintf(detail, sizeof(detail), "HTTP %ld", status);
         return error_page(url, detail);
     }
-
-    return body;
+    return body ? body : error_page(url, "Could not connect");
 }

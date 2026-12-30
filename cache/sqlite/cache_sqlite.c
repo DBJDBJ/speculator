@@ -6,10 +6,12 @@
 
 #include <dbj_defer.h>
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -228,6 +230,9 @@ cache_found_t cache_find(cache_t *cache, const char *address, cache_reason_t rea
     cache_copy_t copy = read_copy(entry.body_path, entry.size);
     if (!copy.bytes)
         return none;
+    /* The file's time says when it was last used, for cache_prune(). If it cannot
+       be set, the copy is merely dropped sooner. */
+    (void)utimensat(AT_FDCWD, entry.body_path, nullptr, 0);
     if (good)
         return (cache_found_t){.tag = CACHE_GOOD, .good = copy};
 
@@ -319,6 +324,18 @@ void cache_not_changed(cache_t *cache, const char *address, const cache_headers_
         (void)http_cache_remove(cache->index, key);
     else
         (void)http_cache_refresh(cache->index, key, headers->etag, born(headers, now), life.max_age);
+}
+
+int cache_prune(cache_t *cache, size_t max_allowed_size)
+{
+    if (!cache)
+        return cache_prune_error;
+    int64_t limit = max_allowed_size > INT64_MAX ? INT64_MAX : (int64_t)max_allowed_size;
+    int64_t nearly_full = limit - limit / 10;
+    int64_t left = 0;
+    if (http_cache_shrink(cache->index, limit, nearly_full, &left) != HTTP_CACHE_OK)
+        return cache_prune_error;
+    return left > nearly_full ? cache_prune_warning : cache_prune_ok;
 }
 
 bool cache_empty(cache_t *cache)

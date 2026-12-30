@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 
 #define CHECK(X)                                                      \
     do                                                                \
@@ -231,6 +232,43 @@ static void test_reopen_and_empty(cache_t **cache)
     CHECK(ask(*cache, page, CACHE_VISIT, "y") == CACHE_GOOD);
 }
 
+static void test_prune(cache_t *cache)
+{
+    static const char *const pages[] = {"https://a.test/p0", "https://a.test/p1", "https://a.test/p2", "https://a.test/p3"};
+    const cache_headers_t headers = {.cache_control = "max-age=600"};
+    const struct timespec pause = {.tv_nsec = 20'000'000}; /* so that no two are used at the same time */
+    char text[101];
+    memset(text, 'x', 100);
+    text[100] = '\0';
+
+    CHECK(cache_prune(nullptr, 1000) == cache_prune_error);
+    CHECK(cache_empty(cache));
+    CHECK(cache_prune(cache, 1000) == cache_prune_ok);
+    CHECK(cache_prune(cache, 0) == cache_prune_ok);
+    for (int i = 0; i < 4; i++)
+    {
+        CHECK(keep(cache, pages[i], headers, text) == CACHE_KEPT);
+        nanosleep(&pause, nullptr);
+    }
+    CHECK(ask(cache, pages[0], CACHE_VISIT, text) == CACHE_GOOD); /* so the second is now unused the longest */
+
+    CHECK(cache_prune(cache, SIZE_MAX) == cache_prune_ok);
+    CHECK(cache_prune(cache, 1000) == cache_prune_ok);
+    CHECK(cache_prune(cache, 420) == cache_prune_warning);
+    CHECK(cache_prune(cache, 400) == cache_prune_warning); /* at the limit is not above it */
+    CHECK(cache_prune(cache, 350) == cache_prune_ok);
+    CHECK(ask(cache, pages[1], CACHE_HISTORY, "") == CACHE_NO_COPY);
+    CHECK(ask(cache, pages[0], CACHE_VISIT, text) == CACHE_GOOD);
+    CHECK(ask(cache, pages[2], CACHE_VISIT, text) == CACHE_GOOD);
+    CHECK(ask(cache, pages[3], CACHE_VISIT, text) == CACHE_GOOD);
+
+    CHECK(cache_prune(cache, 0) == cache_prune_ok);
+    for (int i = 0; i < 4; i++)
+        CHECK(ask(cache, pages[i], CACHE_HISTORY, "") == CACHE_NO_COPY);
+    CHECK(keep(cache, pages[1], headers, text) == CACHE_KEPT);
+    CHECK(ask(cache, pages[1], CACHE_VISIT, text) == CACHE_GOOD);
+}
+
 /* Overwrites every file directly in folder, whatever they are for. */
 static void test_damaged(cache_t **cache)
 {
@@ -283,6 +321,7 @@ int main(int argc, char *argv[static argc + 1])
     test_any_bytes(cache);
     test_threads(cache);
     test_reopen_and_empty(&cache);
+    test_prune(cache);
     test_damaged(&cache);
     cache_close(cache);
     test_cannot_open();

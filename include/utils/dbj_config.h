@@ -12,7 +12,7 @@
     leave dbj_config at the default already set below -- never a
     crash, never a magic/invalid value. The exceptions are
     speculator_arena/speculator_memory (architecture/feasible/application/allocator_choice.md),
-    speculator_cache and load_local_tests: see the field comments below.
+    cache_folders_max_size and load_local_tests: see the field comments below.
 */
 
 typedef struct
@@ -58,11 +58,11 @@ typedef struct
        speculator_arena_megabytes is set. 0 means absent: the TLSF
        pool then defaults to 5 MB. */
     int speculator_memory_megabytes;
-    /* speculator_cache: the size limit, in MB, of the copies kept of what was
+    /* cache_folders_max_size: the size limit, in MB, of the copies kept of what was
        downloaded. 256 when absent; 0 switches the cache off. Out of range, or
        unparseable, and dbj_config_load logs the error and exits. See
        architecture/feasible/application/cache_storage/cache_storage.md. */
-    int speculator_cache_megabytes;
+    int cache_folders_max_size_megabytes;
     /* Nonzero: draw_status_bar() draws the one-line bar at the bottom of
        the window. Zero: no status bar, no extra per-frame work. */
     bool show_statusbar;

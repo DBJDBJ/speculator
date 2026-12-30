@@ -19,14 +19,14 @@ dbj_config_t dbj_config = {
     .search_url = "https://duckduckgo.com/html/?q=%s",
     .speculator_arena_megabytes = 0,
     .speculator_memory_megabytes = 0,
-    .speculator_cache_megabytes = 256,
+    .cache_folders_max_size_megabytes = 256,
     .show_statusbar = false,
     .script_content_parsing = false,
     .render_images = false,
     .render_fonts = false,
 };
 
-/* Shared by speculator_arena/speculator_memory/speculator_cache/load_local_tests: an
+/* Shared by speculator_arena/speculator_memory/cache_folders_max_size/load_local_tests: an
    out-of-range or unparseable value is logged and the process exits,
    the one family of keys dbj_config does not quietly default. */
 static int dbj_config_int_or_exit(const char *key, const char *value, long min, long max, const char *unit)
@@ -89,8 +89,8 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
         dbj_config.speculator_arena_megabytes = dbj_config_megabytes_or_exit(name, unquoted);
     else if (strcmp(name, "speculator_memory") == 0)
         dbj_config.speculator_memory_megabytes = dbj_config_megabytes_or_exit(name, unquoted);
-    else if (strcmp(name, "speculator_cache") == 0)
-        dbj_config.speculator_cache_megabytes = dbj_config_int_or_exit(name, unquoted, 0, 1024 * 1024, " MB");
+    else if (strcmp(name, "cache_folders_max_size") == 0)
+        dbj_config.cache_folders_max_size_megabytes = dbj_config_int_or_exit(name, unquoted, 0, 1024 * 1024, " MB");
     else if (strcmp(name, "speculator_statusbar") == 0)
         dbj_config.show_statusbar = (strcmp(unquoted, "true") == 0);
     else if (strcmp(name, "script_content_parsing") == 0)

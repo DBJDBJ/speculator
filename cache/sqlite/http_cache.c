@@ -452,3 +452,105 @@ http_cache_status http_cache_clear(http_cache *cache)
         return fail("clear", sqlite3_errmsg(cache->db));
     return remove_bodies(cache->dir) ? HTTP_CACHE_OK : fail("clear", "some files could not be removed");
 }
+
+typedef struct {
+    char            name[HASH_HEX_SIZE + 8]; // a hash; ".XXXXXX" follows while being written
+    int64_t         size;
+    struct timespec used;
+} body_file;
+
+typedef struct {
+    body_file *files;
+    size_t     count;
+    size_t     capacity;
+    int64_t    total;
+} body_list;
+
+// Every body in <dir>/<digit>/<digit>, also one that a crash left without a row.
+static bool list_bodies(const char *dir, body_list *list)
+{
+    static const char DIGITS[] = "0123456789abcdef";
+    for (size_t i = 0; i < 256; ++i) {
+        char *path = format("%s/%c/%c", dir, DIGITS[i / 16], DIGITS[i % 16]);
+        if (!path) return false;
+        defer { free(path); };
+        DIR *folder = opendir(path);
+        if (!folder) continue;
+        defer { closedir(folder); };
+        for (const struct dirent *file = readdir(folder); file; file = readdir(folder)) {
+            struct stat about;
+            if (strspn(file->d_name, DIGITS) != HASH_HEX_SIZE - 1 ||
+                strlen(file->d_name) >= sizeof list->files->name ||
+                fstatat(dirfd(folder), file->d_name, &about, 0) != 0) continue;
+            if (list->count == list->capacity) {
+                const size_t capacity = list->capacity ? list->capacity * 2 : 256;
+                body_file *files = realloc(list->files, capacity * sizeof *files);
+                if (!files) return false;
+                list->files = files;
+                list->capacity = capacity;
+            }
+            body_file *body = &list->files[list->count++];
+            *body = (body_file){.size = about.st_size, .used = about.st_mtim};
+            strcpy(body->name, file->d_name);
+            list->total += about.st_size;
+        }
+    }
+    return true;
+}
+
+static int oldest_first(const void *left, const void *right)
+{
+    const struct timespec one = ((const body_file *)left)->used, two = ((const body_file *)right)->used;
+    if (one.tv_sec != two.tv_sec) return one.tv_sec < two.tv_sec ? -1 : 1;
+    return (one.tv_nsec > two.tv_nsec) - (one.tv_nsec < two.tv_nsec);
+}
+
+http_cache_status http_cache_shrink(http_cache *cache, int64_t above, int64_t down_to, int64_t *left)
+{
+    if (!cache || !left) return fail("shrink", "an argument is nullptr");
+
+    pthread_mutex_lock(&cache->mutex);
+    defer { pthread_mutex_unlock(&cache->mutex); };
+
+    // Another browser cannot store anything until this is done.
+    if (sqlite3_exec(cache->db, "BEGIN IMMEDIATE;", nullptr, nullptr, nullptr) != SQLITE_OK)
+        return fail("shrink", sqlite3_errmsg(cache->db));
+    bool committed = false;
+    defer { if (!committed) sqlite3_exec(cache->db, "ROLLBACK;", nullptr, nullptr, nullptr); };
+
+    body_list list = {};
+    defer { free(list.files); };
+    if (!list_bodies(cache->dir, &list)) return fail("shrink", "out of memory");
+    *left = list.total;
+    if (list.total <= above) return HTTP_CACHE_OK;
+
+    qsort(list.files, list.count, sizeof *list.files, oldest_first);
+
+    sqlite3_stmt *stmt = nullptr;
+    defer { sqlite3_finalize(stmt); };
+    if (sqlite3_prepare_v2(cache->db, "DELETE FROM items WHERE hash = ?1;", -1, &stmt, nullptr) != SQLITE_OK)
+        return fail("shrink", sqlite3_errmsg(cache->db));
+
+    // If this stops halfway, rows without a file are left: those count as no copy.
+    bool ok = true;
+    for (size_t i = 0; i < list.count && *left > down_to; ++i) {
+        const body_file *body = &list.files[i];
+        char *path = format("%s/%c/%c/%s", cache->dir, body->name[0], body->name[1], body->name);
+        if (!path) return fail("shrink", "out of memory");
+        defer { free(path); };
+        if (unlink(path) != 0 && errno != ENOENT) {
+            ok = false;
+            continue;
+        }
+        *left -= body->size;
+        sqlite3_reset(stmt); // an unfinished one matches no row, and does no harm
+        if (sqlite3_bind_text(stmt, 1, body->name, -1, SQLITE_STATIC) != SQLITE_OK ||
+            sqlite3_step(stmt) != SQLITE_DONE)
+            return fail("shrink", sqlite3_errmsg(cache->db));
+    }
+    sqlite3_reset(stmt);
+    if (sqlite3_exec(cache->db, "COMMIT;", nullptr, nullptr, nullptr) != SQLITE_OK)
+        return fail("shrink", sqlite3_errmsg(cache->db));
+    committed = true;
+    return ok ? HTTP_CACHE_OK : fail("shrink", "some files could not be removed");
+}
