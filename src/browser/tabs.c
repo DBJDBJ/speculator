@@ -94,6 +94,8 @@ static void collect_cancelled_loads(int wait)
     }
 }
 
+static void start_tab_load(tab_t *tab);
+
 void update_tab_loads(void)
 {
     bool slowLoad = false;
@@ -113,6 +115,10 @@ void update_tab_loads(void)
     collect_cancelled_loads(0);
     collect_cancelled_pictures(false);
     collect_cancelled_font_faces(false);
+
+    /* last, so a page slot a cancelled load just gave back can be used at once */
+    for (tab_t *tab = first_tab(); tab; tab = next_tab(tab))
+        start_tab_load(tab);
 
     /* Low tab-capacity outranks the slow-load message -- set_status_message
        has one slot, so only one of these can show at a time, and running
@@ -339,7 +345,7 @@ static int load_tab(void *arg)
     return 0;
 }
 
-void start_tab_load(tab_t *tab)
+static void start_tab_load(tab_t *tab)
 {
     if (tab->state != TAB_UNINITIALIZED)
         return;

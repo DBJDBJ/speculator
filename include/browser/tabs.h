@@ -64,8 +64,10 @@ extern tab_t *hovered_close_tab;
 extern int tab_offset;
 
 void clear_tabs(void);
+/* Once per frame, before drawing: the only place that moves loads along. Takes
+   in what finished, takes back what was cancelled, then starts every tab still
+   TAB_UNINITIALIZED. Drawing never starts a load. */
 void update_tab_loads(void);
-void start_tab_load(tab_t *tab);
 void navigate_tab(tab_t *tab, char *url);
 void go_back_tab(tab_t *tab);
 void go_forward_tab(tab_t *tab);
@@ -77,7 +79,7 @@ void reload_tab(tab_t *tab);
 void tab_release(tab_t *tab);
 
 /* Builds tab's title/logo textures and src, and leaves it TAB_UNINITIALIZED
-   with no page: start_tab_load gives it one -- called only by
+   with no page: update_tab_loads gives it one -- called only by
    browser/app_t.c's add_tab_impl, right after it hands back a free slot.
    false on any failure (nothing left half-built needs freeing: on failure
    tab is still free of everything but what succeeded before the failing

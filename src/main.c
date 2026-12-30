@@ -100,10 +100,7 @@ int main(int argc, char *argv[static argc + 1])
         {
             char *homeCopy = DBJ_STRDUP(dbj_config.home_url);
             if (homeCopy)
-            {
                 navigate_tab(current_tab(), homeCopy);
-                start_tab_load(current_tab());
-            }
         }
     }
 
@@ -129,10 +126,7 @@ int main(int argc, char *argv[static argc + 1])
             snprintf(url, sizeof url, "file://pages/%s.html", localTestPages[pageIndex]);
             char *urlCopy = DBJ_STRDUP(url);
             if (urlCopy)
-            {
                 navigate_tab(current_tab(), urlCopy);
-                start_tab_load(current_tab());
-            }
         }
 #endif
 

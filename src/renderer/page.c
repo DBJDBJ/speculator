@@ -25,11 +25,7 @@ static void set_link_cursor(bool hovering)
 
 void render_page(tab_t *tab)
 {
-    if (!tab || !tab->titleTexture)
-        return;
-
-    start_tab_load(tab);
-    if (tab->state != TAB_READY)
+    if (!tab || !tab->titleTexture || tab->state != TAB_READY)
         return;
 
     page_t *page = page_of(tab); /* non-nullptr: TAB_READY only once a page exists */
