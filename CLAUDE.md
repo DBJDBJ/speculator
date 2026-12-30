@@ -20,7 +20,7 @@ Right now, leave the inherited code exactly where it is — `src/`, `include/`, 
 On Debian or Ubuntu, install the build dependencies.
 
 ```sh
-sudo apt install build-essential libsdl2-dev libsdl2-gfx-dev libsdl2-image-dev libsdl2-ttf-dev libcurl4-openssl-dev libfontconfig-dev
+sudo apt install build-essential libsdl2-dev libsdl2-gfx-dev libsdl2-image-dev libsdl2-ttf-dev libcurl4-openssl-dev libfontconfig-dev libsqlite3-dev
 ```
 
 From the repository root, build and launch it.
@@ -98,9 +98,9 @@ here instead.
       a page belongs to one thread at a time. See
       `include/browser/page.h`/`src/browser/page.c`.
 
-    Exception: the interface of a shared object. It hides what is behind it, so
-    opaque types are allowed there, and its functions are looked up when it is
-    loaded. See `architecture/feasible/application/cache_storage/cache_storage.md`.
+    Exception: the interface of a replaceable library, such as the cache. It
+    hides what is behind it, so opaque types are allowed there. See
+    `architecture/feasible/application/cache_storage/cache_storage.md`.
 - Never add a `default` case to a `switch` over an enum/tag in these
   examples — the missing `default` is intentional, so `-Werror` can
   catch unhandled enum variants at compile time. Build with
