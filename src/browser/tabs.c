@@ -265,20 +265,8 @@ bool fill_new_tab(tab_t *tab, const char *title, const char *logoSrc)
         return false;
     }
 
-    tab->pageIndex = page_array_get_next_free(&app_instance()->pages);
-    if (tab->pageIndex < 0)
-    {
-        /* tab_array_get_next_free just handed back a free tab slot, so a free
-           page slot should also exist -- both arrays are meant to stay in
-           lockstep, same capacity, same usage. Reaching here means they
-           didn't: a bug, same DBJ_FATAL_LOG severity as "no free tab slot"
-           above (debug builds exit, release builds log and this tab is
-           dropped by the caller's tab_array_remove). */
-        DBJ_FATAL_LOG("fill_new_tab: no free page slot (max_tabs reached) -- tab_array_t/page_array_t desync");
-        return false;
-    }
-
-    tab->state = TAB_READY;
+    /* no page yet: start_tab_load reserves one, and waits when none is free */
+    tab->state = TAB_UNINITIALIZED;
     return true;
 }
 

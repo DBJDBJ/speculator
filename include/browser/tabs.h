@@ -76,8 +76,8 @@ void reload_tab(tab_t *tab);
    the array slot free; call close_tab() to close a tab, never this directly. */
 void tab_release(tab_t *tab);
 
-/* Builds tab's title/logo textures and src, reserves it a blank page_t
-   (tab->pageIndex), then marks it TAB_READY -- called only by
+/* Builds tab's title/logo textures and src, and leaves it TAB_UNINITIALIZED
+   with no page: start_tab_load gives it one -- called only by
    browser/app_t.c's add_tab_impl, right after it hands back a free slot.
    false on any failure (nothing left half-built needs freeing: on failure
    tab is still free of everything but what succeeded before the failing
