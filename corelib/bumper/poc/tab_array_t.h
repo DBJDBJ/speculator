@@ -1,7 +1,7 @@
 #ifndef TAB_ARRAY_T_H
 #define TAB_ARRAY_T_H
 
-#include "bump_t.h"
+#include "../bump_t.h"
 
 /* placeholder: replace with your own tab_t */
 typedef struct { int id; } tab_t;

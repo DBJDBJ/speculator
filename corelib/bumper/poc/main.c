@@ -1,4 +1,4 @@
-#include "bump_t.h"
+#include "../bump_t.h"
 #include "tab_array_t.h"
 
 #include <stdio.h>
@@ -36,7 +36,11 @@ static int run(bump_t *bump)
 
 int main(void)
 {
-    bump_make_result_t made = bump_make(64 * 1024);
+    /* Stack, not heap: this is the storage the bump allocates out of --
+       see bump_t.h's bump_make for the BUMP_HEAP_BASED alternative. */
+    alignas(max_align_t) unsigned char storage[64 * 1024];
+
+    bump_make_result_t made = bump_make(storage, sizeof storage);
     if (made.delimiter == RESULT_ERR) return EXIT_FAILURE;
 
     bump_t *bump = made.ok.bump;
