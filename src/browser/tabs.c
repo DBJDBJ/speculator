@@ -100,8 +100,10 @@ static void collect_cancelled_loads(int wait)
 void update_tab_loads(void)
 {
     bool slowLoad = false;
+    int openTabs = 0;
     for (tab_t *tab = first_tab(); tab; tab = next_tab(tab))
     {
+        openTabs++;
         update_pictures(tab);
         update_font_faces(tab);
         if (!tab->load)
@@ -114,7 +116,15 @@ void update_tab_loads(void)
     collect_cancelled_loads(0);
     collect_cancelled_pictures(false);
     collect_cancelled_font_faces(false);
-    set_status_message(slowLoad ? "This page is taking longer than usual to load..." : nullptr, slowLoad);
+
+    /* Low tab-capacity outranks the slow-load message -- set_status_message
+       has one slot, so only one of these can show at a time, and running
+       out of tabs entirely is the more urgent thing to know about. */
+    bool lowCapacity = openTabs * 10 >= max_tabs * 9;
+    const char *message = lowCapacity
+        ? "Running low on free tabs"
+        : slowLoad ? "This page is taking longer than usual to load..." : nullptr;
+    set_status_message(message, lowCapacity || slowLoad);
 }
 
 static void push_history(char ***stack, int *count, int *cap, char *url)

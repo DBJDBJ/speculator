@@ -1,5 +1,7 @@
 #pragma once
 
+#include <dbj_required_compile_time.h>
+
 /*
     dbj_config.h -- speculator.ini, read once at startup.
 
@@ -99,17 +101,25 @@ extern char SPECULATOR_SEMVER_STR[semver_str_size];
    as SPECULATOR_SEMVER_STR. */
 constexpr char SPECULATOR_COPYRIGHT[] = "dbj@dbj.org";
 
-/* The most tabs the browser ever holds open at once -- a hard backstop
-   on the tabs array's capacity (see
-   architecture/feasible/application/application_structure/application_structure.md),
-   not a per-run setting, so it lives here, not in speculator.ini.
-   512 is chosen, not tuned for ordinary use, specifically to sit above
-   load_local_tests's own worst case (up to 64 rounds * 5 pages = 320
-   tabs, see dbj_config_t::load_local_tests above) so that debug-only
-   stress loading is never the thing that hits this cap. add_tab()
-   enforces it once app_t's tab count exists to check against;
-   until then this constant is declared but not yet read anywhere. */
+/* The most tabs the browser ever holds open at once -- an item count, not
+   a memory budget (see architecture/feasible/application/application_structure/
+   application_structure.md), not a per-run setting, so it lives here, not
+   in speculator.ini. add_tab() enforces it against app_t's tab count.
+
+   Debug builds get 512, chosen specifically to sit above load_local_tests's
+   own worst case (up to 64 rounds * 5 pages = 320 tabs, see
+   dbj_config_t::load_local_tests above), so hitting this cap during a
+   debug/stress run is itself a bug worth the loud DBJ_FATAL_LOG exit (see
+   add_tab's "no free tab slot" path, src/browser/app_t.c) rather than
+   something to size around. Release builds get 128: plenty for a human
+   opening tabs by hand, and small enough that the array's whole backing
+   store is a trivial, fixed amount of memory regardless of what tab_t
+   or page_t end up costing. */
+#if DBJ_DEBUG_BUILD
 constexpr int max_tabs = 512;
+#else
+constexpr int max_tabs = 128;
+#endif
 
 /* tab_array_t's backing store (src/browser/tabs.c) grows by this many
    slots at a time, via DBJ_REALLOC, instead of allocating max_tabs slots

@@ -56,7 +56,13 @@ static void add_tab_impl(app_t *self, const char *title, const char *logoSrc)
     tab_t *tab = tab_array_get_next_free(&self->tabs);
     if (!tab)
     {
-        DBJ_ERR_LOG("add_tab: no free tab slot (max_tabs reached)");
+        /* debug builds: DBJ_FATAL_LOG exits -- max_tabs (512) sits above
+           load_local_tests's worst case, so reaching it during a debug/
+           stress run is a bug, not a thing to size around. Release builds
+           (max_tabs 128): DBJ_FATAL_LOG only logs, so a real end user who
+           opens one tab too many just loses that tab, loudly, in
+           speculator.log, not the whole browser. */
+        DBJ_FATAL_LOG("add_tab: no free tab slot (max_tabs reached)");
         return;
     }
 
