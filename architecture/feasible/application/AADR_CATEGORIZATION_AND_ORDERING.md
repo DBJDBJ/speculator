@@ -28,7 +28,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 
 | | Issue | Status | State |
 |---|---|---|---|
-| 1.1 | No cache | <b class="dbj_doing"></b> | LADR and AADR agreed<br>[The Cache, LADR](../logic/the_cache/the_cache.md)<br>[Cache storage, AADR](cache_storage/cache_storage.md)<br>[The Cache Issue](#the-cache-issue) |
+| 1.1 | No cache | <b class="dbj_done"></b> | a second visit to iceberg.dbj.org takes 0.9 s instead of 6.9 s<br>[The Cache, LADR](../logic/the_cache/the_cache.md)<br>[Cache storage, AADR](cache_storage/cache_storage.md)<br>[The Cache Issue](#the-cache-issue) |
 | 1.2 | Downloads aren't compressed (we never ask the server for it), and no time limit is set for a server that stops answering | <b class="dbj_tbd"></b> | small fix, found just now |
 
 ## **2. Medium: the program's structure**
@@ -48,9 +48,12 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 3.3 | Missing HTML: real tables, italics, list bullets, entities such as `&copy;` | <b class="dbj_doing"></b> | tracked in two tables<br>[Supported markup](supported_markup/supported_markup.md)<br>[Supported HTML entities](entity_decoding/entity_decoding.md) |
 | 3.4 | Window, search bar and menu state moved into the application | <b class="dbj_none"></b> | its own later AADR<br>[Application structure](application_structure/application_structure.md) |
 | 3.5 | Broken links in the architecture docs, and old document paths in code comments | <b class="dbj_tbd"></b> | small fix: files moved to `memory/`, and folders renamed to lowercase |
+| 3.6 | Pictures are fetched, and asked about, one at a time | <b class="dbj_tbd"></b> | asking about 45 old copies takes about 4 s<br>[Cache storage, Result](cache_storage/cache_storage.md#result) |
 
 
 ## The Cache Issue
+
+Solved on 2026-12-31. This is how it was before:
 
 There is none. Nothing downloaded is kept, so Back, Forward, Reload, or opening the same page in a second tab downloads everything again. Back even throws away the finished page first. On iceberg.dbj.org that means 22 MB of pictures each time.
 

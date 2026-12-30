@@ -1,5 +1,5 @@
 ---
-version: 0.6
+version: 0.7
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: doing
+status: done
 uid: 2026-12-30-cache-storage
 ---
 
@@ -24,6 +24,7 @@ uid: 2026-12-30-cache-storage
     - [How it is used](#how-it-is-used)
   - [Options weighed](#options-weighed)
   - [Roadmap](#roadmap)
+  - [Result](#result)
   - [Consequences](#consequences)
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
@@ -138,9 +139,24 @@ None can be used as it is, so the cache is our own. If a better one appears, it 
 2. The browser uses copies that are still good and those needed by back and forward. **Done.**
 3. Ask the site about copies that may be old. Reload always asks. **Done.**
 4. Size limit, and emptying from the menu. **Done.**
-5. Measure the same page again, first and second visit, and record it here.
+5. Measure the same page again, first and second visit, and record it [here](#result). **Done.**
 
 Each step is built, checked with the sanitizers, and agreed before the next.
+
+## Result
+
+The page from the pictures AADR, https://iceberg.dbj.org/, in the release build, measured on 2026-12-31. The times are the middle ones of 3 to 7 rounds, and include decoding the pictures.
+
+| Visit | Page shown | All pictures in place | What went over the network |
+|---|---|---|---|
+| First | 0.7 s | 6.9 s | everything, 22 MB |
+| Second, after closing and starting again | 0.4 s | 0.9 s | nothing |
+| Back | 0.4 s | 0.8 s | nothing |
+| Reload | 0.7 s | 4.0 s | 45 questions, all answered "not changed" |
+
+- Keeping the copies does not slow down the first visit: without the cache it took 8.0 s.
+- The network varies a lot. One first visit took 22 s, and one without the cache 12 s.
+- This site says its files stay good for 10 minutes. A visit after that asks the same questions as a reload, so expect about 4 s. Most of that is waiting for one answer after another; asking several at a time would shorten it.
 
 ## Consequences
 
