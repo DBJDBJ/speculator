@@ -27,8 +27,8 @@ typedef struct css_style_node css_style_node;
    Domain). The function pointers below are its operations -- wired once, by
    page_init(), and never reassigned; reach them as page->fit(page), not by
    calling fit_page() directly, even though fit_page is what is actually
-   wired in (CLAUDE.md's ops-table note: a fixed, single-implementation table of
-   function pointers is not OOP). */
+   wired in (CLAUDE.md's "Function pointers are not OOP": one implementation each,
+   assigned once). */
 typedef struct page_t
 {
     char *source; /* the text of the page, which DOM points into */

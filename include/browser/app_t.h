@@ -16,9 +16,9 @@
 
    Data fields (tabs, pages, current) are plain data (Data > Domain). The function
    pointers are its operations: each one locks app_t::lock for its
-   call's duration, so it is safe to call from any thread. A fixed,
-   single-implementation table of function pointers assigned once is not
-   OOP -- see CLAUDE.md's ops-table note. */
+   call's duration, so it is safe to call from any thread. Single-
+   implementation function pointers, assigned once, are not OOP -- see
+   CLAUDE.md's "Function pointers are not OOP". */
 typedef struct app_t
 {
     tab_array_t tabs;

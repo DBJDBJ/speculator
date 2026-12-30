@@ -1,5 +1,5 @@
 ---
-version: 0.2
+version: 0.3
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: doing
+status: done
 uid: 2026-12-27-to-dom-direct-plan
 ---
 
@@ -29,8 +29,8 @@ AADR's own Roadmap once said so explicitly: "nothing here is staged
 work." This file is that staged work: one table, one row per step, each
 row tracked to done before the next starts.
 
-`develop` branch is untouched until the last row in this plan is done. All of it happens on
-this branch, `html_to_dom_direct`.
+Every row is done, and `develop` contains the `html_to_dom_direct` branch this
+work started on.
 
 "Pipeline stage" below is the stage number defined in
 [the_pipeline.md](../../logic/the_pipeline/the_pipeline.md#stages), not a stage of
@@ -49,7 +49,7 @@ this plan. It says which of those six a row changes.
 | 9 | Delete `ItemNode`, `tokenizeHTML()`, and the old `TagNode` struct, and every now-dead reference to them | <b class="dbj_done"></b> | cleanup | `include/HTML/tokenizer.h` (deleted), `src/HTML/tokenizer.c` (deleted), `src/HTML/tag.c` (deleted), `include/HTML/parser.h` (gutted) | Pulled forward into this same pass rather than left for later: rewriting `createDOM()` orphans `buildDOM()` and its exclusive static helpers, `tag.c`, `tokenizer.c`/`.h`, and `TagNode` itself all at once, and leaving them in place would just mean a pile of `-Wunused-function` warnings (`-Wall` includes it for unreferenced `static` functions) until this row got around to deleting them -- which cuts against row 5's "never a half-migrated, non-compiling branch" goal. `ContentNode` moved from `parser.h` to `CSS/parser.h` (where `StyleNode` already lived and needed it). `utils.h`/`utils.c`'s `printlist()`/`TagNode*` pair was deliberately left alone, matched to each other rather than to `dom_node`: it is entirely behind `#ifdef PRINT_LIST_REQUIRED`, which the Makefile never defines, so it is dead, never-compiled code whose debug output (`TagNode.layout`) was already always-zero before this refactor too. |
 | 10 | Run the bundled test-page suite and confirm no visual or behavioural regression | <b class="dbj_done"></b> | n/a | `pages/chapter.html` and its linked pages | Row 5's automated smoke test (`load_local_tests=1`, all 5 pages, no errors logged) was the part no screenshot tool could cover from this environment; DBJ then ran it interactively and confirmed it visually against both the bundled pages and a live external site (bbc.com, several levels of real navigation), reporting it as working and "fast." He also noticed something the old `TagNode`-based pipeline apparently didn't always get right: links that should have been clickable now consistently are. The best explanation on hand: the old `attr_href` field was populated by `tag.c`'s own attribute scan during tokenizing, a separate, hand-rolled pass from the main parse; the new `dom_attr_find()` lookup walks `dom_parse()`'s own attribute list instead, the same one every other attribute read in this codebase now goes through -- one parse producing one consistent answer, rather than two passes that could disagree. Not verified further since the old pipeline is gone and can no longer be compared against directly. |
 | 11 | Update `wire_to_pixels.md`'s Current State to match the new reality; mark its Future State as reached | <b class="dbj_done"></b> | n/a | [`wire_to_pixels.md`](wire_to_pixels/wire_to_pixels.md) | The old "Future State" section's six-stage diagram and description were already an accurate description of today, so they moved up: `future_state.drawio`/`.png` were renamed `current_state.drawio`/`.png`, replacing the old seven-stage ones in the Architecture section, and the Pipeline list was rewritten against the real function/file names now in place (`dom_parse()`, `createDOM()`'s `collectResources()`, `errorPage()`'s reuse for a parse failure, `element.outer` for inline svg, `renderLayout()`'s per-kind img/svg texture pick). The old current-state diagram and description didn't disappear: renamed `previous_state.drawio`/`.png`, under a "Previous State" heading, reframed from present to past tense -- the record of what was replaced and why, not deleted. A stale pre-existing link (`renderLayout` pointed at `src/renderer/page.c`; it has always lived in `src/renderer/layout.c`) was fixed in passing. |
-| 12 | Merge `html_to_dom_direct` into `develop` | <b class="dbj_tbd"></b> | n/a | — | The point of all the rows above. |
+| 12 | Merge `html_to_dom_direct` into `develop` | <b class="dbj_done"></b> | n/a | — | The point of all the rows above. Checked in git on 2026-12-30: `develop` contains the whole branch. |
 
 ---
 

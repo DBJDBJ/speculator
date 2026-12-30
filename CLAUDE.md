@@ -86,17 +86,17 @@ here instead.
   - no OOP idioms — no vtables,
   - no `this`, no inheritance. The whole point of these examples is explicit tagged unions with an exhaustive `switch`.
   - Function pointers are not OOP. "No vtables" means no dynamic dispatch tied to
-    a type tag or an inheritance hierarchy. A fixed, single-implementation table
-    of function pointers (an `..._api_t`) is an ordinary C encapsulation device —
-    one `const` table, assigned once, reached through a single accessor function,
-    with the owning struct opaque or data-only behind it. A module that owns
-    exactly one process-wide instance (e.g. `app_t`, built as a singleton
-    with a GCC `constructor`/`destructor` pair) or that hides its data behind a
-    stable call surface (e.g. `page_t`) may be built this way. Every function
-    reached through such a table locks a mutex owned by the instance for the
-    call's duration, so it is safe to call from any thread. See
-    `include/browser/application.h`/`src/browser/application.c` and
-    `include/browser/page.h`/`src/browser/page.c`.
+    a type tag or an inheritance hierarchy. A struct may hold its own operations
+    as function pointer members when each has a single implementation, assigned
+    once and never reassigned. The struct stays fully visible: no separate
+    `..._api_t` table, no opaque type. Two structs are built this way:
+    - `app_t`, the one process-wide instance, set up by a GCC
+      `constructor`/`destructor` pair and reached through `app_instance()`. Each
+      of its operations locks the instance's mutex for the call's duration. See
+      `include/browser/app_t.h`/`src/browser/app_t.c`.
+    - `page_t`, one per loaded document, wired by `page_init()`. It has no mutex:
+      a page belongs to one thread at a time. See
+      `include/browser/page.h`/`src/browser/page.c`.
 - Never add a `default` case to a `switch` over an enum/tag in these
   examples — the missing `default` is intentional, so `-Werror` can
   catch unhandled enum variants at compile time. Build with
