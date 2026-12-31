@@ -46,7 +46,7 @@ DEPS := $(OBJS:.o=.d)
 # another one with the same functions --
 # architecture/feasible/application/cache_storage/cache_storage.md.
 CACHE_LIB := $(OBJ_DIR)/libspeculator_cache.a
-CACHE_OBJS := $(OBJ_DIR)/cache/sqlite/cache_sqlite.o $(OBJ_DIR)/cache/sqlite/http_cache.o
+CACHE_OBJS := $(OBJ_DIR)/cachelib/sqlite/cache_sqlite.o $(OBJ_DIR)/cachelib/sqlite/http_cache.o
 CACHE_LDLIBS := -lsqlite3
 DEPS += $(CACHE_OBJS:.o=.d)
 
@@ -93,7 +93,7 @@ run: all
 corelib-test:
 	$(MAKE) -C corelib DBJ_BUILDS=$(CURDIR)/$(BIN_DIR)
 
-$(OBJ_DIR)/cache/%.o: cache/%.c Makefile
+$(OBJ_DIR)/cachelib/%.o: cachelib/%.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Wextra -Wswitch-enum -MMD -MP -c $< -o $@
 
@@ -104,7 +104,7 @@ cache: $(CACHE_LIB)
 
 # Each run gets a new folder under build/, left there for a look afterwards.
 cache-test: $(CACHE_LIB)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Wextra -Wswitch-enum $(LDFLAGS) cache/test_cache.c $(CACHE_LIB) $(CACHE_LDLIBS) -o $(OBJ_DIR)/test_cache
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Wextra -Wswitch-enum $(LDFLAGS) cachelib/test_cache.c $(CACHE_LIB) $(CACHE_LDLIBS) -o $(OBJ_DIR)/test_cache
 	$(abspath $(OBJ_DIR))/test_cache $$(mktemp -d $(abspath $(OBJ_DIR))/cache_test.XXXXXX)/cache
 
 clean:
