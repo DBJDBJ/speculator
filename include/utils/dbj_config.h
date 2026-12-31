@@ -6,7 +6,7 @@
     dbj_config.h -- speculator.ini, read once at startup.
 
     speculator.ini sits beside the running executable, in bin/ (see
-    utils/dbj_exe_dir.h), not the caller's current working directory --
+    corelib/dbj_exe_dir.h), not the caller's current working directory --
     same for speculator.log, see corelib/dbj_log.h. A missing file, a
     missing key, or a value that fails to parse all
     leave dbj_config at the default already set below -- never a

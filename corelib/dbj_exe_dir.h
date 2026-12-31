@@ -10,6 +10,8 @@
     Same technique corelib/corelib_smoke_test.c's own executable_dir()
     uses for corelib_smoke_test.ini.
 */
+#include <dbj_log.h>
+
 #include <stdio.h>
 #include <string.h>
 
@@ -93,5 +95,5 @@ static inline void dbj_chdir_project_root(void)
     int chdirFailed = chdir(dir);
 #endif
     if (chdirFailed)
-        fprintf(stderr, "dbj_chdir_project_root: could not chdir to %s\n", dir);
+        DBJ_WARN_LOG("dbj_chdir_project_root: could not chdir to %s", dir);
 }

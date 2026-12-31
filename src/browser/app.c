@@ -13,7 +13,7 @@
 
 #include <dbj_alloc.h>
 #include <dbj_required_compile_time.h>
-#include <utils/dbj_exe_dir.h>
+#include <dbj_exe_dir.h>
 
 #include <stdio.h>
 #include <string.h>
