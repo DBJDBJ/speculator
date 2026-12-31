@@ -1,6 +1,6 @@
 #include "browser/tabbar.h"
 #include "renderer/renderer.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 
 #include <dbj_alloc.h>
 

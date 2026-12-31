@@ -35,7 +35,7 @@ $(BUILD_DIR):
 $(INI_OUT): $(INI_SRC) | $(BUILD_DIR)
 	$(COPY)
 
-$(TARGET): corelib_smoke_test.c $(INI_OUT) dbj_defer.h dbj_result.h dbj_simple_log.h dbj_macros.h dbj_clintro.h dbj_str.h mem/dbj_arena.h mem/dbj_alloc.h mem/dbj_alloc.c dbj_required_compile_time.h third_party/tau/tau/tau.h third_party/inifile/inifile.h third_party/tlsf/tlsf.h third_party/tlsf/tlsf.c | $(BUILD_DIR)
+$(TARGET): corelib_smoke_test.c $(INI_OUT) dbj_defer.h dbj_result.h dbj_log.h dbj_macros.h dbj_clintro.h dbj_str.h mem/dbj_arena.h mem/dbj_alloc.h mem/dbj_alloc.c dbj_required_compile_time.h third_party/tau/tau/tau.h third_party/inifile/inifile.h third_party/tlsf/tlsf.h third_party/tlsf/tlsf.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -o $(TARGET) corelib_smoke_test.c mem/dbj_alloc.c third_party/tlsf/tlsf.c
 
 clean:

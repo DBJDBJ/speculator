@@ -1,6 +1,6 @@
 #include "css/system_fonts.h"
 #include "renderer/renderer.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 
 #include <fontconfig/fontconfig.h>
 #include <dbj_defer.h>

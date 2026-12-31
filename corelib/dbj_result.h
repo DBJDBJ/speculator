@@ -166,7 +166,7 @@ typedef struct DBJResultErr
  * conditions a caller must not paper over and keep going from, such as
  * an allocation failure. Shares the err payload -- there is nothing a
  * FATAL result needs that an ERR one doesn't already carry. Pair the
- * check with DBJ_FATAL_LOG (utils/dbj_browser_log.h), which exits in
+ * check with DBJ_FATAL_LOG (dbj_log.h), which exits in
  * debug builds; a release build still needs the caller to exit() right
  * after logging.
  */

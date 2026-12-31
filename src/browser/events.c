@@ -10,7 +10,7 @@
 #include "html/dom_node.h"
 #include "network/network.h"
 #include "utils/mouse.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 #include "utils/dbj_config.h"
 
 #include <dbj_defer.h>

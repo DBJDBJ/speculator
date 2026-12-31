@@ -4,7 +4,7 @@
 #include "css/system_fonts.h"
 #include "css/values.h"
 #include "html/dom_node.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 
 #include <ctype.h>
 #include <stdlib.h>

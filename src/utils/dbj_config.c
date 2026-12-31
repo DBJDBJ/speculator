@@ -1,5 +1,5 @@
 #include "utils/dbj_config.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 
 #define DBJ_INIFILE_IMPLEMENTATION
 #include <third_party/inifile/inifile.h>

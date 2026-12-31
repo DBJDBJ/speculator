@@ -1,6 +1,6 @@
 #include "css/grid.h"
 #include "html/formatting.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 
 #include <dbj_alloc.h>
 #include <dbj_defer.h>

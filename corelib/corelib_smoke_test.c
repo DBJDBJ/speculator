@@ -2,10 +2,10 @@
     2026JUL13       (c) dbj@dbj.org
 
     Smoke test for corelib/dbj_defer.h, corelib/dbj_result.h,
-    corelib/dbj_simple_log.h, corelib/dbj_macros.h and
+    corelib/dbj_log.h, corelib/dbj_macros.h and
     corelib/dbj_clintro.h -- confirms the five compose: a CLI intro
     banner, a factory method returning a DBJ_MAKERESULT-generated
-    tagged union, logged with DBJ_SIMPLE_LOG, with defer used for the
+    tagged union, logged with DBJ_LOG, with defer used for the
     obligatory cleanup-on-scope-exit demonstration, and DBJ_LOOP used to
     drive the demonstration N times. The actual pass/fail checking is
     done by corelib/third_party/tau's TEST()/REQUIRE/CHECK macros.
@@ -35,7 +35,8 @@
 #endif
 
 #include <dbj_defer.h>
-#include <dbj_simple_log.h>
+#define DBJ_LOG_IMPLEMENTATION
+#include <dbj_log.h>
 #include <dbj_macros.h>
 #include <dbj_clintro.h>
 #include <dbj_str.h>
@@ -115,10 +116,10 @@ TEST(Midget, make_midget_err) {
 static void show_widget_result(WidgetResult r) {
     switch (r.tag) {
         case DBJ_RESULT_OK:
-            DBJ_SIMPLE_LOG("ok: id=%d name=%s", r.ok.my_value.id, r.ok.my_value.name);
+            DBJ_LOG("ok: id=%d name=%s", r.ok.my_value.id, r.ok.my_value.name);
             break;
         case DBJ_RESULT_ERR:
-            DBJ_SIMPLE_LOG("err: location=%s message=%s", r.err.location, r.err.message);
+            DBJ_LOG("err: location=%s message=%s", r.err.location, r.err.message);
             break;
     }
 }
@@ -126,10 +127,10 @@ static void show_widget_result(WidgetResult r) {
 static void show_midget_result(MidgetResult r) {
     switch (r.tag) {
         case DBJ_RESULT_OK:
-            DBJ_SIMPLE_LOG("ok: id=%d name=%s", r.ok.my_value.id, r.ok.my_value.name);
+            DBJ_LOG("ok: id=%d name=%s", r.ok.my_value.id, r.ok.my_value.name);
             break;
         case DBJ_RESULT_ERR:
-            DBJ_SIMPLE_LOG("err: location=%s message=%s", r.err.location, r.err.message);
+            DBJ_LOG("err: location=%s message=%s", r.err.location, r.err.message);
             break;
     }
 }
@@ -145,7 +146,7 @@ static void show_midget_result(MidgetResult r) {
 // "Running N test suites" line even starts.
 TEST(Demo, defer_and_loop) {
     defer {
-        DBJ_SIMPLE_LOG("Demo.defer_and_loop: leaving scope");
+        DBJ_LOG("Demo.defer_and_loop: leaving scope");
     }
 
     SHOW_RESULT(make_widget(1, "gizmo"));
@@ -301,7 +302,7 @@ TEST(dbj_alloc, exhaustion_then_free) {
             successes++;
         }
 
-        DBJ_SIMPLE_LOG("%s exhaustion findings: %zu x %zu-byte blocks fit (%zu bytes payload, "
+        DBJ_LOG("%s exhaustion findings: %zu x %zu-byte blocks fit (%zu bytes payload, "
                         "%zu bytes peak used) into a %zu-byte heap",
                         dbj_alloc_name(), successes, probeBytes, successes * probeBytes,
                         dbj_alloc_peak_used_bytes(), dbj_alloc_capacity_bytes());
@@ -494,7 +495,7 @@ TEST(dbj_alloc, oom_probe_how_fast_to_exhaustion) {
     double elapsed = (double)(end.tv_sec - start.tv_sec) +
                       (double)(end.tv_nsec - start.tv_nsec) / 1e9;
 
-    DBJ_SIMPLE_LOG("OOM probe: %zu x 64MB chunks (%zu bytes) committed in %.3fs before %s, "
+    DBJ_LOG("OOM probe: %zu x 64MB chunks (%zu bytes) committed in %.3fs before %s, "
                     "installed RAM %zu bytes, available budget cap %zu bytes",
                     chunks, total_bytes, elapsed,
                     hit_cap ? "hitting the 80%-of-free safety cap" : "a real allocation failure",
@@ -601,16 +602,16 @@ static void read_ini(char semver_out[static SEMVER_BUFFER_SIZE], int *arena_mega
     Inifile_result result = ini_parse(ini_path, ini_handler, &parse);
 
     if (result.error_)
-        DBJ_SIMPLE_ERR_LOG("could not open %s (errno %d), using default version %s", ini_path, result.error_, semver_out);
+        DBJ_ERR_LOG("could not open %s (errno %d), using default version %s", ini_path, result.error_, semver_out);
     else if (result.optional_line_no_)
-        DBJ_SIMPLE_ERR_LOG("parse error at line %d in %s, using default version %s", result.optional_line_no_, ini_path, semver_out);
+        DBJ_ERR_LOG("parse error at line %d in %s, using default version %s", result.optional_line_no_, ini_path, semver_out);
     else if (!parse.semver_found)
-        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default version %s", INI_SEMVER_KEY, ini_path, semver_out);
+        DBJ_ERR_LOG("key %s not found in %s, using default version %s", INI_SEMVER_KEY, ini_path, semver_out);
 
     if (parse.arena_megabytes_found)
         *arena_megabytes_out = parse.arena_megabytes;
     else
-        DBJ_SIMPLE_ERR_LOG("key %s not found in %s, using default %d MB", INI_ARENA_MB_KEY, ini_path, INI_ARENA_MB_DEFAULT);
+        DBJ_ERR_LOG("key %s not found in %s, using default %d MB", INI_ARENA_MB_KEY, ini_path, INI_ARENA_MB_DEFAULT);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -621,7 +622,7 @@ static void smoke_test_banner(void) {
     read_ini(semver, &arena_megabytes);
 
     g_heap_bytes = (size_t)arena_megabytes * 1024 * 1024;
-    DBJ_SIMPLE_LOG("dbj_alloc heap size: %d MB", arena_megabytes);
+    DBJ_LOG("dbj_alloc heap size: %d MB", arena_megabytes);
 
     dbj_clintro("corelib_smoke_test", semver);
 }

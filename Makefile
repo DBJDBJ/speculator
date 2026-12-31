@@ -33,7 +33,7 @@ TARGET_NAME ?= speculator_dbg
 endif
 TARGET := $(BIN_DIR)/$(TARGET_NAME)
 # bin/speculator.ini is tracked in place, not generated: dbj_config.c and
-# dbj_browser_log.c resolve it, and speculator.log, beside the running
+# corelib/dbj_log.h resolve it, and speculator.log, beside the running
 # executable, not the caller's cwd. Nothing here builds or touches it.
 
 SRCS := $(sort $(shell find $(SRC_DIR) -name '*.c'))

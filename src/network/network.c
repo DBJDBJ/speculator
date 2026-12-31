@@ -1,5 +1,5 @@
 #include "network/network.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 
 #include <curl/curl.h>
 

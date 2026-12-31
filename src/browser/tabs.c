@@ -8,7 +8,7 @@
 #include "html/parser.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 #include "utils/dbj_config.h"
 
 #include <dbj_defer.h>

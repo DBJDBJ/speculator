@@ -6,7 +6,7 @@
 #include "browser/wake.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 #include "utils/dbj_config.h"
 
 #include "dbj_version_gen.h"
@@ -120,6 +120,15 @@ int app_run(int argc, char *argv[static argc + 1])
     dbj_chdir_project_root();
 
     dbj_config_load();
+
+    // speculator.log beside the executable, not the caller's cwd -- see
+    // dbj_log.h's own doc comment. A parse-error DBJ_WARN_LOG/DBJ_FATAL_LOG
+    // from dbj_config_load() itself, above, falls back to stdout/stderr
+    // instead: the log's own truncate-vs-append choice comes from the
+    // config that call just finished loading.
+    char logPath[DBJ_EXE_PATH_BUFFER_SIZE];
+    dbj_exe_relative_path("speculator.log", logPath);
+    dbj_log_init(logPath, dbj_config.reset_log_on_start);
 
     // TLSF or ARENA, chosen by speculator.ini -- architecture/feasible/application/allocator_choice.md.
     constexpr size_t heapDefaultMegabytes = 64;

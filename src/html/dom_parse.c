@@ -34,7 +34,7 @@
 #include "css/grid.h"            /* css_grid_tracks_free() */
 #include "css/values.h"          /* css_custom_properties_free() */
 #include <dbj_alloc.h>           /* DBJ_FREE: matched rules are allocated with DBJ_MALLOC, by src/css/selectors.c */
-#include "utils/dbj_browser_log.h" /* DBJ_WARN_LOG: every recovery below logs, visibly, never a silent patch */
+#include <dbj_log.h> /* DBJ_WARN_LOG: every recovery below logs, visibly, never a silent patch */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -2,7 +2,7 @@
 #include "html/dom_node.h"
 #include "browser/tabs.h"
 #include "browser/page.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 
 #include <dbj_alloc.h>
 

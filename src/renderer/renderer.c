@@ -2,7 +2,7 @@
 #include "renderer/chrome.h"
 #include "browser/events.h"
 #include "css/system_fonts.h"
-#include "utils/dbj_browser_log.h"
+#include <dbj_log.h>
 
 #include <dbj_alloc.h>
 
