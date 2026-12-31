@@ -1,5 +1,5 @@
 ---
-version: 0.4
+version: 0.5
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -93,7 +93,7 @@ A person opens a handful of tabs, not thousands, so a limit is acceptable and sk
 4. The main loop is event-driven, not a fixed redraw rate. Done; DBJ's own live test of it is still pending.
 5. The tab collection, and every tab operation, carved out of the application into its own `tab_bar_t`, reached its own way, not through the application. Done.
 6. `main()` reduced to its own entry point: setup, the event-driven loop, and a named teardown (`app_leave()`) all moved into `app_run()`, in one place instead of inline in `main()`. Done.
-7. Bring the browser's other global state (window, search bar, menu) into the application, the same way — each piece its own concern, reached its own way, not bundled together. Next, piece by piece, as each is named.
+7. Window and renderer carried by two bare `extern` pointers, pulled into their own `renderer_t`, reached its own way (`renderer_instance()`), not through the application. Done. Search bar and menu state still to come, each its own concern, piece by piece, as each is named.
 8. Separate parsing a document from laying it out. Its own later AADR.
 
 ## Consequences

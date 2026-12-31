@@ -46,7 +46,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 3.1 | Text moves when a picture arrives above it | <b class="dbj_none"></b> | accepted for now in the pictures AADR<br>[Showing a page before its pictures arrive](pictures_after_page/pictures_after_page.md) |
 | 3.2 | One-command leak check | <b class="dbj_tbd"></b> | on the leak detection AADR's roadmap<br>[Leak detection](memory/mem_leaks.md) |
 | 3.3 | Missing HTML: real tables, italics, list bullets, entities such as `&copy;` | <b class="dbj_doing"></b> | tracked in two tables<br>[Supported markup](supported_markup/supported_markup.md)<br>[Supported HTML entities](entity_decoding/entity_decoding.md) |
-| 3.4 | Window, search bar and menu state moved into the application | <b class="dbj_none"></b> | its own later AADR<br>[Application structure](application_structure/application_structure.md) |
+| 3.4 | Window, search bar and menu state moved into the application | <b class="dbj_doing"></b> | window and renderer done, as `renderer_t`; search bar and menu next<br>[Application structure](application_structure/application_structure.md#roadmap) |
 | 3.5 | Broken links in the architecture docs, and old document paths in code comments | <b class="dbj_tbd"></b> | small fix: files moved to `memory/`, and folders renamed to lowercase |
 | 3.6 | Pictures are fetched, and asked about, one at a time | <b class="dbj_done"></b> | now eight at a time: all of politika.rs in about 5 s instead of 14 to 19 s<br>[Showing a page before its pictures arrive](pictures_after_page/pictures_after_page.md) |
 
