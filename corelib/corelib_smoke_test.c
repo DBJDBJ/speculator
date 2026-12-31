@@ -121,6 +121,12 @@ static void show_widget_result(WidgetResult r) {
         case DBJ_RESULT_ERR:
             DBJ_LOG("err: location=%s message=%s", r.err.location, r.err.message);
             break;
+        case DBJ_RESULT_WARN:
+            DBJ_WARN_LOG("warn: location=%s message=%s", r.err.location, r.err.message);
+            break;
+        case DBJ_RESULT_FATAL:
+            DBJ_FATAL_LOG("fatal: location=%s message=%s", r.err.location, r.err.message);
+            break;
     }
 }
 
@@ -131,6 +137,12 @@ static void show_midget_result(MidgetResult r) {
             break;
         case DBJ_RESULT_ERR:
             DBJ_LOG("err: location=%s message=%s", r.err.location, r.err.message);
+            break;
+        case DBJ_RESULT_WARN:
+            DBJ_WARN_LOG("warn: location=%s message=%s", r.err.location, r.err.message);
+            break;
+        case DBJ_RESULT_FATAL:
+            DBJ_FATAL_LOG("fatal: location=%s message=%s", r.err.location, r.err.message);
             break;
     }
 }
