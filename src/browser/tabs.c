@@ -101,9 +101,10 @@ static void start_tab_load(tab_t *tab);
 
 void update_tab_loads(void)
 {
+    tab_bar_t *bar = tab_bar_instance();
     bool slowLoad = false;
     int openTabs = 0;
-    for (tab_t *tab = first_tab(); tab; tab = next_tab(tab))
+    for (tab_t *tab = tab_bar_first(bar); tab; tab = tab_bar_next(bar, tab))
     {
         openTabs++;
         update_pictures(tab);
@@ -120,7 +121,7 @@ void update_tab_loads(void)
     collect_cancelled_font_faces(false);
 
     /* last, so a page slot a cancelled load just gave back can be used at once */
-    for (tab_t *tab = first_tab(); tab; tab = next_tab(tab))
+    for (tab_t *tab = tab_bar_first(bar); tab; tab = tab_bar_next(bar, tab))
         start_tab_load(tab);
 
     /* Low tab-capacity outranks the slow-load message -- set_status_message
@@ -198,7 +199,7 @@ void tab_array_remove(tab_array_t *array, int index)
     tab_t *tab = &array->items[index];
     if (tab->free)
     {
-        DBJ_WARN_LOG("tab_array_remove: slot %d is already free -- double close_tab()?", index);
+        DBJ_WARN_LOG("tab_array_remove: slot %d is already free -- double tab_bar_close()?", index);
         return;
     }
     tab_release(tab);
@@ -418,7 +419,7 @@ int tab_width(const tab_t *tab)
 
 void clear_tabs(void)
 {
-    tab_bar_instance()->release(); /* closes every tab, frees tabs.items -- browser/tabbar.h */
+    tab_bar_release(tab_bar_instance()); /* closes every tab, frees tabs.items -- browser/tabbar.h */
     collect_cancelled_loads(1);
     collect_cancelled_pictures(true);
     collect_cancelled_font_faces(true);

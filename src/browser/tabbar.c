@@ -6,61 +6,50 @@
 
 #include <pthread.h>
 
-/* ---- private -- never call these except through
-   tab_bar_instance()->op(...), the only functions assigned onto
-   tab_bar_t's own fields. ---- */
-
-[[nodiscard]] static tab_t *tab_bar_first_tab(void)
+[[nodiscard]] tab_t *tab_bar_first(tab_bar_t *self)
 {
-    tab_bar_t *self = tab_bar_instance();
     for (int index = 0; index < self->tabs.count; index++)
         if (!self->tabs.items[index].free)
             return &self->tabs.items[index];
     return nullptr;
 }
 
-[[nodiscard]] static tab_t *tab_bar_last_tab(void)
+[[nodiscard]] tab_t *tab_bar_last(tab_bar_t *self)
 {
-    tab_bar_t *self = tab_bar_instance();
     for (int index = self->tabs.count - 1; index >= 0; index--)
         if (!self->tabs.items[index].free)
             return &self->tabs.items[index];
     return nullptr;
 }
 
-[[nodiscard]] static tab_t *tab_bar_next_tab(const tab_t *tab)
+[[nodiscard]] tab_t *tab_bar_next(tab_bar_t *self, const tab_t *tab)
 {
-    tab_bar_t *self = tab_bar_instance();
     for (int index = (int)(tab - self->tabs.items) + 1; index < self->tabs.count; index++)
         if (!self->tabs.items[index].free)
             return &self->tabs.items[index];
     return nullptr;
 }
 
-[[nodiscard]] static tab_t *tab_bar_prev_tab(const tab_t *tab)
+[[nodiscard]] tab_t *tab_bar_prev(tab_bar_t *self, const tab_t *tab)
 {
-    tab_bar_t *self = tab_bar_instance();
     for (int index = (int)(tab - self->tabs.items) - 1; index >= 0; index--)
         if (!self->tabs.items[index].free)
             return &self->tabs.items[index];
     return nullptr;
 }
 
-[[nodiscard]] static tab_t *tab_bar_current_tab(void)
+[[nodiscard]] tab_t *tab_bar_current(tab_bar_t *self)
 {
-    tab_bar_t *self = tab_bar_instance();
     return self->current >= 0 ? &self->tabs.items[self->current] : nullptr;
 }
 
-static void tab_bar_set_current_tab(tab_t *tab)
+void tab_bar_set_current(tab_bar_t *self, tab_t *tab)
 {
-    tab_bar_t *self = tab_bar_instance();
     self->current = tab ? (int)(tab - self->tabs.items) : -1;
 }
 
-static void tab_bar_add_tab(const char *title, const char *logoSrc)
+[[nodiscard]] tab_ptr_result_t tab_bar_add(tab_bar_t *self, const char title[static 2], const char logo_src[static 1])
 {
-    tab_bar_t *self = tab_bar_instance();
     tab_t *tab = tab_array_get_next_free(&self->tabs);
     if (!tab)
     {
@@ -69,23 +58,25 @@ static void tab_bar_add_tab(const char *title, const char *logoSrc)
            stress run is a bug, not a thing to size around. Release builds
            (max_tabs 128): DBJ_FATAL_LOG only logs, so a real end user who
            opens one tab too many just loses that tab, loudly, in
-           speculator.log, not the whole browser. */
-        DBJ_FATAL_LOG("add_tab: no free tab slot (max_tabs reached)");
-        return;
+           speculator.log, not the whole browser -- the ERR result below
+           is how the caller finds out. */
+        DBJ_FATAL_LOG("%s: no free tab slot (max_tabs reached)", __func__);
+        return DBJ_RESULT_ERR(TabPtr, TAB_BAR_ERR_NO_FREE_SLOT, __func__, "no free tab slot");
     }
 
-    if (!fill_new_tab(tab, title, logoSrc))
+    if (!fill_new_tab(tab, title, logo_src))
     {
         tab_array_remove(&self->tabs, (int)(tab - self->tabs.items));
-        return;
+        return DBJ_RESULT_ERR(TabPtr, TAB_BAR_ERR_FILL_FAILED, __func__, "fill_new_tab failed");
     }
 
-    tab_bar_set_current_tab(tab);
+    tab_bar_set_current(self, tab);
 
-    DBJ_LOG("add_tab: new tab ready, title='%s'", title);
+    DBJ_LOG("tab_bar_add: new tab ready, title='%s'", title);
+    return DBJ_RESULT_OK(TabPtr, tab);
 }
 
-static void tab_bar_close_tab(tab_t *tab)
+void tab_bar_close(tab_bar_t *self, tab_t *tab)
 {
     if (tab == nullptr)
         return;
@@ -93,24 +84,23 @@ static void tab_bar_close_tab(tab_t *tab)
     if (hovered_close_tab == tab)
         hovered_close_tab = nullptr;
 
-    tab_bar_t *self = tab_bar_instance();
-    bool wasCurrent = tab_bar_current_tab() == tab;
+    bool wasCurrent = tab_bar_current(self) == tab;
 
     tab_array_remove(&self->tabs, (int)(tab - self->tabs.items));
 
     if (wasCurrent)
     {
-        tab_t *fallback = tab_bar_next_tab(tab);
+        tab_t *fallback = tab_bar_next(self, tab);
         if (!fallback)
-            fallback = tab_bar_prev_tab(tab);
-        tab_bar_set_current_tab(fallback);
+            fallback = tab_bar_prev(self, tab);
+        tab_bar_set_current(self, fallback);
     }
 }
 
-[[nodiscard]] static int tab_bar_max_tab_offset(void)
+[[nodiscard]] int tab_bar_max_offset(tab_bar_t *self)
 {
     int tabsWidth = 0;
-    for (tab_t *tab = tab_bar_first_tab(); tab; tab = tab_bar_next_tab(tab))
+    for (tab_t *tab = tab_bar_first(self); tab; tab = tab_bar_next(self, tab))
         tabsWidth += tab_width(tab) + 2 * BORDER_PADDING;
 
     int visibleWidth = (WINDOW_W - BORDER_PADDING * 8 - 3 * BORDER_ICON_H) - MENU_BUTTON_WIDTH;
@@ -119,12 +109,11 @@ static void tab_bar_close_tab(tab_t *tab)
     return max > 0 ? max : 0;
 }
 
-static void tab_bar_release(void)
+void tab_bar_release(tab_bar_t *self)
 {
-    while (tab_bar_first_tab())
-        tab_bar_close_tab(tab_bar_first_tab());
+    while (tab_bar_first(self))
+        tab_bar_close(self, tab_bar_first(self));
 
-    tab_bar_t *self = tab_bar_instance();
     DBJ_FREE(self->tabs.items);
     self->tabs.items = nullptr;
     self->tabs.count = 0;
@@ -150,18 +139,6 @@ tab_bar_t *tab_bar_instance(void)
         DBJ_FATAL_LOG("%s: wrong thread", __func__);
 #endif
 
-    static tab_bar_t instance = {
-        .current = -1,
-        .add_tab = tab_bar_add_tab,
-        .close_tab = tab_bar_close_tab,
-        .current_tab = tab_bar_current_tab,
-        .set_current_tab = tab_bar_set_current_tab,
-        .first_tab = tab_bar_first_tab,
-        .last_tab = tab_bar_last_tab,
-        .next_tab = tab_bar_next_tab,
-        .prev_tab = tab_bar_prev_tab,
-        .max_tab_offset = tab_bar_max_tab_offset,
-        .release = tab_bar_release,
-    };
+    static tab_bar_t instance = { .current = -1 };
     return &instance;
 }

@@ -12,9 +12,9 @@
    app_t -- reach the one that exists through app_instance().
 
    No tab function, and no tab_bar_t, lives here: every tab operation
-   (add_tab(), current_tab(), first_tab(), ...) is declared in
-   browser/tabbar.h instead, reached through tab_bar_instance(), which owns
-   its own storage and needs nothing from app_t.
+   (tab_bar_add(), tab_bar_current(), tab_bar_first(), ...) is declared in
+   browser/tabbar.h instead, taking the one tab_bar_t (tab_bar_instance(),
+   which owns its own storage and needs nothing from app_t) as self.
 
    Data fields are plain data (Data > Domain), read and written directly. */
 typedef struct app_t

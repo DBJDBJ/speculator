@@ -2,93 +2,59 @@
 
 #include "browser/tabs.h"
 
-/* The open-tab collection and which one is current -- no tab function lives
-   on app_t (browser/app_t.h) at all; every tab operation is reached from
-   here instead, through tab_bar_instance().
+#include <dbj_result.h>
 
-   There is exactly one tab_bar_t and it needs no runtime setup (no renderer,
-   no texture, nothing only known once the program starts) -- its storage is
-   a function-local static inside tab_bar_instance() itself (src/browser/
-   tabbar.c), the same "only a factory method" shape app_instance() already
-   uses, just at function scope instead of file scope. No app_t field, no
-   init() call from main(), nothing to register: the struct exists the first
-   time anything asks for it.
+/* The open-tab collection and which one is current. Plain data, and plain
+   functions, not function pointers: there is exactly one tab_bar_t in the
+   process (tab_bar_instance() below), so a function pointer field here
+   would only ever point at a single, fixed destination -- it could be
+   null if nobody had set it yet, and every call would pay for an
+   indirect call through it for nothing a direct one doesn't already do,
+   more cheaply and more safely. Each caller fetches the one instance
+   once, with tab_bar_instance(), and passes it down explicitly as self --
+   the same shape page_t's own functions already use (page_init(page_t*),
+   fit_page(page_t*), ...).
 
-   No mutex, on purpose, not by oversight: like page_t (browser/page.h), a
-   tab_bar_t is meant to be touched by the main thread only -- no background
-   thread (the page loader, the picture or font-face threads) calls any of
-   its operations today. Because this is a global reachable from anywhere,
-   tab_bar_instance() checks this on every call in debug builds (see this
-   header's own doc comment on tab_bar_instance() for what "checks" means in
-   a release build). If that check ever fires, the fix is a real mutex here,
-   not silencing it.
-
-   Data fields are read and written directly (Data > Domain). The function
-   pointers are its operations, assigned once in tab_bar_instance()'s own
-   static initializer and never reassigned -- reach them as
-   tab_bar_instance()->add_tab(...), not by calling tab_bar_add_tab()
-   directly (CLAUDE.md's "Function pointers are not OOP"). None take a self
-   parameter: with exactly one tab_bar_t in the process, each reaches it
-   itself through tab_bar_instance(). */
+   No mutex, on purpose, not by oversight: like page_t, a tab_bar_t is
+   meant to be touched by the main thread only -- no background thread
+   (the page loader, the picture or font-face threads) calls any of its
+   operations today. Because this is a global reachable from anywhere,
+   tab_bar_instance() checks this on every call in debug builds only (see
+   its own doc comment below); a release build skips the check entirely,
+   not just its consequence. */
 typedef struct tab_bar_t
 {
     tab_array_t tabs;
     int current; /* index into tabs.items, or -1 when no tab is current */
-
-    void (*add_tab)(const char *title, const char *logoSrc);
-    void (*close_tab)(tab_t *tab);
-    tab_t *(*current_tab)(void);
-    void (*set_current_tab)(tab_t *tab);
-    tab_t *(*first_tab)(void);
-    tab_t *(*last_tab)(void);
-    tab_t *(*next_tab)(const tab_t *tab);
-    tab_t *(*prev_tab)(const tab_t *tab);
-    int (*max_tab_offset)(void);
-    void (*release)(void); /* closes every tab and frees tabs.items */
 } tab_bar_t;
 
-/* The one tab_bar_t in the process. Debug builds only: fatal (see this
-   header's own doc comment) if ever reached from a thread other than the
-   one that made the first call -- release builds skip the check entirely,
-   not just its consequence. */
+/* The one tab_bar_t in the process -- see this header's own doc comment
+   on why its storage is a function-local static here, not a field on
+   app_t. Debug builds only: fatal if ever reached from a thread other
+   than the one that made the first call. */
 [[nodiscard]] tab_bar_t *tab_bar_instance(void);
 
-/* Thin forwarding wrappers: the only tab API the rest of the codebase
-   calls. Each just reaches through tab_bar_instance()'s own function
-   pointers -- no tab function is declared on app_t. */
-static inline void add_tab(const char *title, const char *logoSrc)
+/* Adding a tab can fail -- no free slot, or its title/logo texture
+   couldn't be built (fill_new_tab, browser/tabs.c; a missing logo file is
+   one way that happens) -- so it reports which, instead of silently
+   doing nothing: OK carries the new tab_t*, ERR carries why
+   (r.err.{code,location,message}). */
+DBJ_MAKERESULT_DECL(TabPtr, tab_t *);
+typedef TabPtrResult tab_ptr_result_t;
+
+enum : unsigned short
 {
-    tab_bar_instance()->add_tab(title, logoSrc);
-}
-static inline void close_tab(tab_t *tab)
-{
-    tab_bar_instance()->close_tab(tab);
-}
-[[nodiscard]] static inline tab_t *current_tab(void)
-{
-    return tab_bar_instance()->current_tab();
-}
-static inline void set_current_tab(tab_t *tab)
-{
-    tab_bar_instance()->set_current_tab(tab);
-}
-[[nodiscard]] static inline tab_t *first_tab(void)
-{
-    return tab_bar_instance()->first_tab();
-}
-[[nodiscard]] static inline tab_t *last_tab(void)
-{
-    return tab_bar_instance()->last_tab();
-}
-[[nodiscard]] static inline tab_t *next_tab(const tab_t *tab)
-{
-    return tab_bar_instance()->next_tab(tab);
-}
-[[nodiscard]] static inline tab_t *prev_tab(const tab_t *tab)
-{
-    return tab_bar_instance()->prev_tab(tab);
-}
-[[nodiscard]] static inline int max_tab_offset(void)
-{
-    return tab_bar_instance()->max_tab_offset();
-}
+    TAB_BAR_ERR_NO_FREE_SLOT = DBJ_ERR_USER,
+    TAB_BAR_ERR_FILL_FAILED,
+};
+
+[[nodiscard]] tab_ptr_result_t tab_bar_add(tab_bar_t *self, const char title[static 2], const char logo_src[static 1]);
+void tab_bar_close(tab_bar_t *self, tab_t *tab);
+[[nodiscard]] tab_t *tab_bar_current(tab_bar_t *self);
+void tab_bar_set_current(tab_bar_t *self, tab_t *tab);
+[[nodiscard]] tab_t *tab_bar_first(tab_bar_t *self);
+[[nodiscard]] tab_t *tab_bar_last(tab_bar_t *self);
+[[nodiscard]] tab_t *tab_bar_next(tab_bar_t *self, const tab_t *tab);
+[[nodiscard]] tab_t *tab_bar_prev(tab_bar_t *self, const tab_t *tab);
+[[nodiscard]] int tab_bar_max_offset(tab_bar_t *self);
+void tab_bar_release(tab_bar_t *self); /* closes every tab and frees tabs.items */

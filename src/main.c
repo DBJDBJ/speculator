@@ -31,7 +31,8 @@ static void draw_frame(void)
     update_tab_loads();
     update_window_size();
 
-    int maxOffset = max_tab_offset();
+    tab_bar_t *bar = tab_bar_instance();
+    int maxOffset = tab_bar_max_offset(bar);
     if (tab_offset > maxOffset)
         tab_offset = maxOffset;
 
@@ -40,7 +41,7 @@ static void draw_frame(void)
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
 
-    render_page(current_tab());
+    render_page(tab_bar_current(bar));
     draw_border(tab_offset);
     draw_search_bar();
     render_setting();
@@ -73,7 +74,8 @@ static Uint32 animation_tick(Uint32 interval, void *)
         return true;
     if (status_notice_active())
         return true;
-    for (tab_t *tab = first_tab(); tab; tab = next_tab(tab))
+    tab_bar_t *bar = tab_bar_instance();
+    for (tab_t *tab = tab_bar_first(bar); tab; tab = tab_bar_next(bar, tab))
         if (tab->state == TAB_LOADING || tab->pictures)
             return true;
     return false;
@@ -137,16 +139,20 @@ int main(int argc, char *argv[static argc + 1])
        application_structure/application_structure.md. */
     wake_init();
 
+    tab_bar_t *bar = tab_bar_instance();
+
 #if DBJ_DEBUG_BUILD
     if (dbj_config.load_local_tests <= 0)
 #endif
     {
-        add_tab("Home", "");
-        if (dbj_config.home_url[0])
+        tab_ptr_result_t added = tab_bar_add(bar, "Home", "");
+        if (DBJ_RESULT_IS_ERR(added))
+            DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
+        else if (dbj_config.home_url[0])
         {
             char *homeCopy = DBJ_STRDUP(dbj_config.home_url);
             if (homeCopy)
-                navigate_tab(current_tab(), homeCopy);
+                navigate_tab(added.ok.my_value, homeCopy);
         }
     }
 
@@ -166,13 +172,18 @@ int main(int argc, char *argv[static argc + 1])
     for (int round = 0; round < dbj_config.load_local_tests; round++)
         for (int pageIndex = 0; pageIndex < localTestPageCount; pageIndex++)
         {
-            add_tab(localTestPages[pageIndex], "");
+            tab_ptr_result_t added = tab_bar_add(bar, localTestPages[pageIndex], "");
+            if (DBJ_RESULT_IS_ERR(added))
+            {
+                DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
+                continue;
+            }
 
             char url[64];
             snprintf(url, sizeof url, "file://pages/%s.html", localTestPages[pageIndex]);
             char *urlCopy = DBJ_STRDUP(url);
             if (urlCopy)
-                navigate_tab(current_tab(), urlCopy);
+                navigate_tab(added.ok.my_value, urlCopy);
         }
 #endif
 
@@ -209,7 +220,7 @@ int main(int argc, char *argv[static argc + 1])
 
         if (!running)
             break;
-        if (!current_tab())
+        if (!tab_bar_current(bar))
             running = false;
 
         draw_frame();

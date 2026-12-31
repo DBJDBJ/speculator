@@ -79,13 +79,14 @@ void go_forward_tab(tab_t *tab);
 void reload_tab(tab_t *tab);
 
 /* Releases everything tab owns (page, history, textures, in-flight load) --
-   called only by browser/app_t.c's tab_array_remove, which also marks
-   the array slot free; call close_tab() to close a tab, never this directly. */
+   called only by tab_array_remove (above), which also marks the array
+   slot free; call tab_bar_close() (browser/tabbar.h) to close a tab,
+   never this directly. */
 void tab_release(tab_t *tab);
 
 /* Builds tab's title/logo textures and src, and leaves it TAB_UNINITIALIZED
    with no page: update_tab_loads gives it one -- called only by
-   browser/app_t.c's add_tab_impl, right after it hands back a free slot.
+   tab_bar_add (browser/tabbar.h), right after it hands back a free slot.
    false on any failure (nothing left half-built needs freeing: on failure
    tab is still free of everything but what succeeded before the failing
    step, and the caller's tab_array_remove releases that). */

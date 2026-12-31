@@ -92,7 +92,8 @@ void draw_border(int tab_offset)
         filledCircleRGBA(renderer, menuRect.x + BORDER_ICON_H / 2, BORDER_HEIGHT / 2, BORDER_ICON_H / 2 + 5, 71, 71, 71, 255);
     SDL_RenderCopy(renderer, border_icons.t8, nullptr, &menuRect);
 
-    tab_t *temp = first_tab();
+    tab_bar_t *bar = tab_bar_instance();
+    tab_t *temp = tab_bar_first(bar);
     int x = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tab_offset;
 
     SDL_SetRenderDrawColor(renderer, 150, 8, 255, 255);
@@ -118,7 +119,7 @@ void draw_border(int tab_offset)
             tabW,
             BORDER_HEIGHT - 2.6 * BORDER_PADDING};
 
-        if (temp == current_tab())
+        if (temp == tab_bar_current(bar))
         {
             roundedBoxRGBA(renderer,
                            r.x,
@@ -175,7 +176,7 @@ void draw_border(int tab_offset)
         SDL_RenderCopy(renderer, border_icons.t5, nullptr, &buttonRect);
 
         x += tabW + 2 * BORDER_PADDING;
-        temp = next_tab(temp);
+        temp = tab_bar_next(bar, temp);
     }
 
     SDL_Rect buttons_rect = {

@@ -89,35 +89,44 @@ here instead.
     a type tag or an inheritance hierarchy. A struct may hold its own operations
     as function pointer members when each has a single implementation, assigned
     once and never reassigned. The struct stays fully visible: no separate
-    `..._api_t` table, no opaque type. Three structs are built this way, and
-    none of them carries a mutex: nothing in the browser layer is touched by
-    more than one thread at a time any more (the event-driven main loop owns
-    all of it; background threads only ever post a wake, see
-    `architecture/feasible/application/application_structure/application_structure.md`).
-    Dropping a mutex on the strength of "nothing reaches this from another
-    thread today" is still a claim about a multi-threaded program, so it is
-    checked, not just asserted in a comment: see `tab_bar_t` below.
+    `..._api_t` table, no opaque type. A function pointer still earns its place
+    only when more than one implementation could ever sit behind it; when there
+    is exactly one instance of a struct in the whole process, a plain function
+    taking that instance as an explicit `self` parameter does the same job
+    without an indirect call through a struct field that could be null — see
+    `tab_bar_t` below, corrected from an earlier, function-pointer draft once
+    that's what it turned out to be.
     - `app_t`, the one process-wide instance, reached through `app_instance()`:
-      zero-initialized static storage, nothing more — just page storage
+      zero-initialized storage (a function-local static, returned by address —
+      only a factory method, nothing more), holding just page storage
       (`page_array_t`, lazily allocated on first use). No tab function, and
       no `tab_bar_t`, is declared here at all. See
       `include/browser/app_t.h`/`src/browser/app_t.c`.
-    - `tab_bar_t`, the open-tab collection, which one is current, and every
-      tab operation (`add_tab()`, `current_tab()`, `first_tab()`, ... —
-      nowhere on `app_t`), reached through `tab_bar_instance()`, declared in
-      the same header the operations are. It needs no runtime setup, so its
-      storage is a function-local static inside `tab_bar_instance()` itself —
-      the same "only a factory method" shape `app_instance()` uses, just at
-      function scope: nothing to wire from `main()`, nothing to register.
-      Since there is exactly one `tab_bar_t`, none of its operations take a
-      `self` parameter — each reaches the instance itself.
-      `tab_bar_instance()` checks, in debug builds only, that it is still
-      being called from the thread that made its first call, and calls
-      `DBJ_FATAL_LOG` if not — a real tripwire, not only this paragraph; a
-      release build skips the check entirely, not just its consequence. See
-      `include/browser/tabbar.h`/`src/browser/tabbar.c`.
-    - `page_t`, one per loaded document, wired by `page_init()`. See
-      `include/browser/page.h`/`src/browser/page.c`.
+    - `tab_bar_t`, the open-tab collection, which one is current, and nothing
+      else — plain data, no function pointers. Every tab operation
+      (`tab_bar_add()`, `tab_bar_current()`, `tab_bar_first()`, ... — nowhere
+      on `app_t`) is a plain function taking the one `tab_bar_t *` as `self`,
+      which callers get from `tab_bar_instance()` once per function and pass
+      down. `tab_bar_instance()`'s own storage is a function-local static, the
+      same shape `app_instance()` uses one level down, needing nothing wired
+      from `main()`. No mutex: nothing in the browser layer is touched by more
+      than one thread at a time any more (the event-driven main loop owns all
+      of it; background threads only ever post a wake, see
+      `architecture/feasible/application/application_structure/application_structure.md`).
+      Dropping a mutex on the strength of "nothing reaches this from another
+      thread today" is still a claim about a multi-threaded program, so
+      `tab_bar_instance()` checks it, in debug builds only, against the thread
+      that made its first call, and calls `DBJ_FATAL_LOG` if it is ever
+      reached from another — a release build skips the check entirely, not
+      just its consequence. `tab_bar_add()` can fail (no free slot, or its
+      title/logo texture couldn't be built), so it returns a result instead of
+      silently doing nothing — see `include/browser/tabbar.h`/
+      `src/browser/tabbar.c`.
+    - `page_t`, one per loaded document, wired by `page_init()`. Its own
+      operations are still function pointer members, from before this
+      distinction was drawn — each still has exactly one implementation, so
+      the same question `tab_bar_t` answered applies here too, just not yet
+      asked. See `include/browser/page.h`/`src/browser/page.c`.
 
     Exception: the interface of a replaceable library, such as the cache. It
     hides what is behind it, so opaque types are allowed there. See

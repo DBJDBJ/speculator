@@ -93,18 +93,19 @@ static const char *last_synced_src = nullptr;
 
 void sync_address_bar_text(void)
 {
-    if (!current_tab())
+    tab_t *tab = tab_bar_current(tab_bar_instance());
+    if (!tab)
         return;
 
-    if (current_tab() == last_synced_tab && current_tab()->src == last_synced_src)
+    if (tab == last_synced_tab && tab->src == last_synced_src)
         return;
 
-    char *copy = DBJ_STRDUP(current_tab()->src ? current_tab()->src : "");
+    char *copy = DBJ_STRDUP(tab->src ? tab->src : "");
     if (!copy)
         return;
 
-    last_synced_tab = current_tab();
-    last_synced_src = current_tab()->src;
+    last_synced_tab = tab;
+    last_synced_src = tab->src;
 
     DBJ_FREE(search_bar.text);
     search_bar.text = copy;
@@ -133,7 +134,8 @@ static void wheel(SDL_Event event, int mouseY)
     }
     else if (mouseY > 2 * BORDER_HEIGHT)
     {
-        page_t *page = current_tab() ? page_of(current_tab()) : nullptr;
+        tab_t *tab = tab_bar_current(tab_bar_instance());
+        page_t *page = tab ? page_of(tab) : nullptr;
         if (!page)
             return;
 
@@ -266,6 +268,7 @@ static void close_context_menu(void);
 
 static void key_down(SDL_Event event, bool *running)
 {
+    tab_bar_t *bar = tab_bar_instance();
     SDL_KeyCode key = event.key.keysym.sym;
     if ((event.key.keysym.mod & KMOD_CTRL) &&
         (event.key.keysym.mod & KMOD_SHIFT) &&
@@ -370,13 +373,13 @@ static void key_down(SDL_Event event, bool *running)
             }
         }
 
-        if (key == SDLK_RETURN && search_bar.text && current_tab())
+        if (key == SDLK_RETURN && search_bar.text && tab_bar_current(bar))
         {
             char *url = selectedSuggestion >= 0 ? suggestion_text_at(selectedSuggestion) : nullptr;
             if (!url)
                 url = resolve_address_bar_input(search_bar.text);
             if (url)
-                navigate_tab(current_tab(), url);
+                navigate_tab(tab_bar_current(bar), url);
         }
 
         if ((event.key.keysym.mod & KMOD_CTRL) && key == SDLK_a)
@@ -415,91 +418,97 @@ static void key_down(SDL_Event event, bool *running)
     if ((event.key.keysym.mod & KMOD_CTRL) &&
         key == SDLK_t)
     {
-        add_tab("New Tab", "");
+        tab_ptr_result_t added = tab_bar_add(bar, "New Tab", "");
+        if (DBJ_RESULT_IS_ERR(added))
+            DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
     }
 
     if ((event.key.keysym.mod & KMOD_CTRL) &&
         key == SDLK_w)
     {
-        close_tab(current_tab());
-        if (!current_tab())
+        tab_bar_close(bar, tab_bar_current(bar));
+        if (!tab_bar_current(bar))
             *running = false;
     }
 
-    if (first_tab() && (event.key.keysym.mod & KMOD_CTRL) &&
+    if (tab_bar_first(bar) && (event.key.keysym.mod & KMOD_CTRL) &&
         key >= SDLK_1 && key < SDLK_9)
     {
         int tab = key - SDLK_1;
-        tab_t *node = first_tab();
+        tab_t *node = tab_bar_first(bar);
         int i = 0;
         for (; i < tab; i++)
         {
-            tab_t *advanced = next_tab(node);
+            tab_t *advanced = tab_bar_next(bar, node);
             if (!advanced)
                 break;
             node = advanced;
         }
-        set_current_tab(node);
+        tab_bar_set_current(bar, node);
     }
 
-    if (first_tab() && (event.key.keysym.mod & KMOD_CTRL) &&
+    if (tab_bar_first(bar) && (event.key.keysym.mod & KMOD_CTRL) &&
         key == SDLK_9)
     {
-        set_current_tab(last_tab());
+        tab_bar_set_current(bar, tab_bar_last(bar));
     }
 
-    if (first_tab() && (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
+    if (tab_bar_first(bar) && (event.key.keysym.mod & KMOD_CTRL) && (event.key.keysym.mod & KMOD_SHIFT) &&
         key == SDLK_TAB)
     {
-        tab_t *previous = prev_tab(current_tab());
-        set_current_tab(previous ? previous : last_tab());
+        tab_t *previous = tab_bar_prev(bar, tab_bar_current(bar));
+        tab_bar_set_current(bar, previous ? previous : tab_bar_last(bar));
     }
-    else if (first_tab() && (event.key.keysym.mod & KMOD_CTRL) &&
+    else if (tab_bar_first(bar) && (event.key.keysym.mod & KMOD_CTRL) &&
              key == SDLK_TAB)
     {
-        tab_t *advanced = next_tab(current_tab());
-        set_current_tab(advanced ? advanced : first_tab());
+        tab_t *advanced = tab_bar_next(bar, tab_bar_current(bar));
+        tab_bar_set_current(bar, advanced ? advanced : tab_bar_first(bar));
     }
 }
 
 static void open_github(void)
 {
-    if (!current_tab())
+    tab_t *tab = tab_bar_current(tab_bar_instance());
+    if (!tab)
         return;
     char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator");
     if (url)
-        navigate_tab(current_tab(), url);
+        navigate_tab(tab, url);
 }
 
 static void open_help(void)
 {
-    if (!current_tab())
+    tab_t *tab = tab_bar_current(tab_bar_instance());
+    if (!tab)
         return;
     char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator/blob/main/README.md");
     if (url)
-        navigate_tab(current_tab(), url);
+        navigate_tab(tab, url);
 }
 
 static void print_history(void)
 {
-    if (!current_tab())
+    tab_t *tab = tab_bar_current(tab_bar_instance());
+    if (!tab)
         return;
     DBJ_LOG("History for current tab:");
-    for (int k = 0; k < current_tab()->backCount; k++)
-        DBJ_LOG("  %s", current_tab()->backStack[k]);
-    DBJ_LOG("  %s (current)", current_tab()->src);
-    for (int k = current_tab()->forwardCount - 1; k >= 0; k--)
-        DBJ_LOG("  %s", current_tab()->forwardStack[k]);
+    for (int k = 0; k < tab->backCount; k++)
+        DBJ_LOG("  %s", tab->backStack[k]);
+    DBJ_LOG("  %s (current)", tab->src);
+    for (int k = tab->forwardCount - 1; k >= 0; k--)
+        DBJ_LOG("  %s", tab->forwardStack[k]);
 }
 
 static void copy_parsed_html(void)
 {
-    if (!current_tab() || current_tab()->state != TAB_READY)
+    tab_t *tab = tab_bar_current(tab_bar_instance());
+    if (!tab || tab->state != TAB_READY)
     {
         DBJ_WARN_LOG("Cannot copy parsed HTML: no page is ready");
         return;
     }
-    const page_t *page = page_of(current_tab()); /* non-nullptr: TAB_READY only once a page exists */
+    const page_t *page = page_of(tab); /* non-nullptr: TAB_READY only once a page exists */
     serialized_html_ptr_result htmlResult = page->serialize(page);
     if (DBJ_RESULT_IS_FATAL(htmlResult))
     {
@@ -645,12 +654,13 @@ static void open_page_context_menu(int x, int y)
 
     DBJ_FREE(context_menu_link_href);
     context_menu_link_href = nullptr;
-    const page_t *page = current_tab() ? page_of(current_tab()) : nullptr;
+    tab_t *tab = tab_bar_current(tab_bar_instance());
+    const page_t *page = tab ? page_of(tab) : nullptr;
     char *href = page ? href_attr_copy(page->hoveredLink) : nullptr;
     defer { DBJ_FREE(href); }
     if (href)
     {
-        ResolvedUrlPtrResult resolved = resolve_url(current_tab()->src, href);
+        ResolvedUrlPtrResult resolved = resolve_url(tab->src, href);
         if (DBJ_RESULT_IS_FATAL(resolved))
         {
             DBJ_FATAL_LOG("Out of memory: open_page_context_menu: resolve_url failed: %s", resolved.err.message);
@@ -702,13 +712,13 @@ static void activate_context_menu_row(int row)
         address_bar_select_all();
         break;
     case CTX_BACK:
-        go_back_tab(current_tab());
+        go_back_tab(tab_bar_current(tab_bar_instance()));
         break;
     case CTX_FORWARD:
-        go_forward_tab(current_tab());
+        go_forward_tab(tab_bar_current(tab_bar_instance()));
         break;
     case CTX_RELOAD:
-        reload_tab(current_tab());
+        reload_tab(tab_bar_current(tab_bar_instance()));
         break;
     case CTX_COPY_LINK:
         if (context_menu_link_href)
@@ -790,8 +800,12 @@ static void empty_cache(void)
     switch (row)
     {
     case 0:
-        add_tab("New Tab", "");
+    {
+        tab_ptr_result_t added = tab_bar_add(tab_bar_instance(), "New Tab", "");
+        if (DBJ_RESULT_IS_ERR(added))
+            DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
         break;
+    }
     case 1:
         print_history();
         break;
@@ -821,6 +835,7 @@ static void empty_cache(void)
 static void mouse_down(SDL_Event event, bool *running)
 {
     int x = event.motion.x, y = event.motion.y;
+    tab_bar_t *bar = tab_bar_instance();
 
     if (event.button.button == SDL_BUTTON_RIGHT)
     {
@@ -829,7 +844,7 @@ static void mouse_down(SDL_Event event, bool *running)
             x > addressRect.x && x < addressRect.x + addressRect.w &&
             y > addressRect.y && y < addressRect.y + addressRect.h)
             open_address_context_menu(x, y);
-        else if (current_tab() && y > 2 * BORDER_HEIGHT)
+        else if (tab_bar_current(bar) && y > 2 * BORDER_HEIGHT)
             open_page_context_menu(x, y);
         else
             close_context_menu();
@@ -853,16 +868,17 @@ static void mouse_down(SDL_Event event, bool *running)
     char *suggestion = suggestion_at(x, y);
     if (suggestion)
     {
-        bool taken = current_tab() != nullptr;
-        defer { if (!taken) DBJ_FREE(suggestion); }
-        if (taken)
-            navigate_tab(current_tab(), suggestion);
+        tab_t *tab = tab_bar_current(bar);
+        defer { if (!tab) DBJ_FREE(suggestion); }
+        if (tab)
+            navigate_tab(tab, suggestion);
         SHOW_SEARCH_SUGGESTION = false;
         selectedSuggestion = -1;
         return;
     }
 
-    const page_t *page = current_tab() ? page_of(current_tab()) : nullptr;
+    tab_t *tab = tab_bar_current(bar);
+    const page_t *page = tab ? page_of(tab) : nullptr;
     SDL_Rect scrollThumb;
     if (page && page->scrollbar_rect(page, &scrollThumb) &&
         x >= scrollThumb.x && x < scrollThumb.x + scrollThumb.w &&
@@ -907,25 +923,25 @@ static void mouse_down(SDL_Event event, bool *running)
 
         if (x > backRect.x && x < backRect.x + backRect.w && y > backRect.y && y < backRect.y + backRect.h)
         {
-            go_back_tab(current_tab());
+            go_back_tab(tab_bar_current(bar));
         }
         else if (x > forwardRect.x && x < forwardRect.x + forwardRect.w && y > forwardRect.y && y < forwardRect.y + forwardRect.h)
         {
-            go_forward_tab(current_tab());
+            go_forward_tab(tab_bar_current(bar));
         }
         else if (x > reloadRect.x && x < reloadRect.x + reloadRect.w && y > reloadRect.y && y < reloadRect.y + reloadRect.h)
         {
-            reload_tab(current_tab());
+            reload_tab(tab_bar_current(bar));
         }
-        else if (current_tab() && x > homeRect.x && x < homeRect.x + homeRect.w && y > homeRect.y && y < homeRect.y + homeRect.h)
+        else if (tab_bar_current(bar) && x > homeRect.x && x < homeRect.x + homeRect.w && y > homeRect.y && y < homeRect.y + homeRect.h)
         {
             char *url = DBJ_STRDUP(dbj_config.home_url[0] ? dbj_config.home_url : "file://pages/chapter.html");
             if (url)
-                navigate_tab(current_tab(), url);
+                navigate_tab(tab_bar_current(bar), url);
         }
-        else if (current_tab() && x > starRect.x && x < starRect.x + starRect.w && y > starRect.y && y < starRect.y + starRect.h)
+        else if (tab_bar_current(bar) && x > starRect.x && x < starRect.x + starRect.w && y > starRect.y && y < starRect.y + starRect.h)
         {
-            current_tab()->bookmarked = !current_tab()->bookmarked;
+            tab_bar_current(bar)->bookmarked = !tab_bar_current(bar)->bookmarked;
         }
     }
     else
@@ -952,10 +968,10 @@ static void mouse_down(SDL_Event event, bool *running)
     if (y < BORDER_HEIGHT + 50)
     {
         int tabX = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tab_offset;
-        tab_t *ptr = first_tab();
+        tab_t *ptr = tab_bar_first(bar);
         while (ptr != nullptr)
         {
-            tab_t *next = next_tab(ptr);
+            tab_t *next = tab_bar_next(bar, ptr);
             int tabW = tab_width(ptr);
 
             int closeCenterX = tabX + tabW - 2 * BORDER_PADDING - BORDER_ICON_H / 2;
@@ -964,11 +980,11 @@ static void mouse_down(SDL_Event event, bool *running)
 
             if (dx * dx + dy * dy <= (BORDER_ICON_H) * (BORDER_ICON_H))
             {
-                close_tab(ptr);
+                tab_bar_close(bar, ptr);
             }
             else if (x > tabX && x < tabX + tabW && y > BORDER_PADDING * 1.3 && y < BORDER_HEIGHT - BORDER_PADDING)
             {
-                set_current_tab(ptr);
+                tab_bar_set_current(bar, ptr);
             }
 
             tabX += tabW + 2 * BORDER_PADDING;
@@ -1004,7 +1020,8 @@ static void mouse_down(SDL_Event event, bool *running)
     if (y > 2 * BORDER_HEIGHT)
     {
         /* looked up again, not the one above: a click in the chrome may have switched tabs */
-        page_t *clicked = current_tab() ? page_of(current_tab()) : nullptr;
+        tab_t *tab = tab_bar_current(bar);
+        page_t *clicked = tab ? page_of(tab) : nullptr;
         if (clicked && clicked->hoveredLink)
         {
             char *href = href_attr_copy(clicked->hoveredLink);
@@ -1012,7 +1029,7 @@ static void mouse_down(SDL_Event event, bool *running)
             if (href)
             {
                 char *url = nullptr;
-                ResolvedUrlPtrResult resolved = resolve_url(current_tab()->src, href);
+                ResolvedUrlPtrResult resolved = resolve_url(tab->src, href);
                 if (DBJ_RESULT_IS_FATAL(resolved))
                 {
                     DBJ_FATAL_LOG("Out of memory: mouse_down: resolve_url failed: %s", resolved.err.message);
@@ -1026,7 +1043,7 @@ static void mouse_down(SDL_Event event, bool *running)
                 if (url)
                 {
                     DBJ_LOG("navigating to %s", url);
-                    navigate_tab(current_tab(), url);
+                    navigate_tab(tab, url);
                 }
             }
         }
@@ -1041,7 +1058,8 @@ static void mouse_motion(SDL_Event event)
     mouse_x = x;
     mouse_y = y;
 
-    page_t *page = current_tab() ? page_of(current_tab()) : nullptr;
+    tab_t *tab = tab_bar_current(tab_bar_instance());
+    page_t *page = tab ? page_of(tab) : nullptr;
     if (dragging_scrollbar && page)
     {
         SDL_Rect thumb;
@@ -1124,7 +1142,8 @@ static void mouse_motion(SDL_Event event)
     if (y < BORDER_HEIGHT + 50)
     {
         int tabX = MENU_BUTTON_WIDTH + 2 * BORDER_PADDING - tab_offset;
-        for (tab_t *ptr = first_tab(); ptr; ptr = next_tab(ptr))
+        tab_bar_t *bar = tab_bar_instance();
+        for (tab_t *ptr = tab_bar_first(bar); ptr; ptr = tab_bar_next(bar, ptr))
         {
             int tabW = tab_width(ptr);
             int closeCenterX = tabX + tabW - 2 * BORDER_PADDING - BORDER_ICON_H / 2;
