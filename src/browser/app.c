@@ -18,13 +18,7 @@
 #include <stdio.h>
 #include <string.h>
 
-char SPECULATOR_SEMVER_STR[semver_str_size];
-
-__attribute__((constructor))
-static void semver_constructor(void)
-{
-    snprintf(SPECULATOR_SEMVER_STR, sizeof SPECULATOR_SEMVER_STR, "%s", SPECULATOR_SEMVER_STR_LITERAL);
-}
+char SPECULATOR_SEMVER_STR[semver_str_size] = SPECULATOR_SEMVER_STR_LITERAL;
 
 static void draw_frame(void)
 {
