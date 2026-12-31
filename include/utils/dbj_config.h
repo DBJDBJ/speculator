@@ -104,7 +104,7 @@ extern char SPECULATOR_SEMVER_STR[semver_str_size];
 
 /* Not read from speculator.ini: a build-time constant, same reasoning
    as SPECULATOR_SEMVER_STR. */
-constexpr char SPECULATOR_COPYRIGHT[] = "dbj@dbj.org";
+constexpr char SPECULATOR_COPYRIGHT[] = "dbj at dbj dot org";
 
 /* The most tabs the browser ever holds open at once -- an item count, not
    a memory budget (see architecture/feasible/application/application_structure/

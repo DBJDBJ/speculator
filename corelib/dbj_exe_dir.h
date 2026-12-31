@@ -36,7 +36,7 @@ static inline void dbj_exe_dir(char out[static DBJ_EXE_PATH_BUFFER_SIZE])
    executable's own path can't be resolved, out holds just filename,
    so callers still get something usable relative to the process's
    cwd rather than a crash. */
-static inline void dbj_exe_relative_path(const char *filename,
+static inline void dbj_exe_relative_path(const char filename[static 2],
                                           char out[static DBJ_EXE_PATH_BUFFER_SIZE])
 {
     char dir[DBJ_EXE_PATH_BUFFER_SIZE];
