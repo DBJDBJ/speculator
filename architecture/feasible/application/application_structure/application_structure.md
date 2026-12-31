@@ -1,5 +1,5 @@
 ---
-version: 0.3
+version: 0.4
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -65,7 +65,7 @@ A wake, whichever of the three it is, lands on the one queue. The loop sleeps un
 
 Layout runs again only when a wake actually changed what is shown — new content, a resize, a hover moving onto or off a link, a picture taking its place. A wake that changes nothing, such as an animation tick or a stale signal, repaints at most, without laying out again. What used to make layout wasteful was never the layout step itself skipping nothing — a page already declines to lay out again when its size has not changed, and a picture or a font already only triggers it when one has actually arrived — it was being asked sixty times a second regardless. Waking only on a real reason is what makes that already-careful gating pay off.
 
-A small working model of this shape — sleep, drain, redraw once if something is dirty, a timer that posts its own wake — lives at [event_driven_app_poc/](event_driven_app_poc), independent of Speculator's own code and built first to settle the shape before it went into `src/main.c` itself. Its own `main.c` is nothing but an entry point; the application itself, `app_t`, lives on `main()`'s stack, not as a global, and is reached through one function, `app_run()` — the shape this document's own `app_t`/`tab_bar_t` are moving toward.
+A small working model of this shape — sleep, drain, redraw once if something is dirty, a timer that posts its own wake — lives at [event_driven_app_poc/](event_driven_app_poc), independent of Speculator's own code and built first to settle the shape before it went into `src/main.c` itself. Its own `main.c` is nothing but an entry point, reached through one function, `app_run()` — the shape `src/main.c` itself now takes too: setup, the event-driven loop, and the matching teardown (`app_leave()`) all live in [`src/browser/app.c`](../../../../src/browser/app.c), named and in one place, not inline in `main()`. Unlike the model's own `app_t`, which lives on `main()`'s stack, this document's own `app_t`/`tab_bar_t` are self-contained singletons instead (`app_instance()`/`tab_bar_instance()`, each a function-local static) — see CLAUDE.md's "Function pointers are not OOP" for why, and `include/browser/app.h`/`include/browser/app_t.h`/`include/browser/tabbar.h` for the shape itself.
 
 ## Why fixed places, not a linked list
 
@@ -92,8 +92,9 @@ A person opens a handful of tabs, not thousands, so a limit is acceptable and sk
 3. A tab gets its page when its load starts, not when it is opened. Loads are started in one step per wake of the main loop, before drawing. An abandoned load keeps its page place until its background work stops, so close to the limit pages can run out before tabs do; a tab then waits for a place instead of failing. Done.
 4. The main loop is event-driven, not a fixed redraw rate. Done; DBJ's own live test of it is still pending.
 5. The tab collection, and every tab operation, carved out of the application into its own `tab_bar_t`, reached its own way, not through the application. Done.
-6. Bring the browser's other global state (window, search bar, menu) into the application, the same way — each piece its own concern, reached its own way, not bundled together. Next, piece by piece, as each is named.
-7. Separate parsing a document from laying it out. Its own later AADR.
+6. `main()` reduced to its own entry point: setup, the event-driven loop, and a named teardown (`app_leave()`) all moved into `app_run()`, in one place instead of inline in `main()`. Done.
+7. Bring the browser's other global state (window, search bar, menu) into the application, the same way — each piece its own concern, reached its own way, not bundled together. Next, piece by piece, as each is named.
+8. Separate parsing a document from laying it out. Its own later AADR.
 
 ## Consequences
 
