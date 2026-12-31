@@ -1,4 +1,5 @@
 #include "browser/tabs.h"
+#include "browser/tabbar.h"
 #include "browser/app_t.h"
 #include "browser/page.h"
 #include "renderer/renderer.h"

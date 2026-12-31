@@ -2,6 +2,7 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 #include "browser/tabs.h"
+#include "browser/tabbar.h"
 #include "browser/app_t.h"
 #include "browser/page.h"
 #include "browser/address_resolve.h"

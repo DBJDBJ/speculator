@@ -56,7 +56,8 @@ bool init_renderer(void)
     SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "0"); // allow native backing pixels
     SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
 
-    SDL_Init(SDL_INIT_VIDEO);
+    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER); /* TIMER: the event-driven loop's own
+        animation ticks, architecture/feasible/application/application_structure/application_structure.md */
     IMG_Init(IMG_INIT_PNG);
     dbj_ttf_lock();
     TTF_Init();

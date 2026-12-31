@@ -2,6 +2,8 @@
 #include "browser/events.h"
 #include "browser/tabs.h"
 #include "browser/app_t.h"
+#include "browser/tabbar.h"
+#include "browser/wake.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "utils/dbj_browser_log.h"
@@ -47,7 +49,46 @@ static void draw_frame(void)
 
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_RenderPresent(renderer);
-    SDL_Delay(16);
+}
+
+/* The two animations already in the renderer -- a blinking address-bar text
+   cursor, a bouncing mark on a loading tab -- run on their own clock instead
+   of because something changed, so the event-driven loop (below) cannot just
+   sleep through them. This timer exists only while one of those is true, and
+   is torn down the moment neither is: architecture/feasible/application/
+   application_structure/application_structure.md. */
+constexpr Uint32 animationTickMs = 50;
+
+static SDL_TimerID animationTimer = 0;
+
+static Uint32 animation_tick(Uint32 interval, void *)
+{
+    wake_post();
+    return interval;
+}
+
+[[nodiscard]] static bool anything_animating(void)
+{
+    if (search_bar.r1 && !search_bar.selected)
+        return true;
+    if (status_notice_active())
+        return true;
+    for (tab_t *tab = first_tab(); tab; tab = next_tab(tab))
+        if (tab->state == TAB_LOADING || tab->pictures)
+            return true;
+    return false;
+}
+
+static void sync_animation_timer(void)
+{
+    bool animating = anything_animating();
+    if (animating && !animationTimer)
+        animationTimer = SDL_AddTimer(animationTickMs, animation_tick, nullptr);
+    else if (!animating && animationTimer)
+    {
+        SDL_RemoveTimer(animationTimer);
+        animationTimer = 0;
+    }
 }
 
 int main(int argc, char *argv[static argc + 1])
@@ -91,6 +132,11 @@ int main(int argc, char *argv[static argc + 1])
     network_init(dbj_config.cache_folders_max_size_megabytes);
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
 
+    /* Before any tab exists, so every background thread it ever starts has
+       somewhere to post its wake -- architecture/feasible/application/
+       application_structure/application_structure.md. */
+    wake_init();
+
 #if DBJ_DEBUG_BUILD
     if (dbj_config.load_local_tests <= 0)
 #endif
@@ -132,9 +178,25 @@ int main(int argc, char *argv[static argc + 1])
 
     bool running = true;
     SDL_Event event;
+
+    /* update_tab_loads() (inside draw_frame) is what starts the very first
+       load -- Home, or load_local_tests' tabs -- so draw once before ever
+       waiting, instead of sleeping forever with nothing yet to wake us. */
+    draw_frame();
+    sync_animation_timer();
+
     while (running)
     {
-        while (SDL_PollEvent(&event))
+        if (!SDL_WaitEvent(&event))
+        {
+            DBJ_FATAL_LOG("main: SDL_WaitEvent failed: %s", SDL_GetError());
+            break;
+        }
+
+        /* Drain whatever else is already queued before drawing, so a burst
+           of several wakes -- input, a background thread's progress, the
+           animation timer -- costs one redraw, not one each. */
+        do
         {
             if (event.type == SDL_QUIT ||
                 (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_CLOSE))
@@ -143,14 +205,19 @@ int main(int argc, char *argv[static argc + 1])
                 break;
             }
             handle_event(event, &running);
-        }
+        } while (running && SDL_PollEvent(&event));
 
         if (!running)
             break;
         if (!current_tab())
             running = false;
+
         draw_frame();
+        sync_animation_timer();
     }
+
+    if (animationTimer)
+        SDL_RemoveTimer(animationTimer);
 
     SDL_HideWindow(window);
     clear_tabs();

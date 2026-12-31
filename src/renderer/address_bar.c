@@ -2,7 +2,7 @@
 #include "renderer/chrome.h"
 #include "renderer/suggestions.h"
 #include "browser/tabs.h"
-#include "browser/app_t.h"
+#include "browser/tabbar.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>

@@ -2,6 +2,7 @@
 #include "css/parser.h"
 #include "html/dom_node.h"
 #include "browser/app_t.h"
+#include "browser/wake.h"
 #include "network/network.h"
 #include "utils/dbj_browser_log.h"
 #include "utils/dbj_config.h"
@@ -53,6 +54,7 @@ static void picture_arrived(void *context, int index, binary_fetch fetched)
     int arrived = atomic_load(&load->arrived);
     load->order[arrived] = index;
     atomic_store(&load->arrived, arrived + 1);
+    wake_post(); /* the main loop may be asleep in SDL_WaitEvent -- wake it to notice */
 }
 
 /* When cancelled the rest still arrives, empty, which tells that the thread is done. */

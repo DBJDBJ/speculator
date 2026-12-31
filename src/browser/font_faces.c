@@ -3,6 +3,7 @@
 #include "html/dom_node.h"
 #include "html/parser.h"
 #include "browser/app_t.h"
+#include "browser/wake.h"
 #include "network/network.h"
 #include "utils/dbj_browser_log.h"
 #include "utils/dbj_config.h"
@@ -167,6 +168,7 @@ static int load_font_faces(void *arg)
             fetch->size = fetched.size;
         }
         atomic_store(&load->arrived, index + 1);
+        wake_post(); /* the main loop may be asleep in SDL_WaitEvent -- wake it to notice */
     }
     return 0;
 }

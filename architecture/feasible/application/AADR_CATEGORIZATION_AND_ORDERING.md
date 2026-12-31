@@ -35,8 +35,8 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 
 | | Issue | Status | State |
 |---|---|---|---|
-| 2.1 | Event-driven loop instead of 60 redraws a second | <b class="dbj_tbd"></b> | direction agreed, no AADR yet |
-| 2.2 | Layout runs while drawing | <b class="dbj_tbd"></b> | do it as part of 2.1 |
+| 2.1 | Event-driven loop instead of 60 redraws a second | <b class="dbj_doing"></b> | built, awaiting a live test<br>[Application structure, AADR](application_structure/application_structure.md#the-main-loop) |
+| 2.2 | Layout runs while drawing | <b class="dbj_doing"></b> | folded into 2.1's AADR<br>[Application structure, AADR](application_structure/application_structure.md#the-main-loop) |
 | 2.3 | Layout rethink | <b class="dbj_tbd"></b> | AADR open, no fix decided<br>[Layout rethink](../logic/layout-rethink/layout_rethink.md)<br>[Layout behavior](layout_behavior/layout_behavior.md) |
 
 ## **3. Low: useful, can wait**

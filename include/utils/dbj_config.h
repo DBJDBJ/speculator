@@ -109,7 +109,7 @@ constexpr char SPECULATOR_COPYRIGHT[] = "dbj@dbj.org";
 /* The most tabs the browser ever holds open at once -- an item count, not
    a memory budget (see architecture/feasible/application/application_structure/
    application_structure.md), not a per-run setting, so it lives here, not
-   in speculator.ini. add_tab() enforces it against app_t's tab count.
+   in speculator.ini. add_tab() enforces it against tab_bar_t's tab count.
 
    Debug builds get 512, chosen specifically to sit above load_local_tests's
    own worst case (up to 64 rounds * 5 pages = 320 tabs, see

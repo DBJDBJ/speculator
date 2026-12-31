@@ -1,8 +1,10 @@
 #include "browser/tabs.h"
+#include "browser/tabbar.h"
 #include "browser/app_t.h"
 #include "browser/page.h"
 #include "browser/font_faces.h"
 #include "browser/pictures.h"
+#include "browser/wake.h"
 #include "html/parser.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
@@ -347,6 +349,7 @@ static int load_tab(void *arg)
     page_t *page = &app_instance()->pages.items[load->pageIndex];
     page->create_dom(source, page, load->src, load->reason, &load->cancelled);
     atomic_store(&load->finished, 1);
+    wake_post(); /* the main loop may be asleep in SDL_WaitEvent -- wake it to notice */
     return 0;
 }
 
@@ -415,8 +418,7 @@ int tab_width(const tab_t *tab)
 
 void clear_tabs(void)
 {
-    while (first_tab())
-        close_tab(first_tab());
+    tab_bar_instance()->release(); /* closes every tab, frees tabs.items -- browser/tabbar.h */
     collect_cancelled_loads(1);
     collect_cancelled_pictures(true);
     collect_cancelled_font_faces(true);

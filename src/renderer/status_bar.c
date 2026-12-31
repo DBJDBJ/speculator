@@ -42,6 +42,11 @@ void show_status_notice(const char *message, bool isWarning)
     noticeTicks = SDL_GetTicks();
 }
 
+bool status_notice_active(void)
+{
+    return notice[0] && SDL_GetTicks() - noticeTicks <= noticeMs;
+}
+
 static void draw_status_bar_text(const char *text, SDL_Color fg, SDL_Rect clip)
 {
     if (!text[0])
@@ -105,7 +110,7 @@ void draw_status_bar(void)
 
     char copyrightMessage[160];
     snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s", SPECULATOR_COPYRIGHT);
-    if (notice[0] && SDL_GetTicks() - noticeTicks > noticeMs)
+    if (notice[0] && !status_notice_active())
         notice[0] = '\0';
     const char *message = statusMessage[0] ? statusMessage : notice[0] ? notice : copyrightMessage;
     bool isWarning = statusMessage[0] ? statusMessageIsWarning : notice[0] && noticeIsWarning;

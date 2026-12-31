@@ -67,9 +67,11 @@ extern tab_t *hovered_close_tab;
 extern int tab_offset;
 
 void clear_tabs(void);
-/* Once per frame, before drawing: the only place that moves loads along. Takes
-   in what finished, takes back what was cancelled, then starts every tab still
-   TAB_UNINITIALIZED. Drawing never starts a load. */
+/* Once per wake of the main loop, before drawing: the only place that moves
+   loads along -- architecture/feasible/application/application_structure/
+   application_structure.md. Takes in what finished, takes back what was
+   cancelled, then starts every tab still TAB_UNINITIALIZED. Drawing never
+   starts a load. */
 void update_tab_loads(void);
 void navigate_tab(tab_t *tab, char *url);
 void go_back_tab(tab_t *tab);
