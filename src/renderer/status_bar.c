@@ -52,6 +52,8 @@ static void draw_status_bar_text(const char *text, SDL_Color fg, SDL_Rect clip)
     if (!text[0])
         return;
 
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     dbj_ttf_lock();
     SDL_Surface *surface = TTF_RenderUTF8_Blended(chrome_font_regular, text, fg);
     dbj_ttf_unlock();
@@ -78,6 +80,8 @@ void draw_status_bar(void)
 {
     if (!dbj_config.show_statusbar || !chrome_font_regular)
         return;
+
+    SDL_Renderer *renderer = renderer_instance()->renderer;
 
     dbj_ttf_lock();
     int lineHeight = TTF_FontHeight(chrome_font_regular);

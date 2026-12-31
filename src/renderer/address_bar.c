@@ -175,6 +175,7 @@ int address_cursor_from_x(char *text, int clickX)
 
 void draw_search_bar()
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
 
     if (!search_icons.t1)
         init_image_elms(&search_icons);
@@ -295,6 +296,8 @@ void draw_search_bar()
 
 static void render_search_suggestion(void)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     const char *filtered[maxSuggestions];
     SDL_Rect suggestionRect;
     int suggestionHeight;

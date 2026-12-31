@@ -3,6 +3,7 @@
     The DBJ_ macros and both allocator implementations are in dbj_alloc.h.
 */
 #include <dbj_alloc.h>
+#include <dbj_simple_log.h>
 
 #include <pthread.h>
 #include <stdlib.h>
@@ -56,6 +57,13 @@ void dbj_alloc_init(bool use_arena, size_t bytes)
 
 void dbj_alloc_shutdown(void)
 {
+    size_t capacityBytes = dbj_alloc_capacity_bytes();
+    size_t peakUsedBytes = dbj_alloc_peak_used_bytes();
+    double peakUsedPercent = capacityBytes ? (100.0 * (double)peakUsedBytes / (double)capacityBytes) : 0.0;
+    DBJ_SIMPLE_LOG("%s heap usage: peak %zu of %zu bytes (%.1f%%) -- raise %s in speculator.ini if this is close to 100%%",
+                   dbj_alloc_name(), peakUsedBytes, capacityBytes, peakUsedPercent,
+                   g_dbj_alloc_use_arena ? "speculator_arena" : "speculator_memory");
+
     if (g_dbj_alloc_tlsf)
         tlsf_destroy(g_dbj_alloc_tlsf);
     g_dbj_alloc_tlsf      = nullptr;

@@ -60,6 +60,8 @@ static void push_address_undo(void)
 
 static void update_address_texture(void)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     if (search_bar.text[0] == '\0')
     {
         SDL_DestroyTexture(search_bar.t2);
@@ -586,6 +588,8 @@ static void close_context_menu(void)
 
 static void rebuild_context_menu_textures(void)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     for (int row = 0; row < MAX_CONTEXT_MENU_ITEMS; row++)
     {
         SDL_DestroyTexture(context_menu_textures[row]);
@@ -734,6 +738,8 @@ void draw_context_menu(void)
 {
     if (context_menu_kind == CONTEXT_MENU_NONE)
         return;
+
+    SDL_Renderer *renderer = renderer_instance()->renderer;
 
     SDL_Rect menu = context_menu_rect();
 

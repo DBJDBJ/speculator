@@ -35,6 +35,7 @@
 
 static void set_color(SDL_Color color, double opacity)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
     SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, (Uint8)lround(color.a * opacity));
 }
 
@@ -72,6 +73,7 @@ static void hover_links(const line_node *line, page_t *page)
    is as solid as the part of it that is covered, which keeps the slanted sides smooth. */
 static void render_marker(const positioned_word *item, const page_t *page)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
     constexpr int steps = 4; /* each pixel is looked at in 4 x 4 places */
     bool open = is_open(item->node->tag->parent);
     SDL_Color color = item->node->tag->style.color;
@@ -114,6 +116,8 @@ static void render_marker(const positioned_word *item, const page_t *page)
 /* One stroke below all the words of the same element, and below the spaces between them. */
 static void render_underlines(const line_node *line, const page_t *page)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     /* From the font files, as parts of the font size. FONT_DEFAULT, FONT_SYSTEM and
        FONT_FACE borrow Noto Sans' own numbers as a placeholder, same reasoning as
        text_extent() in html/inline_layout.c. */
@@ -147,6 +151,8 @@ static void render_underlines(const line_node *line, const page_t *page)
 
 static void render_inline_lines(const layout_node *node, page_t *page)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     for (const line_node *line = node->lines; line; line = line->next)
     {
         hover_links(line, page);
@@ -209,6 +215,8 @@ bool vertical_scrollbar_rect(const page_t *page, SDL_Rect *thumbOut)
 
 void draw_vertical_scrollbar(const page_t *page)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     SDL_Rect thumb;
     if (!page->scrollbar_rect(page, &thumb))
         return;
@@ -228,6 +236,8 @@ void draw_vertical_scrollbar(const page_t *page)
    attributes without quotes, which HTML allows, get them. nullptr when it cannot be drawn. */
 [[nodiscard]] static SDL_Texture *draw_svg(const dom_node *tag, int width, int height)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     static const char word[] = "currentColor";
     constexpr size_t wordLength = sizeof(word) - 1;
 
@@ -286,6 +296,8 @@ void draw_vertical_scrollbar(const page_t *page)
    something is first painted: they need the renderer, which only the main thread uses. */
 static void render_picture(const layout_node *node, SDL_Rect r)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     html_element *html = &node->tag->element.html;
     bool isSvg = html->enum_ == HTML_ELEMENT_SVG;
     if (!dbj_config.render_images || (!isSvg && html->enum_ != HTML_ELEMENT_IMG))
@@ -323,6 +335,8 @@ static void render_picture(const layout_node *node, SDL_Rect r)
 /* All four sides are drawn solid. They do not overlap, since a colour may be see-through. */
 static void render_borders(const dom_node *tag, SDL_Rect r, double opacity)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     int top = (int)border_px(tag, SIDE_TOP), bottom = (int)border_px(tag, SIDE_BOTTOM);
     int left = (int)border_px(tag, SIDE_LEFT), right = (int)border_px(tag, SIDE_RIGHT);
     const SDL_Rect sides[boxSides] = {
@@ -343,6 +357,7 @@ static void render_borders(const dom_node *tag, SDL_Rect r, double opacity)
 
 static void render_box(const layout_node *node, SDL_Rect r)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
     double opacity = opacity_of(node->tag);
 
     set_color(node->tag->style.background, opacity);
@@ -366,6 +381,8 @@ static void render_box(const layout_node *node, SDL_Rect r)
 
 void render_page_background(const page_t *page)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     const dom_node *html = page->DOM;
     if (html && html->element.html.enum_ != HTML_ELEMENT_HTML)
         html = child_of_kind(html, HTML_ELEMENT_HTML);

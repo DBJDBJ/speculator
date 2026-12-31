@@ -35,6 +35,8 @@ static void draw_loading_indicator(SDL_Rect area)
     static SDL_Texture *glyph = nullptr;
     static int glyphW = 0, glyphH = 0;
 
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     if (!glyph)
     {
         dbj_ttf_lock();
@@ -68,6 +70,7 @@ static void draw_loading_indicator(SDL_Rect area)
 
 void draw_border(int tab_offset)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
 
     if (border_icons.t1 == 0)
     {

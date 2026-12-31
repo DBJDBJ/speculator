@@ -38,6 +38,8 @@ static void draw_frame(void)
 
     sync_address_bar_text();
 
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
 
@@ -95,23 +97,17 @@ static void sync_animation_timer(void)
 
 /* The one place the application is left, whatever caused it (the loop
    below breaking, for any reason) -- SDL/network/tab teardown, then the
-   final heap-usage log, always in this order, always exactly once. */
+   heap shutdown (which logs its own peak-usage line), always in this
+   order, always exactly once. */
 static void app_leave(void)
 {
     if (animationTimer)
         SDL_RemoveTimer(animationTimer);
 
-    SDL_HideWindow(window);
+    SDL_HideWindow(renderer_instance()->window);
     clear_tabs();
     network_shutdown();
     shutdown_renderer();
-
-    size_t capacityBytes = dbj_alloc_capacity_bytes();
-    size_t peakUsedBytes = dbj_alloc_peak_used_bytes();
-    double peakUsedPercent = capacityBytes ? (100.0 * (double)peakUsedBytes / (double)capacityBytes) : 0.0;
-    DBJ_LOG("%s heap usage: peak %zu of %zu bytes (%.1f%%) -- raise %s in speculator.ini if this is close to 100%%",
-            dbj_alloc_name(), peakUsedBytes, capacityBytes, peakUsedPercent,
-            dbj_config.speculator_arena_megabytes > 0 ? "speculator_arena" : "speculator_memory");
 
     dbj_alloc_shutdown();
 }

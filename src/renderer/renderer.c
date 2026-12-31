@@ -2,13 +2,28 @@
 #include "renderer/chrome.h"
 #include "browser/events.h"
 #include "css/system_fonts.h"
+#include "utils/dbj_browser_log.h"
 
 #include <dbj_alloc.h>
 
 #include <pthread.h>
 
-SDL_Window *window = nullptr;
-SDL_Renderer *renderer = nullptr;
+renderer_t *renderer_instance(void)
+{
+#if DBJ_DEBUG_BUILD
+    static pthread_t mainThread;
+    static bool mainThreadSet = false;
+    if (!mainThreadSet)
+    {
+        mainThread = pthread_self();
+        mainThreadSet = true;
+    }
+    else if (!pthread_equal(pthread_self(), mainThread))
+        DBJ_FATAL_LOG("%s: wrong thread", __func__);
+#endif
+    static renderer_t instance;
+    return &instance;
+}
 
 static pthread_mutex_t g_ttf_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -44,6 +59,7 @@ const SDL_Color ACCENT_COLOR = {88, 90, 96, 255};
 
 void update_window_size(void)
 {
+    SDL_Window *window = renderer_instance()->window;
     int width, height;
     SDL_GetWindowSize(window, &width, &height);
     WINDOW_W = width;
@@ -52,6 +68,7 @@ void update_window_size(void)
 
 bool init_renderer(void)
 {
+    renderer_t *display = renderer_instance();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "2");   // best filtering for scaled textures
     SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "0"); // allow native backing pixels
     SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
@@ -78,8 +95,11 @@ bool init_renderer(void)
         }
     }
 
-    window = SDL_CreateWindow("Speculator", SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), WINDOW_W, WINDOW_H, SDL_WINDOW_RESIZABLE);
-    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
+    display->window = SDL_CreateWindow("Speculator", SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), SDL_WINDOWPOS_CENTERED_DISPLAY(displayIndex), WINDOW_W, WINDOW_H, SDL_WINDOW_RESIZABLE);
+    display->renderer = SDL_CreateRenderer(display->window, -1, SDL_RENDERER_ACCELERATED);
+
+    SDL_Window *window = display->window;
+    SDL_Renderer *renderer = display->renderer;
 
     if (!window || !renderer)
         return false;
@@ -122,6 +142,8 @@ bool init_renderer(void)
 
 void shutdown_renderer(void)
 {
+    renderer_t *display = renderer_instance();
+
     DBJ_FREE(search_bar.text);
     dbj_ttf_lock();
     if (chrome_font_regular)
@@ -130,8 +152,10 @@ void shutdown_renderer(void)
         TTF_CloseFont(chrome_font_bold);
     dbj_ttf_unlock();
 
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
+    SDL_DestroyRenderer(display->renderer);
+    SDL_DestroyWindow(display->window);
+    display->renderer = nullptr;
+    display->window = nullptr;
     dbj_ttf_lock();
     TTF_Quit();
     dbj_ttf_unlock();
@@ -141,6 +165,8 @@ void shutdown_renderer(void)
 
 static void init_element_textures(image_elms *elements, TTF_Font *font, SDL_Color fg)
 {
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     struct
     {
         const char *source;

@@ -232,7 +232,7 @@ void tab_release(tab_t *tab)
 [[nodiscard]] static SDL_Texture *load_tab_texture(SDL_Surface *surface)
 {
     defer { SDL_FreeSurface(surface); }
-    return SDL_CreateTextureFromSurface(renderer, surface);
+    return SDL_CreateTextureFromSurface(renderer_instance()->renderer, surface);
 }
 
 bool fill_new_tab(tab_t *tab, const char *title, const char *logoSrc)

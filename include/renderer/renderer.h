@@ -62,8 +62,27 @@ typedef struct{
 typedef struct tab_t tab_t;
 typedef struct page_t page_t;
 
-extern SDL_Window* window;
-extern SDL_Renderer* renderer;
+/* The SDL window and the renderer drawn into it -- together, since one
+   cannot exist without the other (SDL_CreateRenderer takes the window).
+   Touched by the main thread only: no SDL_RenderXxx/SDL_CreateWindow/...
+   call is thread-safe, and nothing here is reached from a background
+   thread -- a page load only ever builds the DOM/layout (src/browser/
+   tabs.c's load_tab), never renders. renderer_instance() checks this on
+   every call, in debug builds only, against the thread that made the
+   first call -- the same discipline tab_bar_instance() (browser/
+   tabbar.h) uses, for the same reason: a global reachable from anywhere
+   is still worth a real guard, not just a comment, even where nothing
+   reaches it from another thread today. Both fields are null until
+   init_renderer() has run. */
+typedef struct renderer_t
+{
+    SDL_Window *window;
+    SDL_Renderer *renderer;
+} renderer_t;
+
+/* The one renderer_t in the process -- see this header's own doc
+   comment, just above the struct, for why it is guarded the way it is. */
+[[nodiscard]] renderer_t *renderer_instance(void);
 
 extern _Atomic int WINDOW_W;
 extern _Atomic int WINDOW_H;

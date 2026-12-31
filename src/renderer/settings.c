@@ -72,6 +72,8 @@ void render_setting(void)
     if (!SHOW_SETTINGS_MENU)
         return;
 
+    SDL_Renderer *renderer = renderer_instance()->renderer;
+
     if (!settingsIcons.t1)
         init_image_elms(&settingsIcons);
     if (!settingsText.t1)
