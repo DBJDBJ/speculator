@@ -1,6 +1,6 @@
 #pragma once
 
-#include "cache/cache.h"
+#include <cache.h>
 
 #include <stdatomic.h>
 #include <dbj_result.h>

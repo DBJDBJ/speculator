@@ -2,7 +2,7 @@ CC = gcc-15
 # -std=c23 is strict ISO C, which hides glibc's POSIX/BSD extensions
 # (strncasecmp, strdup, ...) used throughout src/ -- restore them here,
 # once, rather than in every .c file that happens to need one.
-CPPFLAGS += -Iinclude -Icorelib -Icorelib/mem -D_DEFAULT_SOURCE
+CPPFLAGS += -Iinclude -Icorelib -Icorelib/mem -Icachelib -D_DEFAULT_SOURCE
 
 # BUILD selects the compile mode: debug (default -- -O0, assert() and
 # the NDEBUG-guarded checks in src/ stay live) or release (-O2, NDEBUG
@@ -42,7 +42,7 @@ OBJS := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRCS))
 OBJS += $(OBJ_DIR)/corelib/mem/dbj_alloc.o $(OBJ_DIR)/corelib/third_party/tlsf/tlsf.o
 DEPS := $(OBJS:.o=.d)
 
-# The cache: a static library behind include/cache/cache.h, replaceable by
+# The cache: a static library behind cachelib/cache.h, replaceable by
 # another one with the same functions --
 # architecture/feasible/application/cache_storage/cache_storage.md.
 CACHE_LIB := $(OBJ_DIR)/libspeculator_cache.a

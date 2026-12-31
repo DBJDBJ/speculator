@@ -1,7 +1,7 @@
-/* include/cache/cache.h on top of http_cache: an SQLite index, and one file on
+/* cachelib/cache.h on top of http_cache: an SQLite index, and one file on
    disk for the contents of each copy. The rules on how long a copy is good are
    here; http_cache only stores what it is told. */
-#include "cache/cache.h"
+#include <cache.h>
 #include "http_cache.h"
 
 #include <dbj_defer.h>

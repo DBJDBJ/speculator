@@ -1,6 +1,6 @@
-/* Tests for any library that implements include/cache/cache.h. Knows nothing
+/* Tests for any library that implements cachelib/cache.h. Knows nothing
    of what is behind it. Usage: test_cache <folder that does not exist yet> */
-#include "cache/cache.h"
+#include <cache.h>
 
 #include <dirent.h>
 #include <pthread.h>
