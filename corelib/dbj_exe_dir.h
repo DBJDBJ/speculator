@@ -14,13 +14,7 @@
 
 #include <stdio.h>
 #include <string.h>
-
-#if defined(_WIN32)
-#include <windows.h>
-#include <direct.h>
-#else
 #include <unistd.h>
-#endif
 
 enum { DBJ_EXE_PATH_BUFFER_SIZE = 4096 };
 
@@ -28,20 +22,10 @@ enum { DBJ_EXE_PATH_BUFFER_SIZE = 4096 };
    separator; empty string if it can't be resolved. */
 static inline void dbj_exe_dir(char out[static DBJ_EXE_PATH_BUFFER_SIZE])
 {
-#if defined(_WIN32)
-    DWORD length = GetModuleFileNameA(nullptr, out, DBJ_EXE_PATH_BUFFER_SIZE);
-    out[length < DBJ_EXE_PATH_BUFFER_SIZE ? length : DBJ_EXE_PATH_BUFFER_SIZE - 1] = '\0';
-#else
     ssize_t length = readlink("/proc/self/exe", out, DBJ_EXE_PATH_BUFFER_SIZE - 1);
     out[length > 0 ? length : 0] = '\0';
-#endif
 
     char *lastSeparator = strrchr(out, '/');
-#if defined(_WIN32)
-    char *lastBackslash = strrchr(out, '\\');
-    if (lastBackslash > lastSeparator)
-        lastSeparator = lastBackslash;
-#endif
     if (lastSeparator)
         *lastSeparator = '\0';
     else
@@ -77,11 +61,6 @@ static inline void dbj_chdir_project_root(void)
         return;
 
     char *lastSeparator = strrchr(dir, '/');
-#if defined(_WIN32)
-    char *lastBackslash = strrchr(dir, '\\');
-    if (lastBackslash > lastSeparator)
-        lastSeparator = lastBackslash;
-#endif
     if (!lastSeparator)
         return;
     *lastSeparator = '\0';
@@ -89,11 +68,7 @@ static inline void dbj_chdir_project_root(void)
     // A bare (void)chdir(...) still warns under _FORTIFY_SOURCE
     // (-O2 release builds): chdir is warn_unused_result there, and
     // only an actual use of the result silences it.
-#if defined(_WIN32)
-    int chdirFailed = _chdir(dir);
-#else
     int chdirFailed = chdir(dir);
-#endif
     if (chdirFailed)
         DBJ_WARN_LOG("dbj_chdir_project_root: could not chdir to %s", dir);
 }
