@@ -141,7 +141,7 @@ void draw_status_bar(void)
         notice->text[0] = '\0';
 
     char copyrightMessage[160];
-    snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s", SPECULATOR_COPYRIGHT);
+    snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s    |  %s", SPECULATOR_COPYRIGHT, SPECULATOR_SEMVER_STR);
     const char *text = message->text[0] ? message->text : notice->text[0] ? notice->text : copyrightMessage;
     bool isWarning = message->text[0] ? message->isWarning : notice->text[0] && notice->isWarning;
     SDL_Color messageFg = isWarning ? warnFg : tab_fg;
