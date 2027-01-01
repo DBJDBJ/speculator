@@ -1,5 +1,6 @@
 #include "renderer/assets.h"
 #include "renderer/renderer.h"
+#include "renderer/help_page.h"
 
 #include <SDL2/SDL_image.h>
 
@@ -154,4 +155,13 @@ SDL_Surface *assets_image_surface(asset_image_id_t id)
         return nullptr;
 
     return IMG_Load_RW(SDL_RWFromConstMem(bytes.data, bytes.size), 1);
+}
+
+const char *assets_help_page_html(size_t *size)
+{
+    static const unsigned char help_bytes[] = {
+#embed "../../assets/html/help.html"
+    };
+    *size = sizeof help_bytes;
+    return (const char *)help_bytes;
 }

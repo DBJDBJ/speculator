@@ -1,6 +1,7 @@
 #include "browser/events.h"
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
+#include "renderer/help_page.h"
 #include "browser/tabs.h"
 #include "browser/tabbar.h"
 #include "browser/searchbar.h"
@@ -424,7 +425,7 @@ static void key_down(SDL_Event event, bool *running)
     }
 
     if ((event.key.keysym.mod & KMOD_CTRL) &&
-        key == SDLK_e)
+        key == SDLK_o)
     {
         search_bar->r1 = true;
     }
@@ -435,6 +436,15 @@ static void key_down(SDL_Event event, bool *running)
         tab_ptr_result_t added = tab_bar_add(bar, "New Tab", "");
         if (DBJ_RESULT_IS_ERR(added))
             DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
+    }
+
+    if (key == SDLK_F1)
+    {
+        tab_ptr_result_t added = tab_bar_add(bar, "Help", "");
+        if (DBJ_RESULT_IS_ERR(added))
+            DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
+        else
+            navigate_tab(added.ok.my_value, DBJ_STRDUP(HELP_PAGE_URL));
     }
 
     if ((event.key.keysym.mod & KMOD_CTRL) &&

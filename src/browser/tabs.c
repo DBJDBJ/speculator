@@ -8,6 +8,7 @@
 #include "html/parser.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
+#include "renderer/help_page.h"
 #include <dbj_log.h>
 #include "utils/dbj_config.h"
 
@@ -15,6 +16,7 @@
 #include <dbj_alloc.h>
 
 #include <stdatomic.h>
+#include <string.h>
 
 tab_t *hovered_close_tab = nullptr;
 int tab_offset = 0;
@@ -340,11 +342,28 @@ void reload_tab(tab_t *tab)
     tab->pageState = PAGE_NONE;
 }
 
+/* speculator://help has nothing to fetch -- a fresh heap copy of the
+   embedded bytes, in the same "caller owns it, create_dom() takes it
+   over" shape fetch_url_sync()'s own results already have. */
+[[nodiscard]] static char *load_help_page(void)
+{
+    size_t size = 0;
+    const char *html = assets_help_page_html(&size);
+    char *copy = DBJ_MALLOC(size + 1);
+    if (!copy)
+        return nullptr;
+    memcpy(copy, html, size);
+    copy[size] = '\0';
+    return copy;
+}
+
 static int load_tab(void *arg)
 {
     tab_load *load = arg;
     defer { network_thread_end(); }
-    char *source = fetch_url_sync(load->src, load->reason, &load->cancelled);
+    char *source = strcmp(load->src, HELP_PAGE_URL) == 0
+        ? load_help_page()
+        : fetch_url_sync(load->src, load->reason, &load->cancelled);
     /* items[] directly, not page_at(): that also reads pages.count, which the
        main thread may be changing meanwhile. items itself never moves. */
     page_t *page = &app_instance()->pages.items[load->pageIndex];

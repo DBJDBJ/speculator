@@ -1,5 +1,5 @@
 ---
-version: 0.2
+version: 0.3
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - tbd
 # This AADR
-status: doing
+status: done
 uid: 2026-12-25-assets-embedding
 ---
 
@@ -52,7 +52,9 @@ Icons keep their existing decode mechanism (`SDL_RWFromConstMem` + `IMG_Load_RW`
 
 A proof of concept, [`assets_poc/`](assets_poc/), builds and runs this shape against a real SDL2 window and a real `#embed`. It confirmed the singleton only needs to cache decoded textures -- the embedded byte arrays themselves stay function-local statics -- and surfaced one lifecycle rule to keep: cached textures are torn down before their renderer, and loading must be safe to call again, so a lost-device reset can recover without restarting the process.
 
-The icon half is implemented: `src/renderer/assets.c`/`include/renderer/assets.h` hold `assets_t` and `asset_image_id_t` (one value per UI icon, plus the two splash images below); `border_icons`, `search_icons` and `settingsIcons` (`tab_bar.c`/`address_bar.c`/`settings.c`) now initialize with an `idN` enum value per slot instead of a `srcN` path string, and `init_icon_elms()` (`renderer.c`) asks `assets_image_texture()` for each, in place of the old `init_image_elms()`/`IMG_Load(path)` pair. `settingsText` (literal UI labels, not icons) is untouched. The help page half is not started.
+The icon half is implemented: `src/renderer/assets.c`/`include/renderer/assets.h` hold `assets_t` and `asset_image_id_t` (one value per UI icon, plus the two splash images below); `border_icons`, `search_icons` and `settingsIcons` (`tab_bar.c`/`address_bar.c`/`settings.c`) now initialize with an `idN` enum value per slot instead of a `srcN` path string, and `init_icon_elms()` (`renderer.c`) asks `assets_image_texture()` for each, in place of the old `init_image_elms()`/`IMG_Load(path)` pair. `settingsText` (literal UI labels, not icons) is untouched.
+
+The help page is implemented too: `assets/html/help.html`, `#embed`'d by `assets_help_page_html()` (`assets.c`/`include/renderer/help_page.h` -- no SDL dependency, unlike the icon/image API, so `browser/tabs.c` can use it without pulling SDL into a layer that never needed it). F1 (`browser/events.c`) opens a new tab navigated to the sentinel src `HELP_PAGE_URL`; `load_tab()` (`browser/tabs.c`) recognizes that src and hands back a fresh heap copy of the embedded bytes instead of calling `fetch_url_sync()` -- everything past that point (DOM parse, layout, render) is the same pipeline any other page goes through.
 
 The same cache now also holds the two `assets/speculator/` splash images, since they are `#embed`'d bytes decoded on demand exactly like an icon: `ASSET_IMAGE_SPLASH_TRANSPARENT` is drawn centered on a tab that has never been navigated (`render_page()`, `page.c`), and is also the window icon (`assets_image_surface()`, a second accessor returning an un-cached `SDL_Surface*` for the one caller -- `SDL_SetWindowIcon` -- that needs raw pixels before any renderer exists to cache a texture against). The "Home" tab no longer auto-navigates to `home_url` at startup; the user reaches it by clicking the address bar's home icon, as before.
 
@@ -69,7 +71,7 @@ The same cache now also holds the two `assets/speculator/` splash images, since 
 - `assets/icons/` and the help page's source stay in the repository regardless -- still `assets_t`'s source, and `pages/`'s test pages still read their own copies from disk.
 - Renaming or moving an embedded file becomes a compile error instead of a silently missing texture -- a stricter, earlier failure.
 - Binary size grows by roughly the combined asset size; not measured yet, expected small.
-- Not yet done: F1 -> new tab -> embedded help page, and the help page's own content.
+- F1 now works: a new tab, the embedded help page's content rendered through the normal pipeline.
 
 ---
 

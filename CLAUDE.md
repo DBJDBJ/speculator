@@ -29,7 +29,7 @@ From the repository root, build and launch it.
 make run
 ```
 
-Every tab, including the first, opens blank. Press **Ctrl+E**, enter `file://pages/chapter.html`, and press **Enter** for a page of links to the bundled rendering-feature test pages — including one with a linked stylesheet. Press **Ctrl+Shift+C** to copy the parsed HTML and its collected stylesheets.
+Every tab, including the first, opens blank. Press **Ctrl+O**, enter `file://pages/chapter.html`, and press **Enter** for a page of links to the bundled rendering-feature test pages — including one with a linked stylesheet. Press **Ctrl+Shift+C** to copy the parsed HTML and its collected stylesheets.
 
 ## Rendering support
 

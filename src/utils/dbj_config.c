@@ -5,6 +5,7 @@
 #include <third_party/inifile/inifile.h>
 
 #include <dbj_alloc.h>
+#include <dbj_defer.h>
 #include <dbj_required_compile_time.h>
 #include <dbj_exe_dir.h>
 
@@ -103,12 +104,84 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
     return 1;
 }
 
+/* Written once, the first time speculator.ini is missing, so there is
+   something beside the executable to edit instead of a silent,
+   unexplained default. Every key commented out at the same neutral
+   default dbj_config's own initializer above already holds, except
+   reset_log_on_start, which that initializer already sets true. */
+static void write_default_ini(const char *path)
+{
+    FILE *file = fopen(path, "w");
+    if (!file)
+    {
+        DBJ_WARN_LOG("could not create default %s, using defaults", path);
+        return;
+    }
+    defer { fclose(file); }
+
+    fputs(
+        "reset_log_on_start = true\n"
+        "# speculator_statusbar = true\n"
+        "\n"
+        "# off by default: a <script> element's content is skipped outright\n"
+        "# on: that content is tokenized as a DOM text node -- still hidden from\n"
+        "# layout, still never executed\n"
+        "# script_content_parsing = true\n"
+        "\n"
+        "# off by default: an <img> always shows the generic 300x150 placeholder box,\n"
+        "# and nothing is ever painted into an img's or an inline svg's box\n"
+        "# on: an img's \"src\" is fetched, and an inline svg's own markup rasterized,\n"
+        "# both to size the box to the real content and to actually paint it in --\n"
+        "# canvas stays a placeholder either way, it has no \"src\" or markup to decode\n"
+        "# render_images = true\n"
+        "\n"
+        "# off by default: @font-face is still parsed (cheap, no network) but never fetched --\n"
+        "# font-family falls through to a system or bundled font exactly as if the page had no\n"
+        "# @font-face at all\n"
+        "# on: the first loadable src in each @font-face rule is fetched and decoded, and\n"
+        "# font-family can match it by name\n"
+        "# render_fonts = true\n"
+        "\n"
+        "# if not here home page will be \"blank\" and tab title will be \"Home\"\n"
+        "# otherwise this value and tab title will be page title\n"
+        "# speculator_home = \"https://politika.rs\"\n"
+        "\n"
+        "# address bar text that does not look like a URL is sent here instead, %s replaced with\n"
+        "# the typed text, percent-encoded. Default (used if this key is absent) is DuckDuckGo's\n"
+        "# no-JavaScript results page, since Speculator renders no JavaScript.\n"
+        "# speculator_search = \"https://duckduckgo.com/html/?q=%s\"\n"
+        "\n"
+        "# either key, if present, must be 5..RAM/2 MB or speculator exits with an error\n"
+        "# use an ARENA of this size instead of TLSF\n"
+        "# speculator_arena = 15\n"
+        "# size the TLSF pool instead of the default; ignored if speculator_arena is present\n"
+        "# speculator_memory = 64\n"
+        "\n"
+        "# copies of what was downloaded are kept on disk, so it is not downloaded again without need\n"
+        "# size limit in MB, 256 if this key is absent; 0 keeps nothing\n"
+        "# cache_folders_max_size = 256\n"
+        "\n"
+        "[DEBUG]\n"
+        "# only in debug build\n"
+        "# this opens each of pages/'s rendering-feature test pages in a separate tab\n"
+        "# value is how many times to repeat that\n"
+        "# min value is 1, max value is 64\n"
+        "# on invalid value log the error, printf the error to stderr and exit\n"
+        "# load_local_tests = 2\n",
+        file);
+}
+
 void dbj_config_load(void)
 {
     char iniPath[DBJ_EXE_PATH_BUFFER_SIZE];
     dbj_exe_relative_path("speculator.ini", iniPath);
 
     Inifile_result result = ini_parse(iniPath, dbj_config_handler, nullptr);
+    if (result.error_)
+    {
+        write_default_ini(iniPath);
+        result = ini_parse(iniPath, dbj_config_handler, nullptr);
+    }
     if (result.error_)
         DBJ_WARN_LOG("could not open %s (errno %d), using defaults", iniPath, result.error_);
     else if (result.optional_line_no_)
