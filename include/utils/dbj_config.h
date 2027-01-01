@@ -63,8 +63,9 @@ typedef struct
        unparseable, and dbj_config_load logs the error and exits. See
        architecture/feasible/application/cache_storage/cache_storage.md. */
     int cache_folders_max_size_megabytes;
-    /* Nonzero: draw_status_bar() draws the one-line bar at the bottom of
-       the window. Zero: no status bar, no extra per-frame work. */
+    /* Nonzero, the default: draw_status_bar() draws the one-line bar at
+       the bottom of the window. Zero: no status bar, no extra per-frame
+       work. */
     bool show_statusbar;
     /* script_content_parsing: zero (the default) -- the tokenizer
        skips a <script> element's content outright, as if it were not

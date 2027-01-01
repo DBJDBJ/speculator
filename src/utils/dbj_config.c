@@ -21,7 +21,7 @@ dbj_config_t dbj_config = {
     .speculator_arena_megabytes = 0,
     .speculator_memory_megabytes = 0,
     .cache_folders_max_size_megabytes = 256,
-    .show_statusbar = false,
+    .show_statusbar = true,
     .script_content_parsing = false,
     .render_images = false,
     .render_fonts = false,
@@ -121,7 +121,7 @@ static void write_default_ini(const char *path)
 
     fputs(
         "reset_log_on_start = true\n"
-        "# speculator_statusbar = true\n"
+        "speculator_statusbar = true\n"
         "\n"
         "# off by default: a <script> element's content is skipped outright\n"
         "# on: that content is tokenized as a DOM text node -- still hidden from\n"
