@@ -542,14 +542,16 @@ constexpr int transfers_at_once = 8;
 }
 
 void fetch_urls(int count, const char *const urls[static count], cache_reason_t reason, const atomic_bool *cancelled,
-                fetch_arrived *arrived, void *context)
+                fetch_arrived *arrived, void *context, atomic_int *retries)
 {
     constexpr binary_fetch nothing = {.data = nullptr, .size = 0};
     transfer_t transfers[transfers_at_once] = {0};
     bool *begun = DBJ_CALLOC((size_t)count, sizeof *begun);
     defer { DBJ_FREE(begun); }
+    bool *retriedOnce = DBJ_CALLOC((size_t)count, sizeof *retriedOnce);
+    defer { DBJ_FREE(retriedOnce); }
     CURLM *multi = curl_multi_init();
-    bool usable = begun && multi;
+    bool usable = begun && retriedOnce && multi;
     for (int i = 0; i < transfers_at_once && usable; i++)
         usable = (transfers[i].curl = curl_easy_init()) != nullptr;
 
@@ -581,7 +583,14 @@ void fetch_urls(int count, const char *const urls[static count], cache_reason_t 
                     continue;
                 }
                 release_transfer(transfer);
-                arrived(context, index, copy);
+                if (copy.data || retriedOnce[index])
+                {
+                    arrived(context, index, copy);
+                    continue;
+                }
+                retriedOnce[index] = true;
+                begun[index] = false;
+                atomic_fetch_add(retries, 1);
             }
         }
         if (!busy)
@@ -622,7 +631,14 @@ void fetch_urls(int count, const char *const urls[static count], cache_reason_t 
                 body = nothing;
             }
             release_transfer(transfer);
-            arrived(context, index, body);
+            if (body.data || retriedOnce[index])
+            {
+                arrived(context, index, body);
+                continue;
+            }
+            retriedOnce[index] = true;
+            begun[index] = false;
+            atomic_fetch_add(retries, 1);
         }
         if (!anyDone)
             curl_multi_poll(multi, nullptr, 0, 100, nullptr); /* at most this long in ms, to notice a cancel */

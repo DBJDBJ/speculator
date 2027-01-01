@@ -4,6 +4,7 @@
 #include "browser/app_t.h"
 #include "browser/wake.h"
 #include "network/network.h"
+#include "renderer/renderer.h"
 #include <dbj_log.h>
 #include "utils/dbj_config.h"
 
@@ -31,6 +32,8 @@ struct picture_load
     atomic_bool cancelled;
     atomic_int arrived;
     int placed; /* how many of those the page has already */
+    atomic_int retried; /* bumped by fetch_urls() for each picture it is trying again */
+    int reportedRetries; /* how much of retried the main thread has already told the status bar */
     int count;
     int *order; /* the pictures as they arrived: the first, the second, ... */
     const char **urls; /* those of pictures, as fetch_urls() wants them */
@@ -61,7 +64,7 @@ static void picture_arrived(void *context, int index, binary_fetch fetched)
 static int load_pictures(void *arg)
 {
     picture_load *load = arg;
-    fetch_urls(load->count, load->urls, load->reason, &load->cancelled, picture_arrived, load);
+    fetch_urls(load->count, load->urls, load->reason, &load->cancelled, picture_arrived, load, &load->retried);
     return 0;
 }
 
@@ -132,6 +135,7 @@ void start_pictures(tab_t *tab)
     load->reason = tab->reason;
     atomic_init(&load->cancelled, false);
     atomic_init(&load->arrived, 0);
+    atomic_init(&load->retried, 0);
     depth = 0;
     for (dom_node *tag = page->DOM; tag; tag = (dom_node *)dom_next(tag, page->DOM, &depth))
         if (picture_src(tag))
@@ -156,6 +160,13 @@ void update_pictures(tab_t *tab)
     picture_load *load = tab->pictures;
     if (!load)
         return;
+
+    int retried = atomic_load(&load->retried);
+    if (load->reportedRetries < retried)
+    {
+        load->reportedRetries = retried;
+        show_status_notice("An image failed to load -- retrying", true);
+    }
 
     int arrived = atomic_load(&load->arrived);
     if (load->placed < arrived)

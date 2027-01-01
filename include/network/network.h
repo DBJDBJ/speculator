@@ -73,6 +73,10 @@ typedef void fetch_arrived(void *context, int index, binary_fetch fetched);
 
 /* Like fetch_url_sync_binary, for many files, several of them at the same time. Calls arrived
    on this same thread, exactly once for each index, in the order in which they arrive; also
-   for those that failed or were cancelled. A url may be nullptr. Returns after the last one. */
+   for those that failed or were cancelled. A url may be nullptr. Returns after the last one.
+   A url whose first attempt comes back empty (no redirect, no 200) is tried again, once,
+   before arrived is called for it; retries is bumped right before each such retry, so a
+   caller on another thread can notice and report it -- nothing here may touch UI state
+   directly. */
 void fetch_urls(int count, const char *const urls[static count], cache_reason_t reason, const atomic_bool *cancelled,
-                fetch_arrived *arrived, void *context);
+                fetch_arrived *arrived, void *context, atomic_int *retries);
