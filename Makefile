@@ -12,8 +12,9 @@ CPPFLAGS += -Iinclude -Icorelib -Icorelib/mem -Icachelib -D_DEFAULT_SOURCE
 # switching modes never links stale objects built under the other one.
 BUILD ?=
 # Targets that don't compile anything: bare `make <one of these>`
-# needs no BUILD choice.
-BUILD_FREE_GOALS := clean compiledb corelib-test cache cache-test debug release
+# needs no BUILD choice. run is here too -- it defaults to debug on
+# its own, below, rather than erroring.
+BUILD_FREE_GOALS := clean compiledb corelib-test cache cache-test debug release run
 GOALS := $(if $(MAKECMDGOALS),$(MAKECMDGOALS),all)
 ifeq ($(BUILD),release)
 CFLAGS ?= -O2
@@ -95,8 +96,13 @@ bump-version:
 	echo "$$newver" > $(VERSION_FILE); \
 	printf '#define SPECULATOR_SEMVER_STR_LITERAL "%s"\n' "$$newver" > $(VERSION_HEADER)
 
+ifeq ($(BUILD),)
+run:
+	@$(MAKE) --no-print-directory BUILD=debug run
+else
 run: all
 	@./$(TARGET) > /dev/null 2>&1 &
+endif
 
 # corelib/Makefile requires DBJ_BUILDS set with no fallback (see its own
 # comment); this is where this project points it, so corelib_smoke_test

@@ -69,11 +69,12 @@ config.status
 # Test Pages
 # pages/
 
-# Built binaries and the runtime log, both in bin/ beside the tracked
-# bin/speculator.ini -- see Makefile.
+# Built binaries and the runtime log and lock file, both in bin/ beside
+# the tracked bin/speculator.ini -- see Makefile.
 /bin/speculator
 /bin/speculator_dbg
 /bin/speculator.log
+/bin/speculator.lock
 
 # corelib smoke test binary, and its ini copied alongside it (built to
 # bin/ by `make corelib-test`; corelib/corelib_smoke_test.ini is the
