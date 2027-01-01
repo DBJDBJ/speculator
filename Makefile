@@ -85,7 +85,7 @@ bump-version:
 	printf '#define SPECULATOR_SEMVER_STR_LITERAL "%s"\n' "$$newver" > $(VERSION_HEADER)
 
 run: all
-	./$(TARGET)
+	./$(TARGET) &
 
 # corelib/Makefile requires DBJ_BUILDS set with no fallback (see its own
 # comment); this is where this project points it, so corelib_smoke_test
