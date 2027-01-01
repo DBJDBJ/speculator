@@ -140,10 +140,8 @@ Diagram source: [html_element.drawio](html_element.drawio)
   in this codebase already uses.
 - A `static_assert` on `HtmlElementEnum`'s underlying size and on
   `sizeof(HtmlElement)`, the same compile-time size pin the worked
-  example below (`DBJ Synopsis`) puts on `html_kind` and `str256`, and
-  the same pattern already used for `DBJ_HASHMAP_SLOTS` in
-  [`dbj_make_hashmap.h`](../../../../corelib/dbj_hashmap/dbj_make_hashmap.h)
-  — so a union arm that quietly grows past what every `TagNode` should
+  example below (`DBJ Synopsis`) puts on `html_kind` and `str256` —
+  so a union arm that quietly grows past what every `TagNode` should
   pay for is a build break, caught at the declaration, not found later
   by measuring.
 
