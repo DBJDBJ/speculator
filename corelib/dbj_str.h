@@ -1,5 +1,9 @@
 #pragma once
 
+/** 
+ * This is DEPRECATED, and crud operations bellow are for C strings only 
+*/
+
 // pay attention to this essential macro
 #define DBJ_CSTR(s)   ((const char *)(s).data)
 
@@ -46,7 +50,7 @@ ensuring type safety via `static` array constraints and maintaining a functional
        find it out. A raw compound literal bypassing this factory (see          \
        str256_literal above) must set size_ itself or leave it                  \
        indeterminate. */                                                        \
-    static inline name name##_create(const unsigned char src[static sz])         \
+    [[deprecated]] static inline name name##_create(const unsigned char src[static sz]) \
     {                                                                            \
         name s = {.size_ = sz};                                                 \
         memcpy(s.data, src, sz);                                                 \
@@ -54,20 +58,20 @@ ensuring type safety via `static` array constraints and maintaining a functional
     }                                                                            \
                                                                                  \
     /* Read: Direct access, data returned by value */                            \
-    static inline void name##_read(const name *s, unsigned char dest[static sz]) \
+    [[deprecated]] static inline void name##_read(const name *s, unsigned char dest[static sz]) \
     {                                                                            \
         memcpy(dest, s->data, sz);                                               \
     }                                                                            \
                                                                                  \
     /* Update: Functional modification, returning new data */                    \
-    static inline name name##_update(name s, const unsigned char src[static sz]) \
+    [[deprecated]] static inline name name##_update(name s, const unsigned char src[static sz]) \
     {                                                                            \
         memcpy(s.data, src, sz);                                                 \
         return s;                                                                \
     }                                                                            \
                                                                                  \
     /* Delete: Clear the data (Reset to default) */                              \
-    static inline name name##_delete(name s)                                     \
+    [[deprecated]] static inline name name##_delete(name s)                      \
     {                                                                            \
         memset(s.data, 0, sz);                                                   \
         return s;                                                                \

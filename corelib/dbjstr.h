@@ -1,0 +1,68 @@
+#ifndef DBJSTR_H
+#define DBJSTR_H
+
+#include <stddef.h>
+#include <string.h>
+
+/*
+DBJSTR(sz) : fixed capacity string, a value type. C23.
+
+    static_assert(sizeof(__FILE__) <= sizeof(str256));
+    str256 a = { .data = __FILE__ };
+    str256 b = a;                     // copies all 256 bytes
+
+    sizeof(a)                         // capacity: 256, compile time
+    strlen((const char *)a.data)      // text length, run time
+
+- Initialise from a literal only, not from a pointer.
+- Max text length is sz - 1, the last byte is for '\0'.
+- Does not decay: sizeof works on a str256 function parameter too.
+- Each DBJSTR(sz) is a new type, even for the same sz. Always typedef it.
+
+static_assert, before each initialisation:
+
+    static_assert(sizeof("literal") <= sizeof(str256));
+
+- Without it, a literal that is too long is truncated, with only a warning.
+- <= is right: sizeof a literal already counts the '\0'.
+- Use the literal itself. After  auto p = "literal";  sizeof(p) is the
+  pointer size, so the assert always passes and checks nothing.
+*/
+#define DBJSTR(sz) struct { unsigned char data[sz]; }
+
+typedef DBJSTR(256) str256;
+
+/*
+copy_to_dbjstr(destination, source) : copy a char * string into a DBJSTR.
+
+    bool some_function(const char * name_)
+    {
+        str256 nme;
+        if (!copy_to_dbjstr(nme, name_)) return false;   // did not fit
+        ...
+    }
+
+- destination is the DBJSTR itself, not a pointer to it. Any capacity.
+- source is a '\0' terminated char *. It must not be null: [static 1].
+- Returns false if source is longer than capacity - 1.
+  destination is then unchanged.
+- No static_assert possible: the length is known at run time only.
+*/
+#define copy_to_dbjstr(destination_, source_) \
+    copy_to_dbjstr_((destination_).data, sizeof((destination_).data), (source_))
+
+[[nodiscard]] static inline bool
+copy_to_dbjstr_(void *data, size_t capacity, const char source[restrict static 1])
+{
+    // GCC warns on this if parameter is as it is in here (!source) return false;
+    size_t len = strlen(source);
+    if (len >= capacity) return false;
+    memmove(data, source, len + 1);   // + 1 for the '\0'
+    return true;
+}
+
+// pay attention to this essential comfort macro
+// when needing C str from DBJSTR
+#define DBJ_CSTR(s)   ((const char *)(s).data)
+
+#endif /* DBJSTR_H */
