@@ -197,15 +197,13 @@ int app_run(int argc, char *argv[static argc + 1])
     if (dbj_config.load_local_tests <= 0)
 #endif
     {
+        /* Left empty on purpose: no navigate_tab() here. render_page()
+           (renderer/page.c) draws the splash image on an empty tab;
+           the user reaches home_url by clicking the address bar's home
+           icon (browser/events.c), not automatically at startup. */
         tab_ptr_result_t added = tab_bar_add(bar, "Home", "");
         if (DBJ_RESULT_IS_ERR(added))
             DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
-        else if (dbj_config.home_url[0])
-        {
-            char *homeCopy = DBJ_STRDUP(dbj_config.home_url);
-            if (homeCopy)
-                navigate_tab(added.ok.my_value, homeCopy);
-        }
     }
 
 #if DBJ_DEBUG_BUILD

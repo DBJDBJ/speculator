@@ -3,7 +3,7 @@
 <br/>
 
 <p align="center">
-  <img src="assets/speculator/speculator.png" alt="splash" width="50%">
+  <img src="assets/speculator/speculator-splash.png" alt="splash" width="50%">
 </p>
 
 # Speculator

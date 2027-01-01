@@ -2,14 +2,14 @@
 #include "renderer/chrome.h"
 
 icon_elms settingsIcons = {
-    .id1 = ASSET_ICON_ADD,
-    .id2 = ASSET_ICON_HISTORY,
-    .id3 = ASSET_ICON_GITHUB,
-    .id4 = ASSET_ICON_DEBUG,
-    .id5 = ASSET_ICON_HELP,
-    .id6 = ASSET_ICON_SETTINGS2,
-    .id7 = ASSET_ICON_X,
-    .id8 = ASSET_ICON_EXIT,
+    .id1 = ASSET_IMAGE_ADD,
+    .id2 = ASSET_IMAGE_HISTORY,
+    .id3 = ASSET_IMAGE_GITHUB,
+    .id4 = ASSET_IMAGE_DEBUG,
+    .id5 = ASSET_IMAGE_HELP,
+    .id6 = ASSET_IMAGE_SETTINGS2,
+    .id7 = ASSET_IMAGE_X,
+    .id8 = ASSET_IMAGE_EXIT,
     .t1 = nullptr,
     .t2 = nullptr,
     .t3 = nullptr,

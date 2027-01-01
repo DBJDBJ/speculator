@@ -23,9 +23,43 @@ static void set_link_cursor(bool hovering)
     cursor_is_hand = hovering;
 }
 
+/* Shown centered on a tab that has never been navigated (tab_bar_add()
+   leaves it at PAGE_NONE) -- browser/app.c no longer navigates the
+   first "Home" tab to home_url at startup; the user reaches it by
+   clicking the address bar's home icon (browser/events.c) instead. */
+static void draw_empty_page_splash(void)
+{
+    SDL_Texture *splash = assets_image_texture(ASSET_IMAGE_SPLASH_TRANSPARENT);
+    if (!splash)
+        return;
+
+    /* assets/speculator/speculator-transparent-splash.png is a known 1024x1024 square --
+       shrunk to fit, no need to query its texture for that. */
+    SDL_Rect viewport = {0, 2 * BORDER_HEIGHT, WINDOW_W, WINDOW_H - 2 * BORDER_HEIGHT};
+    constexpr int splashMaxSize = 320;
+    int size = splashMaxSize;
+    if (size > viewport.w)
+        size = viewport.w;
+    if (size > viewport.h)
+        size = viewport.h;
+
+    SDL_Rect where = {
+        viewport.x + (viewport.w - size) / 2, viewport.y + (viewport.h - size) / 2, size, size};
+    SDL_RenderCopy(renderer_instance()->renderer, splash, nullptr, &where);
+}
+
 void render_page(tab_t *tab)
 {
-    if (!tab || !tab->titleTexture || tab->pageState != PAGE_READY)
+    if (!tab)
+        return;
+
+    if (tab->pageState == PAGE_NONE)
+    {
+        draw_empty_page_splash();
+        return;
+    }
+
+    if (!tab->titleTexture || tab->pageState != PAGE_READY)
         return;
 
     SDL_Renderer *renderer = renderer_instance()->renderer;

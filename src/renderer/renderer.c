@@ -106,7 +106,7 @@ bool init_renderer(void)
     if (!window || !renderer)
         return false;
 
-    SDL_Surface *iconSurface = IMG_Load("assets/speculator/transparent-splash.png");
+    SDL_Surface *iconSurface = assets_image_surface(ASSET_IMAGE_SPLASH_TRANSPARENT);
     if (iconSurface)
     {
         SDL_SetWindowIcon(window, iconSurface);
@@ -205,15 +205,15 @@ void init_icon_elms(icon_elms *elements)
         &elements->t1, &elements->t2, &elements->t3, &elements->t4, &elements->t5,
         &elements->t6, &elements->t7, &elements->t8, &elements->t9, &elements->t10
     };
-    const asset_icon_id_t ids[] = {
+    const asset_image_id_t ids[] = {
         elements->id1, elements->id2, elements->id3, elements->id4, elements->id5,
         elements->id6, elements->id7, elements->id8, elements->id9, elements->id10
     };
 
     for (size_t i = 0; i < sizeof(ids) / sizeof(*ids); i++)
     {
-        if (ids[i] == ASSET_ICON_NONE || *slots[i])
+        if (ids[i] == ASSET_IMAGE_NONE || *slots[i])
             continue;
-        *slots[i] = assets_icon_texture(ids[i]);
+        *slots[i] = assets_image_texture(ids[i]);
     }
 }

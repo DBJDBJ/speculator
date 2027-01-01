@@ -10,13 +10,13 @@
 #include <math.h>
 
 icon_elms border_icons = {
-    .id1 = ASSET_ICON_LOGO,
-    .id2 = ASSET_ICON_LEFT,
-    .id3 = ASSET_ICON_MINUS_SQUARE,
-    .id4 = ASSET_ICON_RIGHT,
-    .id5 = ASSET_ICON_X,
-    .id6 = ASSET_ICON_ADD,
-    .id8 = ASSET_ICON_SETTINGS,
+    .id1 = ASSET_IMAGE_LOGO,
+    .id2 = ASSET_IMAGE_LEFT,
+    .id3 = ASSET_IMAGE_MINUS_SQUARE,
+    .id4 = ASSET_IMAGE_RIGHT,
+    .id5 = ASSET_IMAGE_X,
+    .id6 = ASSET_IMAGE_ADD,
+    .id8 = ASSET_IMAGE_SETTINGS,
     .t1 = nullptr,
     .t2 = nullptr,
     .t3 = nullptr,

@@ -45,21 +45,21 @@ typedef struct image_elms{
 } image_elms;
 
 /* Same shape as image_elms, for the instances that hold icons rather
-   than literal UI text: each idN is an asset_icon_id_t (assets.h)
-   instead of a path string, looked up through assets_icon_texture()
+   than literal UI text: each idN is an asset_image_id_t (assets.h)
+   instead of a path string, looked up through assets_image_texture()
    instead of IMG_Load(path) --
    architecture/feasible/application/embeded_assets/embeded_assets.md. */
 typedef struct icon_elms{
-    asset_icon_id_t id1;
-    asset_icon_id_t id2;
-    asset_icon_id_t id3;
-    asset_icon_id_t id4;
-    asset_icon_id_t id5;
-    asset_icon_id_t id6;
-    asset_icon_id_t id7;
-    asset_icon_id_t id8;
-    asset_icon_id_t id9;
-    asset_icon_id_t id10;
+    asset_image_id_t id1;
+    asset_image_id_t id2;
+    asset_image_id_t id3;
+    asset_image_id_t id4;
+    asset_image_id_t id5;
+    asset_image_id_t id6;
+    asset_image_id_t id7;
+    asset_image_id_t id8;
+    asset_image_id_t id9;
+    asset_image_id_t id10;
     SDL_Texture* t1;
     SDL_Texture* t2;
     SDL_Texture* t3;
