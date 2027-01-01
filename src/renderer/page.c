@@ -23,10 +23,14 @@ static void set_link_cursor(bool hovering)
     cursor_is_hand = hovering;
 }
 
-/* Shown centered on a tab that has never been navigated (tab_bar_add()
-   leaves it at PAGE_NONE) -- browser/app.c no longer navigates the
-   first "Home" tab to home_url at startup; the user reaches it by
-   clicking the address bar's home icon (browser/events.c) instead. */
+/* Shown centered on a tab that has never been navigated. Such a tab's
+   src is still the empty string fill_new_tab() gave it, so
+   start_tab_load() (browser/tabs.c) gives it an empty page and
+   PAGE_READY at once, on the very first update_tab_loads() -- it never
+   sits at PAGE_NONE by the time render_page() runs, so that is not
+   what this checks for. browser/app.c no longer navigates the first
+   "Home" tab to home_url at startup; the user reaches it by clicking
+   the address bar's home icon (browser/events.c) instead. */
 static void draw_empty_page_splash(void)
 {
     SDL_Texture *splash = assets_image_texture(ASSET_IMAGE_SPLASH_TRANSPARENT);
@@ -53,7 +57,7 @@ void render_page(tab_t *tab)
     if (!tab)
         return;
 
-    if (tab->pageState == PAGE_NONE)
+    if (!tab->src || !tab->src[0])
     {
         draw_empty_page_splash();
         return;
