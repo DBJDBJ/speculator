@@ -5,7 +5,6 @@
 #include <stdatomic.h>
 #include <dbj_result.h>
 
-typedef struct tab_t tab_t;
 typedef struct page_t page_t;
 
 /* a bare char* return can't be pasted into an identifier, so it is

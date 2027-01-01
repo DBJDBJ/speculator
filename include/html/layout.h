@@ -7,7 +7,6 @@
 #include <SDL2/SDL_image.h>
 #include <SDL2/SDL_ttf.h>
 
-typedef struct tab_t tab_t;
 typedef struct page_t page_t;
 typedef struct dom_node dom_node;
 
