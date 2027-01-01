@@ -67,22 +67,22 @@ VERSION_HEADER := $(OBJ_DIR)/dbj_version_gen.h
 all: bump-version $(TARGET)
 
 debug:
-	$(MAKE) BUILD=debug all
+	@$(MAKE) --no-print-directory BUILD=debug all
 
 release:
-	$(MAKE) BUILD=release all
+	@$(MAKE) --no-print-directory BUILD=release all
 
 $(TARGET): $(OBJS) $(CACHE_LIB) Makefile
 	@mkdir -p $(BIN_DIR)
-	$(CC) $(LDFLAGS) $(OBJS) $(CACHE_LIB) $(LDLIBS) $(CACHE_LDLIBS) -o $@
+	@$(CC) $(LDFLAGS) $(OBJS) $(CACHE_LIB) $(LDLIBS) $(CACHE_LDLIBS) -o $@
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c Makefile
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	@$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 $(OBJ_DIR)/corelib/%.o: corelib/%.c Makefile
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	@$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
 bump-version:
 	@mkdir -p $(OBJ_DIR)
@@ -102,21 +102,21 @@ run: all
 # comment); this is where this project points it, so corelib_smoke_test
 # and its copied .ini land in the same bin/ as the browser binaries.
 corelib-test:
-	$(MAKE) -C corelib DBJ_BUILDS=$(CURDIR)/$(BIN_DIR)
+	@$(MAKE) -C corelib DBJ_BUILDS=$(CURDIR)/$(BIN_DIR)
 
 $(OBJ_DIR)/cachelib/%.o: cachelib/%.c Makefile
 	@mkdir -p $(dir $@)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Wextra -Wswitch-enum -MMD -MP -c $< -o $@
+	@$(CC) $(CPPFLAGS) $(CFLAGS) -Wextra -Wswitch-enum -MMD -MP -c $< -o $@
 
 $(CACHE_LIB): $(CACHE_OBJS)
-	$(AR) rcs $@ $^
+	@$(AR) rcs $@ $^
 
 cache: $(CACHE_LIB)
 
 # Each run gets a new folder under build/, left there for a look afterwards.
 cache-test: $(CACHE_LIB)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Wextra -Wswitch-enum $(LDFLAGS) cachelib/test_cache.c $(CACHE_LIB) $(CACHE_LDLIBS) -o $(OBJ_DIR)/test_cache
-	$(abspath $(OBJ_DIR))/test_cache $$(mktemp -d $(abspath $(OBJ_DIR))/cache_test.XXXXXX)/cache
+	@$(CC) $(CPPFLAGS) $(CFLAGS) -Wextra -Wswitch-enum $(LDFLAGS) cachelib/test_cache.c $(CACHE_LIB) $(CACHE_LDLIBS) -o $(OBJ_DIR)/test_cache
+	@$(abspath $(OBJ_DIR))/test_cache $$(mktemp -d $(abspath $(OBJ_DIR))/cache_test.XXXXXX)/cache
 
 clean:
 	rm -f $(BIN_DIR)/speculator $(BIN_DIR)/speculator_dbg $(BIN_DIR)/corelib_smoke_test
