@@ -2,6 +2,10 @@
 <h1 style="font-size:64px;">W.I.P.</h1>
 <br/>
 
+<p align="center">
+  <img src="assets/speculator/speculator.png" alt="splash" width="50%">
+</p>
+
 # Speculator
 
 DBJs "browser from scratch". Contrary to what you might think, the Latin word *speculator* means "scout" — one who observes and reports back. 
