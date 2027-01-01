@@ -35,6 +35,7 @@
 #include "css/values.h"          /* css_custom_properties_free() */
 #include <dbj_alloc.h>           /* DBJ_FREE: matched rules are allocated with DBJ_MALLOC, by src/css/selectors.c */
 #include <dbj_log.h> /* DBJ_WARN_LOG: every recovery below logs, visibly, never a silent patch */
+#include <dbj_str_view.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -220,10 +221,13 @@ static bool html_is(view name, const char *what) { return same_name(name, (view)
 
 static bool is_void(view name)
 {
-    static const char *const names[] = { "area", "base", "br", "col", "embed", "hr", "img",
-                                         "input", "link", "meta", "source", "track", "wbr" };
+    static const dbj_str_view names[] = {
+        DBJ_SS_INIT("area"),  DBJ_SS_INIT("base"), DBJ_SS_INIT("br"),    DBJ_SS_INIT("col"),
+        DBJ_SS_INIT("embed"), DBJ_SS_INIT("hr"),   DBJ_SS_INIT("img"),   DBJ_SS_INIT("input"),
+        DBJ_SS_INIT("link"),  DBJ_SS_INIT("meta"), DBJ_SS_INIT("source"),DBJ_SS_INIT("track"),
+        DBJ_SS_INIT("wbr")};
     for (size_t i = 0; i < sizeof names / sizeof *names; ++i)
-        if (html_is(name, names[i])) return true;
+        if (html_is(name, names[i].data)) return true;
     return false;
 }
 

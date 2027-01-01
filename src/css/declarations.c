@@ -5,6 +5,7 @@
 #include "css/values.h"
 #include "html/dom_node.h"
 #include <dbj_log.h>
+#include <dbj_str_view.h>
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -337,8 +338,9 @@ static void apply_flex(css_styles *style, const char *value)
 /* One part of a border: its width, its style or its colour, whichever it reads as. */
 static void apply_border_part(css_border *border, char *part)
 {
-    static const char *const styles[] = {"solid", "dashed", "dotted", "double",
-                                         "groove", "ridge", "inset", "outset"};
+    static const dbj_str_view styles[] = {
+        DBJ_SS_INIT("solid"),  DBJ_SS_INIT("dashed"), DBJ_SS_INIT("dotted"), DBJ_SS_INIT("double"),
+        DBJ_SS_INIT("groove"), DBJ_SS_INIT("ridge"),  DBJ_SS_INIT("inset"),  DBJ_SS_INIT("outset")};
     css_length width;
 
     if (!strcasecmp(part, "none") || !strcasecmp(part, "hidden"))
@@ -357,7 +359,7 @@ static void apply_border_part(css_border *border, char *part)
         border->colored = true;
     else
         for (size_t i = 0; i < sizeof(styles) / sizeof(*styles); i++)
-            if (!strcasecmp(part, styles[i]))
+            if (!strcasecmp(part, styles[i].data))
                 border->shown = true;
 }
 

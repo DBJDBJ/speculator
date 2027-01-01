@@ -1,6 +1,7 @@
 #include "css/system_fonts.h"
 #include "renderer/renderer.h"
 #include <dbj_log.h>
+#include <dbj_str_view.h>
 
 #include <fontconfig/fontconfig.h>
 #include <dbj_defer.h>
@@ -57,9 +58,10 @@ void log_system_font_probe(void)
         return;
     }
 
-    static const char *generic[] = {"sans-serif", "serif", "monospace"};
+    static const dbj_str_view generic[] = {
+        DBJ_SS_INIT("sans-serif"), DBJ_SS_INIT("serif"), DBJ_SS_INIT("monospace")};
     for (size_t index = 0; index < sizeof generic / sizeof *generic; index++)
-        log_generic_match(generic[index]);
+        log_generic_match(generic[index].data);
 }
 
 const char *system_font_match(css_font_cache *fontCache, const char *name, size_t nameLen)

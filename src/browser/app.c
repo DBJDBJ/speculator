@@ -15,6 +15,7 @@
 #include <dbj_alloc.h>
 #include <dbj_required_compile_time.h>
 #include <dbj_exe_dir.h>
+#include <dbj_str_view.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -184,8 +185,10 @@ int app_run(int argc, char *argv[static argc + 1])
     // speculator.ini's load_local_tests: pages/'s five rendering-feature
     // test pages, each in its own tab, repeated this many times -- see
     // pages/chapter.html for what each one exercises.
-    static const char *const localTestPages[] = {
-        "box_model", "linked_stylesheet", "selectors", "text_wrapping", "flex_layout"};
+    //
+    static const dbj_str_view localTestPages[] = {
+        DBJ_SS_INIT("box_model"), DBJ_SS_INIT("linked_stylesheet"), DBJ_SS_INIT("selectors"),
+        DBJ_SS_INIT("text_wrapping"), DBJ_SS_INIT("flex_layout")};
     constexpr int localTestPageCount = sizeof(localTestPages) / sizeof(*localTestPages);
     if (dbj_config.load_local_tests > 0)
         DBJ_WARN_LOG("load_local_tests=%d will open %d tabs and load them concurrently against "
@@ -196,7 +199,7 @@ int app_run(int argc, char *argv[static argc + 1])
     for (int round = 0; round < dbj_config.load_local_tests; round++)
         for (int pageIndex = 0; pageIndex < localTestPageCount; pageIndex++)
         {
-            tab_ptr_result_t added = tab_bar_add(bar, localTestPages[pageIndex], "");
+            tab_ptr_result_t added = tab_bar_add(bar, localTestPages[pageIndex].data, "");
             if (DBJ_RESULT_IS_ERR(added))
             {
                 DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
@@ -204,7 +207,7 @@ int app_run(int argc, char *argv[static argc + 1])
             }
 
             char url[64];
-            snprintf(url, sizeof url, "file://pages/%s.html", localTestPages[pageIndex]);
+            snprintf(url, sizeof url, "file://pages/%s.html", localTestPages[pageIndex].data);
             char *urlCopy = DBJ_STRDUP(url);
             if (urlCopy)
                 navigate_tab(added.ok.my_value, urlCopy);

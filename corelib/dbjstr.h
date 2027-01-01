@@ -88,4 +88,21 @@ sized to fit.
     typeof(struct { unsigned char data[sizeof("" s_ "")]; }) \
     name_ = { .data = "" s_ "" }
 
+/*
+DBJSTR_CAST_TO(Type_, literal) : cast a literal to an already-named
+DBJSTR(sz), for a table of same-kind literals that must share one type.
+
+    typedef DBJSTR(8) BorderStyleName;
+    static_assert(sizeof("dashed") <= sizeof(BorderStyleName));
+
+    static const BorderStyleName styles[] = {
+        DBJSTR_CAST_TO(BorderStyleName, "solid"),
+        DBJSTR_CAST_TO(BorderStyleName, "dashed"),
+    };
+
+you might need array of sam DBJSTR types made from different literals, use this
+
+*/
+#define DBJSTR_CAST_TO(Type_, s_) ((Type_){.data = "" s_ ""})
+
 #endif /* DBJSTR_H */
