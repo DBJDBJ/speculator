@@ -182,13 +182,13 @@ int app_run(int argc, char *argv[static argc + 1])
     }
 
 #if DBJ_DEBUG_BUILD
-    // speculator.ini's load_local_tests: pages/'s five rendering-feature
+    // speculator.ini's load_local_tests: pages/'s six rendering-feature
     // test pages, each in its own tab, repeated this many times -- see
     // pages/chapter.html for what each one exercises.
     //
     static const dbj_str_view localTestPages[] = {
         DBJ_SS_INIT("box_model"), DBJ_SS_INIT("linked_stylesheet"), DBJ_SS_INIT("selectors"),
-        DBJ_SS_INIT("text_wrapping"), DBJ_SS_INIT("flex_layout")};
+        DBJ_SS_INIT("text_wrapping"), DBJ_SS_INIT("flex_layout"), DBJ_SS_INIT("tablegrinder")};
     constexpr int localTestPageCount = sizeof(localTestPages) / sizeof(*localTestPages);
     if (dbj_config.load_local_tests > 0)
         DBJ_WARN_LOG("load_local_tests=%d will open %d tabs and load them concurrently against "
