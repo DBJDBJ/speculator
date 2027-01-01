@@ -106,7 +106,7 @@ bool init_renderer(void)
     if (!window || !renderer)
         return false;
 
-    SDL_Surface *iconSurface = IMG_Load("assets/icons/app_icon.png");
+    SDL_Surface *iconSurface = IMG_Load("assets/speculator/transparent-splash.png");
     if (iconSurface)
     {
         SDL_SetWindowIcon(window, iconSurface);
