@@ -19,6 +19,9 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/file.h>
 
 char SPECULATOR_SEMVER_STR[semver_str_size] = SPECULATOR_SEMVER_STR_LITERAL;
 
@@ -116,6 +119,30 @@ int app_run(int argc, char *argv[static argc + 1])
         printf("%s\n", SPECULATOR_SEMVER_STR);
         return EXIT_SUCCESS;
     }
+
+    // Refuse a second instance: an exclusive, non-blocking flock on a lock
+    // file beside the executable (same directory speculator.log uses).
+    // Left open for the rest of this process's life -- inherited by the
+    // detached child below, since flock locks belong to the open file
+    // description fork() duplicates, not to either process by itself.
+    char lockPath[DBJ_EXE_PATH_BUFFER_SIZE];
+    dbj_exe_relative_path("speculator.lock", lockPath);
+    int lockFile = open(lockPath, O_CREAT | O_RDWR, 0644);
+    if (lockFile >= 0 && flock(lockFile, LOCK_EX | LOCK_NB) != 0)
+    {
+        fprintf(stderr, "speculator is already running\n");
+        return EXIT_FAILURE;
+    }
+
+    // Detach from the launching shell so it gets its prompt back right away,
+    // instead of blocking until this window closes -- whether run via
+    // `make run` or invoked directly. A fork() failure just leaves it
+    // running in the foreground as before; not fatal either way.
+    pid_t child = fork();
+    if (child > 0)
+        _exit(EXIT_SUCCESS); /* parent: hand the shell back immediately */
+    if (child == 0)
+        setsid(); /* detach from the controlling terminal entirely */
 
     // assets/ and pages/ are opened throughout src/ relative to the repo
     // root; bin/speculator_dbg only sees them if its cwd is made to match,

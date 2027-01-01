@@ -4,19 +4,24 @@ CC = gcc-15
 # once, rather than in every .c file that happens to need one.
 CPPFLAGS += -Iinclude -Icorelib -Icorelib/mem -Icachelib -D_DEFAULT_SOURCE
 
-# BUILD selects the compile mode: debug (default -- -O0, assert() and
-# the NDEBUG-guarded checks in src/ stay live) or release (-O2, NDEBUG
-# defined, those checks compiled out). Object files land in
-# build/$(BUILD) so switching modes never links stale objects built
-# under the other one.
-BUILD ?= debug
+# BUILD selects the compile mode: debug (-O0, assert() and the
+# NDEBUG-guarded checks in src/ stay live) or release (-O2, NDEBUG
+# defined, those checks compiled out). There is no default -- pick one
+# explicitly with `make debug`, `make release`, or `make BUILD=debug|
+# release <target>` directly. Object files land in build/$(BUILD) so
+# switching modes never links stale objects built under the other one.
+BUILD ?=
+# Targets that don't compile anything: bare `make <one of these>`
+# needs no BUILD choice.
+BUILD_FREE_GOALS := clean compiledb corelib-test cache cache-test debug release
+GOALS := $(if $(MAKECMDGOALS),$(MAKECMDGOALS),all)
 ifeq ($(BUILD),release)
 CFLAGS ?= -O2
 CPPFLAGS += -DNDEBUG
 else ifeq ($(BUILD),debug)
 CFLAGS ?= -g -O0
-else
-$(error BUILD must be debug or release, got '$(BUILD)')
+else ifneq ($(filter-out $(BUILD_FREE_GOALS),$(GOALS)),)
+$(error BUILD must be debug or release -- run `make debug` or `make release`)
 endif
 CFLAGS += -std=c23 -Wall -pthread
 LDLIBS += -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lm -lcurl -lfontconfig -pthread
@@ -60,6 +65,12 @@ VERSION_FILE := VERSION
 VERSION_HEADER := $(OBJ_DIR)/dbj_version_gen.h
 
 all: bump-version $(TARGET)
+
+debug:
+	$(MAKE) BUILD=debug all
+
+release:
+	$(MAKE) BUILD=release all
 
 $(TARGET): $(OBJS) $(CACHE_LIB) Makefile
 	@mkdir -p $(BIN_DIR)
@@ -108,7 +119,6 @@ cache-test: $(CACHE_LIB)
 	$(abspath $(OBJ_DIR))/test_cache $$(mktemp -d $(abspath $(OBJ_DIR))/cache_test.XXXXXX)/cache
 
 clean:
-	rm -rf build
 	rm -f $(BIN_DIR)/speculator $(BIN_DIR)/speculator_dbg $(BIN_DIR)/corelib_smoke_test
 
 # Regenerates compile_commands.json (needs `bear`: apt install bear) so
@@ -116,8 +126,9 @@ clean:
 # flags instead of guessing them. Goes stale whenever a .c file is
 # added/removed or these flags change -- rerun this after that.
 compiledb: clean
+	rm -rf build
 	bear -- $(MAKE) all
 
 -include $(DEPS)
 
-.PHONY: all run clean bump-version compiledb corelib-test cache cache-test
+.PHONY: all debug release run clean bump-version compiledb corelib-test cache cache-test
