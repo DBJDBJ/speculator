@@ -49,7 +49,7 @@ HEADERS := dbj_hashmap.h \
            dbj_hash_key.h \
            dbj_hash_string.h \
            dbj_arena.h \
-           $(CORELIB)/dbj_str.h \
+           $(CORELIB)/dbjstr.h \
            $(CORELIB)/dbj_str_slice.h \
            $(CORELIB)/dbj_result.h \
            $(CORELIB)/dbj_required_compile_time.h

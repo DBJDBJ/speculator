@@ -39,7 +39,7 @@
 #include <dbj_log.h>
 #include <dbj_macros.h>
 #include <dbj_clintro.h>
-#include <dbj_str.h>
+#include <dbjstr.h>
 
 #define DBJ_INIFILE_IMPLEMENTATION
 #include <third_party/inifile/inifile.h>
@@ -181,48 +181,32 @@ TEST(Demo, defer_and_loop) {
 }
 
 // -----------------------------------------------------------------------------
-// Basic CRUD tests for DEFINE_DBJSTR_TYPE (dbj_str.h): a factory method per
-// fixed-size byte buffer type, exercised with TAU TEST()s like everything
-// else in this file rather than as a separate standalone test file.
-DEFINE_DBJSTR_TYPE(str16, 16)
+// Basic tests for DBJSTR (dbjstr.h): a fixed-capacity, null-terminated
+// string value type, exercised with TAU TEST()s like everything else in
+// this file rather than as a separate standalone test file.
+typedef DBJSTR(16) str16;
 
-TEST(dbj_str, create_copies_source_bytes) {
-    unsigned char src[16] = "hello";
-    str16 s = str16_create(src);
-    REQUIRE_TRUE(memcmp(s.data, src, 16) == 0, "create must copy all sz bytes");
+TEST(dbjstr, literal_init_copies_text) {
+    str16 s = {.data = "hello"};
+    REQUIRE_TRUE(strcmp((const char *)s.data, "hello") == 0, "literal init must copy the text");
 }
 
-TEST(dbj_str, read_roundtrips_data) {
-    unsigned char src[16] = "roundtrip";
-    str16 s = str16_create(src);
-
-    unsigned char dest[16] = {};
-    str16_read(&s, dest);
-    REQUIRE_TRUE(memcmp(dest, src, 16) == 0, "read must yield back what create stored");
+TEST(dbjstr, copy_to_dbjstr_replaces_content) {
+    str16 s = {.data = "first"};
+    REQUIRE_TRUE(copy_to_dbjstr(s, "second"), "copy_to_dbjstr must succeed when the text fits");
+    REQUIRE_TRUE(strcmp((const char *)s.data, "second") == 0, "copy_to_dbjstr must overwrite prior data");
 }
 
-TEST(dbj_str, update_replaces_data) {
-    unsigned char first[16] = "first";
-    unsigned char second[16] = "second";
-
-    str16 s = str16_create(first);
-    s = str16_update(s, second);
-
-    unsigned char dest[16] = {};
-    str16_read(&s, dest);
-    REQUIRE_TRUE(memcmp(dest, second, 16) == 0, "update must overwrite prior data");
-    CHECK_TRUE(memcmp(dest, first, 16) != 0, "update must not leave the old data behind");
+TEST(dbjstr, copy_to_dbjstr_rejects_oversize) {
+    str16 s = {.data = "unchanged"};
+    CHECK_TRUE(!copy_to_dbjstr(s, "this text is far too long to fit"),
+               "copy_to_dbjstr must reject text past capacity - 1");
+    REQUIRE_TRUE(strcmp((const char *)s.data, "unchanged") == 0, "a rejected copy must leave destination unchanged");
 }
 
-TEST(dbj_str, delete_zeroes_data) {
-    unsigned char src[16] = "to be erased";
-    str16 s = str16_create(src);
-    s = str16_delete(s);
-
-    unsigned char zero[16] = {};
-    unsigned char dest[16] = {};
-    str16_read(&s, dest);
-    REQUIRE_TRUE(memcmp(dest, zero, 16) == 0, "delete must zero-fill the data");
+TEST(dbjstr, dbj_cstr_gives_c_string) {
+    str16 s = {.data = "cstr"};
+    REQUIRE_TRUE(strcmp(DBJ_CSTR(s), "cstr") == 0, "DBJ_CSTR must hand back the text as a char *");
 }
 
 // -----------------------------------------------------------------------------

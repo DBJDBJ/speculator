@@ -18,7 +18,7 @@
 #include "dbj_hash_key.h"
 
 #include <dbj_result.h>
-#include <dbj_str.h>
+#include <dbjstr.h>
 
 #include <stddef.h>
 #include <stdio.h>  /* snprintf, for DBJ_MAKERESULT's err factory */
@@ -30,8 +30,8 @@
 /* str32 is declared by dbj_hash_key.h -- KeyString defaults to it, so
    the key side cannot wait for this one. These two are the sizes only
    the value side uses. */
-DEFINE_DBJSTR_TYPE(str64, 64)
-DEFINE_DBJSTR_TYPE(str128, 128)
+typedef DBJSTR(64) str64;
+typedef DBJSTR(128) str128;
 
 typedef enum
 {
@@ -69,7 +69,7 @@ typedef struct
 #define DBJ_HASH_STRING_FILLER(type_)                      \
     [[nodiscard]] static inline type_ type_##_fill(const char *text) \
     {                                                      \
-        type_ result = {.size_ = sizeof(result.data)};      \
+        type_ result = {0}; /* zero-fills the buffer */     \
         size_t length = strlen(text);                      \
         if (length > sizeof(result.data))                  \
         {                                                  \

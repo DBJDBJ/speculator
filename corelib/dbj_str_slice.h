@@ -9,10 +9,10 @@
         https://nullprogram.com/blog/2025/01/19/
     (public domain / Unlicense upstream)
 
-    This is the *complement* of DEFINE_DBJSTR_TYPE in dbj_str.h, not a
-    replacement for it. The two answer different questions:
+    This is the *complement* of DBJSTR in dbjstr.h, not a replacement
+    for it. The two answer different questions:
 
-        dbj_str.h    str256, str1024, ...   owned, fixed-size, by value,
+        dbjstr.h     str256, str1024, ...   owned, fixed-size, by value,
                                             no length field -- the whole
                                             buffer travels with the value
 

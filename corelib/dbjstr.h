@@ -65,4 +65,27 @@ copy_to_dbjstr_(void *data, size_t capacity, const char source[restrict static 1
 // when needing C str from DBJSTR
 #define DBJ_CSTR(s)   ((const char *)(s).data)
 
+/*
+DBJSTR_LIT(name, literal) : declare and initialise in one go, 
+sized to fit.
+
+    DBJSTR_LIT(thisfile, __FILE__);
+    static const DBJSTR_LIT(hello, "Hello");
+    constexpr    DBJSTR_LIT(bye, "Bye");
+
+    puts((const char *)thisfile.data);
+
+    sizeof(hello.data)                // 6: text + '\0', compile time
+    sizeof(hello.data) - 1            // 5: text length, compile time
+
+- Literals only. No static_assert needed, the size comes from the literal.
+- Works at global scope and inside functions.
+- To assign to e.g. str256, copy the text:
+  copy_to_dbjstr(a, (const char *)hello.data)
+- constexpr and non-ASCII text: use u8"..."
+*/
+#define DBJSTR_LIT(name_, s_)                                \
+    typeof(struct { unsigned char data[sizeof("" s_ "")]; }) \
+    name_ = { .data = "" s_ "" }
+
 #endif /* DBJSTR_H */

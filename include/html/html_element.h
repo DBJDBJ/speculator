@@ -4,16 +4,16 @@
    migration moves every tag->name dispatch chain onto. */
 
 #include <dbj_result.h>
-#include <dbj_str.h>
+#include <dbjstr.h>
 #include <SDL2/SDL.h>
 
 /* 16 bytes, enough for the longest name in html_element.c's table plus a NUL and slack. */
-DEFINE_DBJSTR_TYPE(HtmlTagName, 16)
+typedef DBJSTR(16) HtmlTagName;
 static_assert(sizeof("blockquote") <= sizeof(((HtmlTagName *)0)->data),
               "a tag name longer than 16 for HtmlTagName, turned up -- widen it");
 
 /* Builds an HtmlTagName from a string literal at the call site, zero-padded and NUL-terminated. */
-#define HTML_TAG_NAME_LITERAL(s_) ((HtmlTagName){.size_ = 16, .data = "" s_ ""})
+#define HTML_TAG_NAME_LITERAL(s_) ((HtmlTagName){.data = "" s_ ""})
 
 /* One value per tag name special-cased anywhere in the pipeline, plus UNKNOWN; no switch on this enum may ever have a default case. */
 typedef enum : unsigned short

@@ -29,7 +29,7 @@
     Configure before including, or take the defaults:
 
         KeyOrdinal      the ordinal key type (unsigned int)
-        KeyString       the string key type, a DEFINE_DBJSTR_TYPE name
+        KeyString       the string key type, a DBJSTR name
                         (str32)
 
     ------------------------------------------------------------------
@@ -54,7 +54,7 @@
 
 #include "dbj_arena.h"
 
-#include <dbj_str.h>
+#include <dbjstr.h>
 #include <dbj_str_slice.h>
 
 #include <stdint.h>
@@ -64,7 +64,7 @@
    defaults to it -- the key side must not depend on the value side
    being included first. The value side includes this header and
    declares the sizes it adds. */
-DEFINE_DBJSTR_TYPE(str32, 32)
+typedef DBJSTR(32) str32;
 
 /* Ordinal: the key is its own hash, so nothing is stored beyond the
    number and no collision is possible. */
@@ -72,9 +72,9 @@ DEFINE_DBJSTR_TYPE(str32, 32)
 #define KeyOrdinal unsigned int
 #endif
 
-/* String: an alias to a DEFINE_DBJSTR_TYPE name, not a fresh
-   instantiation -- str32 already exists, and a second 32-byte type
-   would be a duplicate with a different name. */
+/* String: an alias to a DBJSTR name, not a fresh instantiation --
+   str32 already exists, and a second 32-byte type would be a
+   duplicate with a different name. */
 #ifndef KeyString
 #define KeyString str32
 #endif
@@ -106,10 +106,13 @@ typedef struct
     return (HashKey){.kind = KT_ORDINAL, .ord = ordinal};
 }
 
-/* Truncates what does not fit, as the value-side fillers do. */
+/* Truncates what does not fit, as the value-side fillers do. The
+   designated initializer below zero-fills .str (an unlisted union
+   member) before memcpy overwrites the first `length` bytes -- no
+   explicit zeroing needed. */
 [[nodiscard]] static inline HashKey hash_key_string(const char *text)
 {
-    HashKey result = {.kind = KT_STRING, .str = {.size_ = sizeof(result.str.data)}};
+    HashKey result = {.kind = KT_STRING};
     size_t length = strlen(text);
     if (length > sizeof(result.str.data))
     {
@@ -182,9 +185,9 @@ typedef enum : unsigned short
    The two operations every key kind must answer
    ------------------------------------------------------------------ */
 
-/* FNV-1a over the whole fixed buffer, trailing zeros included: the
-   buffer is zero-filled by the factory, so two equal strings hash the
-   same without a strlen first.
+/* FNV-1a over the whole fixed buffer, trailing zeros included: every
+   filler zero-fills its buffer before writing the text, so two equal
+   strings hash the same without a strlen first.
 
    Eight bytes at a time, not one. FNV-1a's multiply is a dependency
    chain -- each round needs the previous round's product -- so a
