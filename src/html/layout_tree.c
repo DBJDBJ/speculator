@@ -1,6 +1,5 @@
 #include "html/formatting.h"
 #include "html/dom_node.h"
-#include "browser/tabs.h"
 #include "browser/page.h"
 #include <dbj_log.h>
 
