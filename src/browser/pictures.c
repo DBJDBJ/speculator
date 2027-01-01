@@ -172,7 +172,7 @@ void update_pictures(tab_t *tab)
                 parse_style(picture->tag, &page->fontCache); /* it gets a frame */
             picture->surface = nullptr; /* the page has it now */
         }
-        page->layout(page);
+        page->compute_geometry(page);
     }
 
     if (load->placed == load->count)

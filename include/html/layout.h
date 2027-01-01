@@ -46,14 +46,14 @@ typedef struct positioned_word
     struct positioned_word *next;
 } positioned_word;
 
-typedef struct line_node
+typedef struct text_line_node
 {
     positioned_word* text;
     positioned_word* lastWord;
-    struct line_node* next;
+    struct text_line_node* next;
     double width;
     double baseline;
-} line_node;
+} text_line_node;
 
 typedef enum : unsigned char
 {
@@ -102,33 +102,52 @@ typedef struct
 } grid_span;
 
 struct layout_node{
-    layout_rect layout;
-    dom_node* tag;       /* nullptr for LAYOUT_RUN */
-    layout_type type;
-    layout_behavior behavior; /* set once by make_behavior; read everywhere as the discriminant */
-    double measuredWidth; /* as wide as its content, in a flex box this wide inside: */
-    double measuredIn;
-    bool measured;       /* the two above hold for this layout of the page */
-    double settledWidth; /* given this width by a flex box, it is this tall by itself: */
-    double settledHeight;
-    bool settled;        /* the two above hold for this layout of the page */
-    bool outdated;       /* its size is known, but what is in it is not in place yet */
-    bool startsLine;     /* first of its line in a flex box that wraps */
-    grid_span area[gridAxes]; /* in a grid: its place, by grid_axis */
-    double areaWidth;
-    int tracks[gridAxes]; /* of a grid box: how many columns and rows; 0 until it is laid out */
-    struct line_node* lines;
-    struct line_node* lastLine;
-    struct layout_node* next;
-    struct layout_node* parent;
-    struct layout_node* child;
-    struct layout_node* lastChild;
-    struct layout_node* nextAllocation;
+    /* Intrinsic to the HTML -- identity and tree shape, set once by
+       build_topology() and never touched by compute_geometry(). */
+    struct {
+        dom_node* tag;       /* nullptr for LAYOUT_RUN */
+        layout_type type;
+        layout_behavior behavior; /* set once by make_behavior; read everywhere as the discriminant */
+        struct layout_node* next;
+        struct layout_node* parent;
+        struct layout_node* child;
+        struct layout_node* lastChild;
+    } topology;
+    /* Positions and dimensions added to topology, relative to the current
+       window: the part compute_geometry() computes, and the only part a
+       resize or a picture/font arriving ever changes. */
+    struct {
+        layout_rect rect;
+        double measuredWidth; /* as wide as its content, in a flex box this wide inside: */
+        double measuredIn;
+        bool measured;       /* the two above hold for this layout of the page */
+        double settledWidth; /* given this width by a flex box, it is this tall by itself: */
+        double settledHeight;
+        bool settled;        /* the two above hold for this layout of the page */
+        bool outdated;       /* its size is known, but what is in it is not in place yet */
+        bool startsLine;     /* first of its line in a flex box that wraps */
+        grid_span area[gridAxes]; /* in a grid: its place, by grid_axis */
+        double areaWidth;
+        int tracks[gridAxes]; /* of a grid box: how many columns and rows; 0 until it is laid out */
+        struct text_line_node* textLines;
+        struct text_line_node* lastTextLine;
+    } geometry;
+    struct layout_node* nextAllocation; /* allocation-tracking chain for free_layout(); reworking this
+                                            around a dynamic arena is a later step, not this one */
 };
 
-void build_layout(page_t *page);
-/* Lays out the page again, for instance after the window changed size. */
-void layout_page(page_t *page);
+/* Builds the layout tree from the DOM -- parent/child, identity, Behavior --
+   the topology: intrinsic to the HTML, independent of the window's size.
+   Leaves geometry to the caller: a fresh topology has none yet, so every
+   caller takes compute_geometry() itself, explicitly, right after --
+   never the other way around, and never taken on the caller's behalf
+   here, so the two steps stay visible at each call site instead of one
+   hiding inside the other. */
+void build_topology(page_t *page);
+/* Computes x/y/w/h over the existing layout tree, relative to the current
+   window size -- the geometry: added to topology, not part of it, and the
+   only half that changes on a plain resize or a picture/font arriving. */
+void compute_geometry(page_t *page);
 void free_layout(layout_node *nodes);
 void clear_layout_lines(layout_node *node);
 void bfc_layout(layout_node *root, double x, double y, double *w, double *h, bool fitContent, bool onlyOne);

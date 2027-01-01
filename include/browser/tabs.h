@@ -8,14 +8,27 @@ typedef struct tab_load tab_load;
 typedef struct picture_load picture_load;
 typedef struct font_face_load font_face_load;
 
+/* What this tab currently knows about its own page -- not a fact about the
+   tab itself (a tab is a GUI element: title, favicon, history, bookmark
+   flag), but about the page_t it refers to by tab_t::pageIndex below: no
+   page reserved yet, one reserved and being built in the background (not
+   yet safe to read), or a complete page reachable through pageIndex.
+   Still a tab_t field, not a page_t one, on purpose: pageIndex itself
+   stays -1 until the page is fully built (see finish_tab_load(), tabs.c),
+   so nothing ever reads a page_t through a tab before it is ready --
+   that late publish is the actual cross-thread guard; this enum only
+   names what it is guarding. Moving this onto page_t itself, with its
+   own atomic state and an earlier pageIndex publish, is a real next step,
+   not done here -- see architecture/feasible/application/
+   application_structure/application_structure.md. */
 typedef enum : unsigned char{
-    TAB_UNINITIALIZED,
-    TAB_LOADING,
-    TAB_READY
-} tab_state_t;
+    PAGE_NONE,    /* no page reserved; src, if any, hasn't started loading */
+    PAGE_LOADING, /* a page is reserved and being built on a background thread */
+    PAGE_READY    /* pageIndex points at a complete, readable page */
+} page_state_t;
 
 typedef struct tab_t{
-    tab_state_t state;
+    page_state_t pageState;
     cache_reason_t reason; /* what the user did to get to src; for all that the page needs */
     tab_load *load;
     picture_load *pictures; /* those still to come; nullptr when none are */
@@ -70,7 +83,7 @@ void clear_tabs(void);
 /* Once per wake of the main loop, before drawing: the only place that moves
    loads along -- architecture/feasible/application/application_structure/
    application_structure.md. Takes in what finished, takes back what was
-   cancelled, then starts every tab still TAB_UNINITIALIZED. Drawing never
+   cancelled, then starts every tab still PAGE_NONE. Drawing never
    starts a load. */
 void update_tab_loads(void);
 void navigate_tab(tab_t *tab, char *url);
@@ -84,7 +97,7 @@ void reload_tab(tab_t *tab);
    never this directly. */
 void tab_release(tab_t *tab);
 
-/* Builds tab's title/logo textures and src, and leaves it TAB_UNINITIALIZED
+/* Builds tab's title/logo textures and src, and leaves it PAGE_NONE
    with no page: update_tab_loads gives it one -- called only by
    tab_bar_add (browser/tabbar.h), right after it hands back a free slot.
    false on any failure (nothing left half-built needs freeing: on failure

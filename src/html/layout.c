@@ -66,24 +66,24 @@ bool css_length_has_numeric_value(css_length length)
 /* The nearest box around node that stands for an element, not an anonymous wrapper. */
 [[nodiscard]] static const layout_node *containing_box(const layout_node *node)
 {
-    const layout_node *box = node->parent;
-    while (box && !box->tag)
-        box = box->parent;
+    const layout_node *box = node->topology.parent;
+    while (box && !box->topology.tag)
+        box = box->topology.parent;
     return box;
 }
 
 /* 0 while box is being measured to fit its content: its own width is not known yet. */
 double box_content_width(const layout_node *box)
 {
-    double width = box->layout.w - box_inset(box, SIDE_LEFT) - box_inset(box, SIDE_RIGHT);
+    double width = box->geometry.rect.w - box_inset(box, SIDE_LEFT) - box_inset(box, SIDE_RIGHT);
     return width > 0 ? width : 0;
 }
 
 [[nodiscard]] static double containing_width(const layout_node *node)
 {
     const layout_node *box = containing_box(node);
-    if (box && box == node->parent && box->tag->style.displayInner == DISPLAY_INNER_GRID)
-        return node->areaWidth;
+    if (box && box == node->topology.parent && box->topology.tag->style.displayInner == DISPLAY_INNER_GRID)
+        return node->geometry.areaWidth;
     return box ? box_content_width(box) : WINDOW_W;
 }
 
@@ -95,7 +95,7 @@ bool has_percent(css_length length)
 double box_length_px(const layout_node *node, css_length length)
 {
     return css_length_to_pixels(length, has_percent(length) ? containing_width(node) : 0,
-                             WINDOW_W, WINDOW_H, tag_font_size_px(node->tag), 16);
+                             WINDOW_W, WINDOW_H, tag_font_size_px(node->topology.tag), 16);
 }
 
 double border_px(const dom_node *tag, box_side side)
@@ -123,13 +123,13 @@ double box_inset(const layout_node *node, box_side side)
         padding = BOXPX(node, paddingleft);
         break;
     }
-    return border_px(node->tag, side) + padding;
+    return border_px(node->topology.tag, side) + padding;
 }
 
 /* A width or height as written, to the size of the whole box. */
 [[nodiscard]] static double whole_box(const layout_node *node, double size, double insets)
 {
-    if (!node->tag->style.borderBox)
+    if (!node->topology.tag->style.borderBox)
         return size + insets;
     return size > insets ? size : insets;
 }
@@ -152,7 +152,7 @@ double box_inset(const layout_node *node, box_side side)
 
 double box_clamp_width(const layout_node *node, double width)
 {
-    if (!width_is_known(node, node->tag->style.maxWidth))
+    if (!width_is_known(node, node->topology.tag->style.maxWidth))
         return width;
     double limit = whole_box(node, BOXPX(node, maxWidth), horizontal_insets(node));
     return width < limit ? width : limit;
@@ -160,7 +160,7 @@ double box_clamp_width(const layout_node *node, double width)
 
 bool box_height(const layout_node *node, double *height)
 {
-    css_length length = node->tag->style.height;
+    css_length length = node->topology.tag->style.height;
     if (!css_length_has_numeric_value(length))
         return false;
 
@@ -173,7 +173,7 @@ bool box_height(const layout_node *node, double *height)
             return false;
         basis -= vertical_insets(box);
     }
-    double size = css_length_to_pixels(length, basis, WINDOW_W, WINDOW_H, tag_font_size_px(node->tag), 16);
+    double size = css_length_to_pixels(length, basis, WINDOW_W, WINDOW_H, tag_font_size_px(node->topology.tag), 16);
     *height = whole_box(node, size, vertical_insets(node));
     return true;
 }
@@ -253,9 +253,9 @@ typedef struct
     double height;
     natural_size_t natural;
 
-    if (!node->tag->style.fitContent && width_is_known(node, node->tag->style.width))
+    if (!node->topology.tag->style.fitContent && width_is_known(node, node->topology.tag->style.width))
         *width = whole_box(node, BOXPX(node, width), insets);
-    else if (!natural_size(node->tag, &natural))
+    else if (!natural_size(node->topology.tag, &natural))
         return false;
     else if (natural.ratio > 0 && box_height(node, &height))
         *width = (height - vertical_insets(node)) * natural.ratio + insets;
@@ -267,7 +267,7 @@ typedef struct
 bool box_has_natural_size(const layout_node *node)
 {
     natural_size_t ignored;
-    return natural_size(node->tag, &ignored);
+    return natural_size(node->topology.tag, &ignored);
 }
 
 bool box_has_own_width(const layout_node *node)
@@ -283,12 +283,12 @@ bool box_has_own_width(const layout_node *node)
     if (!box_height(node, &height))
     {
         height = vertical_insets(node);
-        if (natural_size(node->tag, &natural))
+        if (natural_size(node->topology.tag, &natural))
             height += natural.ratio > 0 ? box_content_width(node) / natural.ratio : natural.height;
         else
             height += contentHeight;
     }
-    if (!has_percent(node->tag->style.minHeight))
+    if (!has_percent(node->topology.tag->style.minHeight))
     {
         double least = whole_box(node, BOXPX(node, minHeight), vertical_insets(node));
         if (height < least)
@@ -304,7 +304,7 @@ double box_content_height(const layout_node *node, double contentHeight)
 
 [[nodiscard]] static bool is_in_line(const layout_node *node)
 {
-    switch (node->behavior)
+    switch (node->topology.behavior)
     {
     case BEHAVIOR_BOX_TEXT_LINE_CONTENT:
     case BEHAVIOR_PLAINTEXT_TEXT_LINE_CONTENT:
@@ -324,11 +324,11 @@ double box_content_height(const layout_node *node, double contentHeight)
    flex or grid box or a line that space is not this box's to take. */
 [[nodiscard]] static double left_margin(const layout_node *node)
 {
-    const css_styles *style = &node->tag->style;
-    if (!css_length_is_auto(style->marginleft) || is_in_line(node) || node->behavior == BEHAVIOR_BOX_FLEXGRID_NONE)
+    const css_styles *style = &node->topology.tag->style;
+    if (!css_length_is_auto(style->marginleft) || is_in_line(node) || node->topology.behavior == BEHAVIOR_BOX_FLEXGRID_NONE)
         return BOXPX(node, marginleft);
 
-    double space = containing_width(node) - node->layout.w - BOXPX(node, marginright);
+    double space = containing_width(node) - node->geometry.rect.w - BOXPX(node, marginright);
     if (space <= 0)
         return 0;
     return css_length_is_auto(style->marginright) ? space / 2 : space;
@@ -337,16 +337,16 @@ double box_content_height(const layout_node *node, double contentHeight)
 /* Returns the content's height. With fitContent this also sets node's width. */
 static double layout_content(layout_node *node, bool fitContent)
 {
-    if (node->tag->style.displayInner == DISPLAY_INNER_FLEX)
+    if (node->topology.tag->style.displayInner == DISPLAY_INNER_FLEX)
         return flex_layout(node, fitContent);
-    if (node->tag->style.displayInner == DISPLAY_INNER_GRID)
+    if (node->topology.tag->style.displayInner == DISPLAY_INNER_GRID)
         return grid_layout(node, fitContent);
 
     double width = 0, height = 0;
-    bfc_layout(node->child, node->layout.x + box_inset(node, SIDE_LEFT),
-              node->layout.y + box_inset(node, SIDE_TOP), &width, &height, fitContent, 0);
+    bfc_layout(node->topology.child, node->geometry.rect.x + box_inset(node, SIDE_LEFT),
+              node->geometry.rect.y + box_inset(node, SIDE_TOP), &width, &height, fitContent, 0);
     if (fitContent)
-        node->layout.w = box_clamp_width(node, width + horizontal_insets(node));
+        node->geometry.rect.w = box_clamp_width(node, width + horizontal_insets(node));
     return height;
 }
 
@@ -358,42 +358,42 @@ static void layout_block(layout_node *node, double x, double borderBoxY, bool fi
     double width;
     bool fit = false;
     if (box_width(node, &width))
-        node->layout.w = box_clamp_width(node, width);
-    else if (fitContent || node->tag->style.fitContent)
+        node->geometry.rect.w = box_clamp_width(node, width);
+    else if (fitContent || node->topology.tag->style.fitContent)
     {
-        node->layout.w = 0;
+        node->geometry.rect.w = 0;
         fit = true;
     }
     else
     {
         width = containing_width(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
-        node->layout.w = box_clamp_width(node, width > 0 ? width : 0);
+        node->geometry.rect.w = box_clamp_width(node, width > 0 ? width : 0);
     }
 
-    node->layout.x = x + (fit ? BOXPX(node, marginleft) : left_margin(node));
-    node->layout.y = borderBoxY;
+    node->geometry.rect.x = x + (fit ? BOXPX(node, marginleft) : left_margin(node));
+    node->geometry.rect.y = borderBoxY;
 
     double contentHeight = layout_content(node, fit);
     if (fit)
     {
         /* The width is known only now. Content that was measured wider than there is room
            for has to wrap, and content of a centred box has to move. */
-        bool limited = width_is_known(node, node->tag->style.maxWidth);
+        bool limited = width_is_known(node, node->topology.tag->style.maxWidth);
         double room = containing_width(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
-        if (is_in_line(node) && room > 0 && node->layout.w > room)
+        if (is_in_line(node) && room > 0 && node->geometry.rect.w > room)
         {
-            node->layout.w = room;
+            node->geometry.rect.w = room;
             limited = true;
         }
         double left = x + left_margin(node);
-        if (left != node->layout.x || limited)
+        if (left != node->geometry.rect.x || limited)
         {
-            node->layout.x = left;
+            node->geometry.rect.x = left;
             contentHeight = layout_content(node, 0);
         }
     }
 
-    node->layout.h = whole_height(node, contentHeight);
+    node->geometry.rect.h = whole_height(node, contentHeight);
 }
 
 static void set_pixels(layout_rect *layout)
@@ -406,22 +406,22 @@ static void set_pixels(layout_rect *layout)
 
 void set_box_height(layout_node *node, double height)
 {
-    node->layout.h = height;
-    set_pixels(&node->layout);
+    node->geometry.rect.h = height;
+    set_pixels(&node->geometry.rect);
 }
 
 void layout_inline_box(layout_node *node)
 {
     layout_block(node, 0, 0, 1);
-    set_pixels(&node->layout);
+    set_pixels(&node->geometry.rect);
 }
 
 void move_layout(layout_node *node, double byX, double byY)
 {
-    node->layout.x += byX;
-    node->layout.y += byY;
-    set_pixels(&node->layout);
-    for (line_node *line = node->lines; line; line = line->next)
+    node->geometry.rect.x += byX;
+    node->geometry.rect.y += byY;
+    set_pixels(&node->geometry.rect);
+    for (text_line_node *line = node->geometry.textLines; line; line = line->next)
     {
         line->baseline += byY;
         for (positioned_word *item = line->text; item; item = item->next)
@@ -430,21 +430,21 @@ void move_layout(layout_node *node, double byX, double byY)
             item->layout.y += byY;
         }
     }
-    for (layout_node *child = node->child; child; child = child->next)
+    for (layout_node *child = node->topology.child; child; child = child->topology.next)
         move_layout(child, byX, byY);
 }
 
 void translate_boxes(layout_node *node)
 {
-    for (; node; node = node->next)
+    for (; node; node = node->topology.next)
     {
-        translate_boxes(node->child);
-        if (node->type != LAYOUT_BOX)
+        translate_boxes(node->topology.child);
+        if (node->topology.type != LAYOUT_BOX)
             continue;
-        const css_styles *style = &node->tag->style;
-        double fontSize = tag_font_size_px(node->tag);
-        double byX = css_length_to_pixels(style->translateX, node->layout.w, WINDOW_W, WINDOW_H, fontSize, 16);
-        double byY = css_length_to_pixels(style->translateY, node->layout.h, WINDOW_W, WINDOW_H, fontSize, 16);
+        const css_styles *style = &node->topology.tag->style;
+        double fontSize = tag_font_size_px(node->topology.tag);
+        double byX = css_length_to_pixels(style->translateX, node->geometry.rect.w, WINDOW_W, WINDOW_H, fontSize, 16);
+        double byY = css_length_to_pixels(style->translateY, node->geometry.rect.h, WINDOW_W, WINDOW_H, fontSize, 16);
         if (byX != 0 || byY != 0)
             move_layout(node, byX, byY);
     }
@@ -453,20 +453,20 @@ void translate_boxes(layout_node *node)
 /* text-align is set on the element around the run. */
 static void apply_text_align(layout_node *run)
 {
-    double alignment = run->parent->tag->style.textalign.value;
+    double alignment = run->topology.parent->topology.tag->style.textalign.value;
     if (alignment <= 0)
         return;
 
     double factor = alignment >= 2 ? 1.0 : 0.5;
-    for (line_node *line = run->lines; line; line = line->next)
+    for (text_line_node *line = run->geometry.textLines; line; line = line->next)
     {
-        double offset = (run->layout.w - line->width) * factor;
+        double offset = (run->geometry.rect.w - line->width) * factor;
         if (offset <= 0)
             continue;
         for (positioned_word *item = line->text; item; item = item->next)
         {
             item->layout.x += offset;
-            if (item->node->type == LAYOUT_BOX)
+            if (item->node->topology.type == LAYOUT_BOX)
                 move_layout(item->node, offset, 0);
         }
     }
@@ -474,10 +474,10 @@ static void apply_text_align(layout_node *run)
 
 void layout_run(layout_node *run, double x, double y, double available)
 {
-    run->layout.x = x;
-    run->layout.y = y;
+    run->geometry.rect.x = x;
+    run->geometry.rect.y = y;
     double widest = ifc_layout(run, available);
-    run->layout.w = isinf(available) ? widest : available;
+    run->geometry.rect.w = isinf(available) ? widest : available;
     apply_text_align(run);
 }
 
@@ -497,17 +497,17 @@ void bfc_layout(layout_node *root, double x, double y, double *w, double *h, boo
 
     while (node)
     {
-        if (node->type == LAYOUT_BOX)
+        if (node->topology.type == LAYOUT_BOX)
         {
             double marginTop = BOXPX(node, margintop);
             double collapsedTop = marginTop > pendingMarginBottom ? marginTop : pendingMarginBottom;
 
             layout_block(node, x, offY + collapsedTop, fitContent);
 
-            offY = node->layout.y + node->layout.h;
+            offY = node->geometry.rect.y + node->geometry.rect.h;
             pendingMarginBottom = BOXPX(node, marginbottom);
 
-            double outerWidth = node->layout.w + BOXPX(node, marginleft) + BOXPX(node, marginright);
+            double outerWidth = node->geometry.rect.w + BOXPX(node, marginleft) + BOXPX(node, marginright);
             if (outerWidth > *w)
             {
                 *w = outerWidth;
@@ -518,21 +518,21 @@ void bfc_layout(layout_node *root, double x, double y, double *w, double *h, boo
             layout_run(node, x, offY + pendingMarginBottom, fitContent ? INFINITY : containing_width(node));
             pendingMarginBottom = 0;
 
-            if (node->layout.w > *w)
+            if (node->geometry.rect.w > *w)
             {
-                *w = node->layout.w;
+                *w = node->geometry.rect.w;
             }
 
-            offY = node->layout.y + node->layout.h;
+            offY = node->geometry.rect.y + node->geometry.rect.h;
         }
 
-        set_pixels(&node->layout);
+        set_pixels(&node->geometry.rect);
 
         if (onlyOne)
         {
             break;
         }
-        node = node->next;
+        node = node->topology.next;
     }
 
     *h = (offY + pendingMarginBottom) - y;

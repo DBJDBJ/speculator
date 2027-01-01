@@ -1,50 +1,72 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
+#include "renderer/statusbar.h"
 #include "utils/dbj_config.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
+#include <dbj_log.h>
 
 #include <stdio.h>
 #include <string.h>
+#include <pthread.h>
 
 /* Status bar: a narrow left column (1/5 of the width) for heap use vs.
-   capacity, a divider, then a wide right column (the remaining 4/5) for
-   one message -- SPECULATOR_COPYRIGHT until something calls
-   set_status_message, e.g. tabs.c warning that a page is slow to load.
-   Red text once heap headroom (capacity - in use) drops under 1 MB,
-   same red set_status_message uses for isWarning. */
-
-static char statusMessage[160];
-static bool statusMessageIsWarning;
+   capacity, computed fresh every frame from dbj_alloc (nothing to store
+   for it here), a divider, then a wide right column (the remaining 4/5)
+   for the message area -- see statusbar.h for status_bar_t's own shape
+   and why it lives in a header. Red text once heap headroom (capacity -
+   in use) drops under 1 MB, same red isWarning uses. */
 
 constexpr Uint32 noticeMs = 4000;
-static char notice[160];
-static bool noticeIsWarning;
-static Uint32 noticeTicks; /* when it was first shown */
+
+status_bar_t *status_bar_instance(void)
+{
+#if DBJ_DEBUG_BUILD
+    static pthread_t mainThread;
+    static bool mainThreadSet = false;
+    if (!mainThreadSet)
+    {
+        mainThread = pthread_self();
+        mainThreadSet = true;
+    }
+    else if (!pthread_equal(pthread_self(), mainThread))
+        DBJ_FATAL_LOG("%s: wrong thread", __func__);
+#endif
+
+    static status_bar_t instance;
+    return &instance;
+}
+
+[[nodiscard]] static bool segment_active(const status_bar_segment_t *segment)
+{
+    return segment->text[0] && (!segment->expiresAtTicks || SDL_GetTicks() < segment->expiresAtTicks);
+}
 
 void set_status_message(const char *message, bool isWarning)
 {
+    status_bar_segment_t *segment = &status_bar_instance()->segments[0];
     if (!message || !message[0])
     {
-        statusMessage[0] = '\0';
-        statusMessageIsWarning = false;
+        segment->text[0] = '\0';
+        segment->isWarning = false;
         return;
     }
-    snprintf(statusMessage, sizeof statusMessage, "%s", message);
-    statusMessageIsWarning = isWarning;
+    snprintf(segment->text, sizeof segment->text, "%s", message);
+    segment->isWarning = isWarning;
 }
 
 void show_status_notice(const char *message, bool isWarning)
 {
-    snprintf(notice, sizeof notice, "%s", message);
-    noticeIsWarning = isWarning;
-    noticeTicks = SDL_GetTicks();
+    status_bar_segment_t *segment = &status_bar_instance()->segments[1];
+    snprintf(segment->text, sizeof segment->text, "%s", message);
+    segment->isWarning = isWarning;
+    segment->expiresAtTicks = SDL_GetTicks() + noticeMs;
 }
 
 bool status_notice_active(void)
 {
-    return notice[0] && SDL_GetTicks() - noticeTicks <= noticeMs;
+    return segment_active(&status_bar_instance()->segments[1]);
 }
 
 static void draw_status_bar_text(const char *text, SDL_Color fg, SDL_Rect clip)
@@ -112,17 +134,21 @@ void draw_status_bar(void)
     SDL_SetRenderDrawColor(renderer, ACCENT_COLOR.r, ACCENT_COLOR.g, ACCENT_COLOR.b, ACCENT_COLOR.a);
     SDL_RenderFillRect(renderer, &dividerRect);
 
+    status_bar_t *bar = status_bar_instance();
+    status_bar_segment_t *message = &bar->segments[0];
+    status_bar_segment_t *notice = &bar->segments[1];
+    if (notice->text[0] && !segment_active(notice))
+        notice->text[0] = '\0';
+
     char copyrightMessage[160];
     snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s", SPECULATOR_COPYRIGHT);
-    if (notice[0] && !status_notice_active())
-        notice[0] = '\0';
-    const char *message = statusMessage[0] ? statusMessage : notice[0] ? notice : copyrightMessage;
-    bool isWarning = statusMessage[0] ? statusMessageIsWarning : notice[0] && noticeIsWarning;
+    const char *text = message->text[0] ? message->text : notice->text[0] ? notice->text : copyrightMessage;
+    bool isWarning = message->text[0] ? message->isWarning : notice->text[0] && notice->isWarning;
     SDL_Color messageFg = isWarning ? warnFg : tab_fg;
     SDL_Rect messageClip = {
         dividerX + 2 * BORDER_PADDING,
         barRect.y + BORDER_PADDING,
         barRect.w - dividerX - 3 * BORDER_PADDING,
         lineHeight};
-    draw_status_bar_text(message, messageFg, messageClip);
+    draw_status_bar_text(text, messageFg, messageClip);
 }

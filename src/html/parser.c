@@ -427,7 +427,8 @@ void restyle_page(page_t *page)
     dom_clear_styles(page->DOM);
     match_styles(page);
     drop_stale_texts(page->DOM);
-    page->build_layout(page);
+    page->build_topology(page);
+    page->compute_geometry(page);
 }
 
 void fit_page(page_t *page)
@@ -436,7 +437,7 @@ void fit_page(page_t *page)
         return;
     if (!update_media(page))
     {
-        page->layout(page);
+        page->compute_geometry(page);
         return;
     }
     page->restyle(page);
@@ -473,5 +474,8 @@ void create_dom(char *source, page_t *page, const char *src, cache_reason_t reas
 
     apply_styles(page, cancelled);
     if (!cancelled || !atomic_load(cancelled))
-        page->build_layout(page);
+    {
+        page->build_topology(page);
+        page->compute_geometry(page);
+    }
 }

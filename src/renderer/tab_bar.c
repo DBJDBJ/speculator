@@ -103,7 +103,7 @@ void draw_border(int tab_offset)
     while (temp != nullptr)
     {
         page_t *page = page_of(temp);
-        if (temp->state == TAB_READY && page->titleSurface)
+        if (temp->pageState == PAGE_READY && page->titleSurface)
         {
             SDL_Texture *title = SDL_CreateTextureFromSurface(renderer, page->titleSurface);
             if (title)
@@ -149,7 +149,7 @@ void draw_border(int tab_offset)
             FAVICON_WIDTH,
             FAVICON_WIDTH};
 
-        if (temp->state == TAB_LOADING || temp->pictures)
+        if (temp->pageState == PAGE_LOADING || temp->pictures)
         {
             draw_loading_indicator(faviconRect);
         }

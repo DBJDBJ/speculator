@@ -1,5 +1,5 @@
 ---
-version: 0.1
+version: 0.2
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -107,13 +107,13 @@ An earlier draft of this decision indexed a 5×3×3 array by (identity, parent-r
 
 ## Roadmap
 
-Step 1 ends here: `behavior` exists and is correct, but nothing that currently infers parent-relation or text-line-relation by convention has been changed to read it instead — that discovery and rewrite is its own pass, file by file, not assumed safe to do in one sweep. [Step 2 and Step 3](../../logic/layout-rethink/layout_rethink.md#future-a-gradual-evolution) (LayoutWorker, and the LayoutVisitorBuilder/LayoutVisitorWorkerUser pair) are later AADRs of their own, once Step 1 has had call sites migrated onto it.
+Step 1 itself ends here: `behavior` exists and is correct. The call-site migration this section originally set aside as "its own pass, file by file" has since started, two commits the same day `behavior` was declared: `is_in_line()` (`src/html/layout.c`) no longer climbs to `node->parent->type == LAYOUT_RUN` to ask "is this node content of a line" — it switches on `node->behavior`, which already names that as `TEXT_LINE_CONTENT`. `left_margin()` no longer re-derives "is this box a flex/grid item" by walking up to `containing_box(node)` and checking its `displayInner` — it compares `node->behavior == BEHAVIOR_BOX_FLEXGRID_NONE` directly (and `containing_box`'s helper, once that was its only caller, went with it). Neither migration was a full sweep: each moved exactly one inference its own commit named, not every place parent-relation or text-line-relation might still be inferred by convention elsewhere in the codebase — that broader audit is still open, not assumed done by these two. [Step 2 and Step 3](../../logic/layout-rethink/layout_rethink.md#future-a-gradual-evolution) (LayoutWorker, and the LayoutVisitorBuilder/LayoutVisitorWorkerUser pair) remain later AADRs of their own, not started.
 
 ## Consequences
 
 - `layout_node` grows by one byte (an `unsigned char`-backed enum); no change to its allocation or tree shape.
 - `make_behavior` is a small, pure factory: called once per node, no per-call cost beyond a switch and a comparison or two.
-- Existing call sites that infer parent-relation or text-line-relation by convention (e.g. checking a parent's `displayInner`, or checking `node->parent->type == LAYOUT_RUN`) are unchanged by this step and keep working exactly as before; they are candidates for a later pass onto `node->behavior`, not migrated here.
+- Two call sites that inferred parent-relation or text-line-relation by convention are migrated onto `node->behavior` (`is_in_line()`, `left_margin()`, both `src/html/layout.c`, see Roadmap); any others remaining are candidates for the same kind of pass, not yet found or counted.
 - A sixth `layout_type`, or a new value for `layout_parent_relation` or `layout_text_line_relation`, forces `make_behavior` to stop compiling under `-Wswitch-enum` (for a new identity) or makes its `if`/ternary comparisons worth re-checking by hand (for a new parent/text-line value) — either way, a change here is caught, not silently absorbed.
 
 ---

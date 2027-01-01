@@ -64,6 +64,6 @@ void move_item(layout_node *item, double x, double y);
 [[nodiscard]] double align_offset(align_items align, double spare, bool autoBefore, bool autoAfter);
 
 #define CSSPX(tag, property) tag_length_px((tag), (tag)->style.property, #property)
-#define BOXPX(node, property) box_length_px((node), (node)->tag->style.property)
+#define BOXPX(node, property) box_length_px((node), (node)->topology.tag->style.property)
 #define CSS_SPECIFIED(tag, property) (!css_length_is_auto((tag)->style.property))
 #define CSS_NUMERIC(tag, property) (css_length_has_numeric_value((tag)->style.property))

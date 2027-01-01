@@ -1,6 +1,7 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 #include "browser/events.h"
+#include "browser/searchbar.h"
 #include "css/system_fonts.h"
 #include <dbj_log.h>
 
@@ -69,6 +70,7 @@ void update_window_size(void)
 bool init_renderer(void)
 {
     renderer_t *display = renderer_instance();
+    search_bar_t *search_bar = search_bar_instance();
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "2");   // best filtering for scaled textures
     SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "0"); // allow native backing pixels
     SDL_SetHint(SDL_HINT_RENDER_VSYNC, "1");
@@ -126,25 +128,26 @@ bool init_renderer(void)
 
     SDL_Color color = {140, 140, 140};
     dbj_ttf_lock();
-    SDL_Surface *searchSurface = TTF_RenderUTF8_Blended(chrome_font_regular, search_bar.defaultText, color);
+    SDL_Surface *searchSurface = TTF_RenderUTF8_Blended(chrome_font_regular, search_bar->defaultText, color);
     dbj_ttf_unlock();
     if (!searchSurface)
         return false;
-    search_bar.t1 = SDL_CreateTextureFromSurface(renderer, searchSurface);
-    search_bar.dtw = searchSurface->w;
-    search_bar.dth = searchSurface->h;
+    search_bar->t1 = SDL_CreateTextureFromSurface(renderer, searchSurface);
+    search_bar->dtw = searchSurface->w;
+    search_bar->dth = searchSurface->h;
     SDL_FreeSurface(searchSurface);
-    search_bar.text = DBJ_CALLOC(1, 1);
-    search_bar.tw = 0;
-    search_bar.th = BORDER_ICON_H + 5;
-    return search_bar.text != nullptr;
+    search_bar->text = DBJ_CALLOC(1, 1);
+    search_bar->tw = 0;
+    search_bar->th = BORDER_ICON_H + 5;
+    return search_bar->text != nullptr;
 }
 
 void shutdown_renderer(void)
 {
     renderer_t *display = renderer_instance();
+    search_bar_t *search_bar = search_bar_instance();
 
-    DBJ_FREE(search_bar.text);
+    DBJ_FREE(search_bar->text);
     dbj_ttf_lock();
     if (chrome_font_regular)
         TTF_CloseFont(chrome_font_regular);

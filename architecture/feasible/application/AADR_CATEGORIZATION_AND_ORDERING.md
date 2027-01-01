@@ -37,7 +37,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 |---|---|---|---|
 | 2.1 | Event-driven loop instead of 60 redraws a second | <b class="dbj_doing"></b> | built, awaiting a live test<br>[Application structure, AADR](application_structure/application_structure.md#the-main-loop) |
 | 2.2 | Layout runs while drawing | <b class="dbj_doing"></b> | folded into 2.1's AADR<br>[Application structure, AADR](application_structure/application_structure.md#the-main-loop) |
-| 2.3 | Layout rethink | <b class="dbj_tbd"></b> | AADR open, no fix decided<br>[Layout rethink](../logic/layout-rethink/layout_rethink.md)<br>[Layout behavior](layout_behavior/layout_behavior.md) |
+| 2.3 | Layout rethink | <b class="dbj_doing"></b> | step 1 (Behavior declared on LayoutNode) done; steps 2-3 tbd<br>[Layout rethink](../logic/layout-rethink/layout_rethink.md)<br>[Layout behavior](layout_behavior/layout_behavior.md) |
 
 ## **3. Low: useful, can wait**
 
@@ -46,7 +46,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 3.1 | Text moves when a picture arrives above it | <b class="dbj_none"></b> | accepted for now in the pictures AADR<br>[Showing a page before its pictures arrive](pictures_after_page/pictures_after_page.md) |
 | 3.2 | One-command leak check | <b class="dbj_tbd"></b> | on the leak detection AADR's roadmap<br>[Leak detection](memory/mem_leaks.md) |
 | 3.3 | Missing HTML: real tables, italics, list bullets, entities such as `&copy;` | <b class="dbj_doing"></b> | tracked in two tables<br>[Supported markup](supported_markup/supported_markup.md)<br>[Supported HTML entities](entity_decoding/entity_decoding.md) |
-| 3.4 | Window, search bar and menu state moved into the application | <b class="dbj_doing"></b> | window and renderer done, as `renderer_t`; search bar and menu next<br>[Application structure](application_structure/application_structure.md#roadmap) |
+| 3.4 | Window, search bar and menu state moved into the application | <b class="dbj_doing"></b> | window/renderer and search bar done, as `renderer_t`/`search_bar_t`; menu next<br>[Application structure](application_structure/application_structure.md#roadmap) |
 | 3.5 | Broken links in the architecture docs, and old document paths in code comments | <b class="dbj_tbd"></b> | small fix: files moved to `memory/`, and folders renamed to lowercase |
 | 3.6 | Pictures are fetched, and asked about, one at a time | <b class="dbj_done"></b> | now eight at a time: all of politika.rs in about 5 s instead of 14 to 19 s<br>[Showing a page before its pictures arrive](pictures_after_page/pictures_after_page.md) |
 

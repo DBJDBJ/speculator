@@ -57,8 +57,8 @@ typedef struct page_t
     void (*fit)(struct page_t *self);
     void (*restyle)(struct page_t *self);
     serialized_html_ptr_result (*serialize)(const struct page_t *self);
-    void (*build_layout)(struct page_t *self);
-    void (*layout)(struct page_t *self);
+    void (*build_topology)(struct page_t *self);   /* tree shape, from the DOM -- see layout.h */
+    void (*compute_geometry)(struct page_t *self); /* x/y/w/h over that tree -- see layout.h */
     void (*toggle_details)(struct page_t *self, dom_node *details);
     void (*render)(layout_node *root, struct page_t *self);
     void (*render_background)(const struct page_t *self);

@@ -16,9 +16,9 @@
 /* Which columns or rows an item asks for. Its first is -1 when it leaves that open. */
 [[nodiscard]] static grid_span asked_span(const layout_node *item, grid_axis axis)
 {
-    if (!item->tag)
+    if (!item->topology.tag)
         return (grid_span){-1, 1};
-    grid_line start = item->tag->style.gridLines[axis].start, end = item->tag->style.gridLines[axis].end;
+    grid_line start = item->topology.tag->style.gridLines[axis].start, end = item->topology.tag->style.gridLines[axis].end;
     int spanned = start.kind == GRID_LINE_SPAN ? start.number : end.kind == GRID_LINE_SPAN ? end.number : 1;
 
     if (start.kind == GRID_LINE_NUMBER && end.kind == GRID_LINE_NUMBER)
@@ -45,10 +45,10 @@ static bool overlap(grid_span one, grid_span other)
 /* An already placed item that stands where item is to go, or nullptr. */
 static const layout_node *in_the_way(const layout_node *root, const layout_node *item)
 {
-    for (const layout_node *other = root->child; other; other = other->next)
-        if (other != item && other->area[GRID_COLUMNS].first >= 0 && other->area[GRID_ROWS].first >= 0 &&
-            overlap(item->area[GRID_COLUMNS], other->area[GRID_COLUMNS]) &&
-            overlap(item->area[GRID_ROWS], other->area[GRID_ROWS]))
+    for (const layout_node *other = root->topology.child; other; other = other->topology.next)
+        if (other != item && other->geometry.area[GRID_COLUMNS].first >= 0 && other->geometry.area[GRID_ROWS].first >= 0 &&
+            overlap(item->geometry.area[GRID_COLUMNS], other->geometry.area[GRID_COLUMNS]) &&
+            overlap(item->geometry.area[GRID_ROWS], other->geometry.area[GRID_ROWS]))
             return other;
     return nullptr;
 }
@@ -63,40 +63,40 @@ static const layout_node *in_the_way(const layout_node *root, const layout_node 
 static void place_items(layout_node *root)
 {
     /* Items follow each other along one axis; the grid grows along the other. */
-    grid_axis grows = root->tag->style.gridFlow;
+    grid_axis grows = root->topology.tag->style.gridFlow;
     grid_axis along = grows == GRID_ROWS ? GRID_COLUMNS : GRID_ROWS;
 
-    const grid_track_list *given = css_grid_tracks(root->tag, along, false);
+    const grid_track_list *given = css_grid_tracks(root->topology.tag, along, false);
     int limit = given && given->count ? given->count : 1;
-    for (layout_node *item = root->child; item; item = item->next)
+    for (layout_node *item = root->topology.child; item; item = item->topology.next)
     {
-        item->area[GRID_COLUMNS] = asked_span(item, GRID_COLUMNS);
-        item->area[GRID_ROWS] = asked_span(item, GRID_ROWS);
-        int needed = item->area[along].first < 0 ? item->area[along].count : span_end(item->area[along]);
+        item->geometry.area[GRID_COLUMNS] = asked_span(item, GRID_COLUMNS);
+        item->geometry.area[GRID_ROWS] = asked_span(item, GRID_ROWS);
+        int needed = item->geometry.area[along].first < 0 ? item->geometry.area[along].count : span_end(item->geometry.area[along]);
         limit = needed > limit ? needed : limit;
     }
 
-    for (layout_node *item = root->child; item; item = item->next)
+    for (layout_node *item = root->topology.child; item; item = item->topology.next)
     {
-        if (item->area[grows].first < 0 || item->area[along].first >= 0)
+        if (item->geometry.area[grows].first < 0 || item->geometry.area[along].first >= 0)
             continue;
         int first = 0;
         const layout_node *other;
-        for (item->area[along].first = 0; (other = in_the_way(root, item)); item->area[along].first = first)
-            first = span_end(other->area[along]);
-        limit = span_end(item->area[along]) > limit ? span_end(item->area[along]) : limit;
+        for (item->geometry.area[along].first = 0; (other = in_the_way(root, item)); item->geometry.area[along].first = first)
+            first = span_end(other->geometry.area[along]);
+        limit = span_end(item->geometry.area[along]) > limit ? span_end(item->geometry.area[along]) : limit;
     }
 
     int next = 0, line = 0; /* where the search for a free place goes on */
-    for (layout_node *item = root->child; item; item = item->next)
+    for (layout_node *item = root->topology.child; item; item = item->topology.next)
     {
-        if (item->area[grows].first >= 0)
+        if (item->geometry.area[grows].first >= 0)
             continue;
-        grid_span *span = &item->area[along];
+        grid_span *span = &item->geometry.area[along];
         if (span->first >= 0)
         {
             line += span->first < next;
-            for (item->area[grows].first = line; in_the_way(root, item); item->area[grows].first = line)
+            for (item->geometry.area[grows].first = line; in_the_way(root, item); item->geometry.area[grows].first = line)
                 line++;
         }
         else
@@ -104,13 +104,13 @@ static void place_items(layout_node *root)
             const layout_node *other = nullptr;
             do
             {
-                span->first = other ? span_end(other->area[along]) : next;
+                span->first = other ? span_end(other->geometry.area[along]) : next;
                 if (span_end(*span) > limit)
                 {
                     span->first = 0;
                     line++;
                 }
-                item->area[grows].first = line;
+                item->geometry.area[grows].first = line;
                 next = span->first;
             } while ((other = in_the_way(root, item)));
         }
@@ -119,11 +119,11 @@ static void place_items(layout_node *root)
 
     for (int axis = 0; axis < gridAxes; axis++)
     {
-        given = css_grid_tracks(root->tag, (grid_axis)axis, false);
-        root->tracks[axis] = given ? given->count : 0;
-        for (const layout_node *item = root->child; item; item = item->next)
-            if (span_end(item->area[axis]) > root->tracks[axis])
-                root->tracks[axis] = span_end(item->area[axis]);
+        given = css_grid_tracks(root->topology.tag, (grid_axis)axis, false);
+        root->geometry.tracks[axis] = given ? given->count : 0;
+        for (const layout_node *item = root->topology.child; item; item = item->topology.next)
+            if (span_end(item->geometry.area[axis]) > root->geometry.tracks[axis])
+                root->geometry.tracks[axis] = span_end(item->geometry.area[axis]);
     }
 }
 
@@ -146,7 +146,7 @@ static bool track_length(const layout_node *root, track_size size, double availa
 {
     if (size.kind != TRACK_LENGTH || (has_percent(size.length) && isinf(available)))
         return false;
-    *length = fmax(0, tag_length_of(root->tag, size.length, available));
+    *length = fmax(0, tag_length_of(root->topology.tag, size.length, available));
     return true;
 }
 
@@ -154,8 +154,8 @@ static void start_tracks(const layout_node *root, grid_axis axis, double availab
                         track_t tracks[static count])
 {
     static const grid_track content = {{.kind = TRACK_CONTENT}, {.kind = TRACK_CONTENT}};
-    const grid_track_list *given = css_grid_tracks(root->tag, axis, false);
-    const grid_track_list *automatic = css_grid_tracks(root->tag, axis, true);
+    const grid_track_list *given = css_grid_tracks(root->topology.tag, axis, false);
+    const grid_track_list *automatic = css_grid_tracks(root->topology.tag, axis, true);
     int named = given ? given->count : 0;
 
     for (int i = 0; i < count; i++)
@@ -287,15 +287,15 @@ static double layout_tracks(layout_node *root, grid_axis axis, double available,
     /* items in a single track first, so that wider ones ask only for what is missing */
     for (int spanning = 0; spanning < 2; spanning++)
     {
-        for (layout_node *item = root->child; item; item = item->next)
+        for (layout_node *item = root->topology.child; item; item = item->topology.next)
         {
-            grid_span span = item->area[axis];
+            grid_span span = item->geometry.area[axis];
             if ((span.count > 1) != spanning || (columns && !content_matters(span, available, count, tracks)))
                 continue;
             if (columns)
                 measure_width(item, box_content_width(root));
-            double size = columns ? item->layout.w + horizontal_margins(item)
-                                  : item->layout.h + vertical_margins(item);
+            double size = columns ? item->geometry.rect.w + horizontal_margins(item)
+                                  : item->geometry.rect.h + vertical_margins(item);
             make_room(span, size, gap, count, tracks);
         }
     }
@@ -305,7 +305,7 @@ static double layout_tracks(layout_node *root, grid_axis axis, double available,
             tracks[i].least = tracks[i].wanted;
 
     double gaps = count ? gap * (count - 1) : 0, total = gaps;
-    bool fill = !columns || root->tag->style.justifyContent == JUSTIFY_START;
+    bool fill = !columns || root->topology.tag->style.justifyContent == JUSTIFY_START;
     size_tracks(available - gaps, fill, count, tracks);
     for (int i = 0; i < count; i++)
         total += tracks[i].size;
@@ -337,9 +337,9 @@ static void start_at(double start, double gap, int count, track_t tracks[static 
 
 static void set_item_width(const layout_node *root, layout_node *item)
 {
-    const css_styles *style = item->tag ? &item->tag->style : nullptr;
-    double room = fmax(0, item->areaWidth - horizontal_margins(item));
-    align_items justify = own_align(style ? style->justifySelf : ALIGN_AUTO, root->tag->style.justifyItems);
+    const css_styles *style = item->topology.tag ? &item->topology.tag->style : nullptr;
+    double room = fmax(0, item->geometry.areaWidth - horizontal_margins(item));
+    align_items justify = own_align(style ? style->justifySelf : ALIGN_AUTO, root->topology.tag->style.justifyItems);
     bool ownWidth = style && (box_has_own_width(item) || style->fitContent);
     bool autoMargin = style && (css_length_is_auto(style->marginleft) || css_length_is_auto(style->marginright));
 
@@ -348,14 +348,14 @@ static void set_item_width(const layout_node *root, layout_node *item)
         settle_item(item, room);
         return;
     }
-    measure_width(item, item->areaWidth);
-    settle_item(item, ownWidth ? item->layout.w : fmin(item->layout.w, room));
+    measure_width(item, item->geometry.areaWidth);
+    settle_item(item, ownWidth ? item->geometry.rect.w : fmin(item->geometry.rect.w, room));
 }
 
 static void put_item(const layout_node *root, layout_node *item, double x, double y, double height)
 {
-    const css_styles *style = item->tag ? &item->tag->style : nullptr;
-    const css_styles *box = &root->tag->style;
+    const css_styles *style = item->topology.tag ? &item->topology.tag->style : nullptr;
+    const css_styles *box = &root->topology.tag->style;
     align_items align = own_align(style ? style->alignSelf : ALIGN_AUTO, box->alignItems);
     align_items justify = own_align(style ? style->justifySelf : ALIGN_AUTO, box->justifyItems);
     bool autoTop = style && css_length_is_auto(style->margintop);
@@ -364,12 +364,12 @@ static void put_item(const layout_node *root, layout_node *item, double x, doubl
 
     /* what has a size of its own, such as a picture, is not stretched */
     if (style && align == ALIGN_STRETCH && css_length_is_auto(style->height) && !box_has_natural_size(item) &&
-        !autoTop && !autoBottom && fabs(room - item->layout.h) > 0.01)
+        !autoTop && !autoBottom && fabs(room - item->geometry.rect.h) > 0.01)
         stretch_item(item, room);
     finish_item(item);
 
-    double spareWidth = item->areaWidth - item->layout.w - horizontal_margins(item);
-    double spareHeight = height - item->layout.h - vertical_margins(item);
+    double spareWidth = item->geometry.areaWidth - item->geometry.rect.w - horizontal_margins(item);
+    double spareHeight = height - item->geometry.rect.h - vertical_margins(item);
     move_item(item,
              x + align_offset(justify, spareWidth, style && css_length_is_auto(style->marginleft),
                              style && css_length_is_auto(style->marginright)),
@@ -378,9 +378,9 @@ static void put_item(const layout_node *root, layout_node *item, double x, doubl
 
 double grid_layout(layout_node *root, bool fitContent)
 {
-    if (!root->tracks[GRID_COLUMNS] && !root->tracks[GRID_ROWS])
+    if (!root->geometry.tracks[GRID_COLUMNS] && !root->geometry.tracks[GRID_ROWS])
         place_items(root);
-    int columnCount = root->tracks[GRID_COLUMNS], rowCount = root->tracks[GRID_ROWS];
+    int columnCount = root->geometry.tracks[GRID_COLUMNS], rowCount = root->geometry.tracks[GRID_ROWS];
     track_t *columns = DBJ_CALLOC((size_t)columnCount + (size_t)rowCount + 1, sizeof(*columns));
     if (!columns)
     {
@@ -392,22 +392,22 @@ double grid_layout(layout_node *root, bool fitContent)
 
     if (fitContent)
     {
-        for (layout_node *item = root->child; item; item = item->next)
-            item->areaWidth = box_content_width(root);
+        for (layout_node *item = root->topology.child; item; item = item->topology.next)
+            item->geometry.areaWidth = box_content_width(root);
         double wanted = layout_tracks(root, GRID_COLUMNS, INFINITY, columnCount, columns);
-        root->layout.w = box_clamp_width(root, wanted + box_inset(root, SIDE_LEFT) + box_inset(root, SIDE_RIGHT));
+        root->geometry.rect.w = box_clamp_width(root, wanted + box_inset(root, SIDE_LEFT) + box_inset(root, SIDE_RIGHT));
     }
 
     double width = box_content_width(root), between;
-    for (layout_node *item = root->child; item; item = item->next)
-        item->areaWidth = width;
+    for (layout_node *item = root->topology.child; item; item = item->topology.next)
+        item->geometry.areaWidth = width;
     double used = layout_tracks(root, GRID_COLUMNS, width, columnCount, columns);
-    double start = justify_start(root->tag->style.justifyContent, width - used, columnCount, &between);
+    double start = justify_start(root->topology.tag->style.justifyContent, width - used, columnCount, &between);
     start_at(start, BOXPX(root, columnGap) + between, columnCount, columns);
 
-    for (layout_node *item = root->child; item; item = item->next)
+    for (layout_node *item = root->topology.child; item; item = item->topology.next)
     {
-        item->areaWidth = area_size(item->area[GRID_COLUMNS], columnCount, columns);
+        item->geometry.areaWidth = area_size(item->geometry.area[GRID_COLUMNS], columnCount, columns);
         set_item_width(root, item);
     }
 
@@ -419,11 +419,11 @@ double grid_layout(layout_node *root, bool fitContent)
         layout_tracks(root, GRID_ROWS, space, rowCount, rows);
     start_at(0, BOXPX(root, rowGap), rowCount, rows);
 
-    double left = root->layout.x + box_inset(root, SIDE_LEFT);
-    double top = root->layout.y + box_inset(root, SIDE_TOP);
-    for (layout_node *item = root->child; item; item = item->next)
-        put_item(root, item, left + columns[item->area[GRID_COLUMNS].first].start,
-                top + rows[item->area[GRID_ROWS].first].start,
-                area_size(item->area[GRID_ROWS], rowCount, rows));
+    double left = root->geometry.rect.x + box_inset(root, SIDE_LEFT);
+    double top = root->geometry.rect.y + box_inset(root, SIDE_TOP);
+    for (layout_node *item = root->topology.child; item; item = item->topology.next)
+        put_item(root, item, left + columns[item->geometry.area[GRID_COLUMNS].first].start,
+                top + rows[item->geometry.area[GRID_ROWS].first].start,
+                area_size(item->geometry.area[GRID_ROWS], rowCount, rows));
     return height;
 }

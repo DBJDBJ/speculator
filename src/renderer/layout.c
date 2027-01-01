@@ -46,14 +46,14 @@ static void set_color(SDL_Color color, double opacity)
 
 /* A link can be several words, on several lines; the part of it on this line is one area,
    spaces included. */
-static void hover_links(const line_node *line, page_t *page)
+static void hover_links(const text_line_node *line, page_t *page)
 {
     for (const positioned_word *item = line->text, *next; item; item = next)
     {
-        const dom_node *link = item->node->tag->style.hidden ? nullptr : link_around(item->node->tag);
+        const dom_node *link = item->node->topology.tag->style.hidden ? nullptr : link_around(item->node->topology.tag);
         double left = item->layout.x, right = left + item->layout.w;
         double top = item->layout.y, bottom = top + item->layout.h;
-        for (next = item->next; next && link && link_around(next->node->tag) == link; next = next->next)
+        for (next = item->next; next && link && link_around(next->node->topology.tag) == link; next = next->next)
         {
             right = next->layout.x + next->layout.w;
             top = SDL_min(top, next->layout.y);
@@ -75,9 +75,9 @@ static void render_marker(const positioned_word *item, const page_t *page)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
     constexpr int steps = 4; /* each pixel is looked at in 4 x 4 places */
-    bool open = is_open(item->node->tag->parent);
-    SDL_Color color = item->node->tag->style.color;
-    double opacity = opacity_of(item->node->tag);
+    bool open = is_open(item->node->topology.tag->parent);
+    SDL_Color color = item->node->topology.tag->style.color;
+    double opacity = opacity_of(item->node->topology.tag);
     double size = item->layout.h, left = item->layout.x;
     double top = item->layout.y - page->scrollY + 2 * BORDER_HEIGHT;
 
@@ -101,9 +101,9 @@ static void render_marker(const positioned_word *item, const page_t *page)
    inline box, such as a button, keeps out the underlines around it. */
 [[nodiscard]] static const dom_node *underline_around(const layout_node *node)
 {
-    if (node->type != LAYOUT_TEXT || node->tag->style.hidden)
+    if (node->topology.type != LAYOUT_TEXT || node->topology.tag->style.hidden)
         return nullptr;
-    for (const dom_node *tag = node->tag->parent; tag; tag = tag->parent)
+    for (const dom_node *tag = node->topology.tag->parent; tag; tag = tag->parent)
     {
         if (tag->style.underline)
             return tag;
@@ -114,7 +114,7 @@ static void render_marker(const positioned_word *item, const page_t *page)
 }
 
 /* One stroke below all the words of the same element, and below the spaces between them. */
-static void render_underlines(const line_node *line, const page_t *page)
+static void render_underlines(const text_line_node *line, const page_t *page)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
 
@@ -153,15 +153,15 @@ static void render_inline_lines(const layout_node *node, page_t *page)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
 
-    for (const line_node *line = node->lines; line; line = line->next)
+    for (const text_line_node *line = node->geometry.textLines; line; line = line->next)
     {
         hover_links(line, page);
         render_underlines(line, page);
         for (const positioned_word *item = line->text; item; item = item->next)
         {
-            if (item->node->tag->style.hidden)
+            if (item->node->topology.tag->style.hidden)
                 continue;
-            if (item->node->type == LAYOUT_MARKER)
+            if (item->node->topology.type == LAYOUT_MARKER)
                 render_marker(item, page);
             text_word *word = item->word;
             if (!word || (!word->s && !word->t))
@@ -178,7 +178,7 @@ static void render_inline_lines(const layout_node *node, page_t *page)
                           word->width, word->height};
             if (word->t && r.x + r.w >= 0 && r.x <= WINDOW_W && r.y <= WINDOW_H && r.y + r.h >= 0)
             {
-                SDL_SetTextureAlphaMod(word->t, (Uint8)lround(255 * opacity_of(item->node->tag)));
+                SDL_SetTextureAlphaMod(word->t, (Uint8)lround(255 * opacity_of(item->node->topology.tag)));
                 SDL_RenderCopy(renderer, word->t, nullptr, &r);
             }
         }
@@ -298,7 +298,7 @@ static void render_picture(const layout_node *node, SDL_Rect r)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
 
-    html_element *html = &node->tag->element.html;
+    html_element *html = &node->topology.tag->element.html;
     bool isSvg = html->enum_ == HTML_ELEMENT_SVG;
     if (!dbj_config.render_images || (!isSvg && html->enum_ != HTML_ELEMENT_IMG))
         return;
@@ -312,7 +312,7 @@ static void render_picture(const layout_node *node, SDL_Rect r)
     if (isSvg && (html->svg.drawnWidth != r.w || html->svg.drawnHeight != r.h))
     {
         SDL_DestroyTexture(html->svg.texture);
-        html->svg.texture = draw_svg(node->tag, r.w, r.h);
+        html->svg.texture = draw_svg(node->topology.tag, r.w, r.h);
         html->svg.drawnWidth = r.w;
         html->svg.drawnHeight = r.h;
     }
@@ -327,7 +327,7 @@ static void render_picture(const layout_node *node, SDL_Rect r)
     SDL_Texture *texture = isSvg ? html->svg.texture : html->img.texture;
     if (texture)
     {
-        SDL_SetTextureAlphaMod(texture, (Uint8)lround(255 * opacity_of(node->tag)));
+        SDL_SetTextureAlphaMod(texture, (Uint8)lround(255 * opacity_of(node->topology.tag)));
         SDL_RenderCopy(renderer, texture, nullptr, &r);
     }
 }
@@ -358,13 +358,13 @@ static void render_borders(const dom_node *tag, SDL_Rect r, double opacity)
 static void render_box(const layout_node *node, SDL_Rect r)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
-    double opacity = opacity_of(node->tag);
+    double opacity = opacity_of(node->topology.tag);
 
-    set_color(node->tag->style.background, opacity);
+    set_color(node->topology.tag->style.background, opacity);
     SDL_RenderFillRect(renderer, &r);
     render_picture(node, r);
-    render_borders(node->tag, r, opacity);
-    if (node->tag->style.framed)
+    render_borders(node->topology.tag, r, opacity);
+    if (node->topology.tag->style.framed)
     {
         set_color((SDL_Color){100, 100, 100, 100}, opacity);
         SDL_RenderDrawRect(renderer, &r);
@@ -416,43 +416,43 @@ void render_layout(layout_node *root, page_t *page)
     while (ptr)
     {
 
-        if (ptr->type == LAYOUT_TEXT || ptr->type == LAYOUT_BREAK || ptr->type == LAYOUT_MARKER)
+        if (ptr->topology.type == LAYOUT_TEXT || ptr->topology.type == LAYOUT_BREAK || ptr->topology.type == LAYOUT_MARKER)
         {
             /* drawn by the run they are in */
         }
-        else if (ptr->type == LAYOUT_RUN)
+        else if (ptr->topology.type == LAYOUT_RUN)
         {
             render_inline_lines(ptr, page);
         }
         else
         {
-            SDL_Rect r = ptr->layout.r;
+            SDL_Rect r = ptr->geometry.rect.r;
 
             r.y -= page->scrollY - 2 * BORDER_HEIGHT;
 
             if (r.x + r.w < 0 || r.x > WINDOW_W || r.y > WINDOW_H || r.y + r.h < 0)
             {
-                ptr = ptr->next;
+                ptr = ptr->topology.next;
                 continue;
             }
 
-            if (is_mouse_in(r) && !ptr->tag->style.hidden)
+            if (is_mouse_in(r) && !ptr->topology.tag->style.hidden)
             {
-                page->hoveredLink = link_around(ptr->tag);
+                page->hoveredLink = link_around(ptr->topology.tag);
                 page->hoveredRect = r;
-                if (details_of(ptr->tag))
-                    page->hoveredDetails = details_of(ptr->tag);
+                if (details_of(ptr->topology.tag))
+                    page->hoveredDetails = details_of(ptr->topology.tag);
             }
 
-            if (!ptr->tag->style.hidden)
+            if (!ptr->topology.tag->style.hidden)
                 render_box(ptr, r);
         }
 
-        if (ptr->child)
+        if (ptr->topology.child)
         {
-            page->render(ptr->child, page);
+            page->render(ptr->topology.child, page);
         }
 
-        ptr = ptr->next;
+        ptr = ptr->topology.next;
     }
 }

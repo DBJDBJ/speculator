@@ -3,6 +3,7 @@
 #include "renderer/chrome.h"
 #include "browser/tabs.h"
 #include "browser/tabbar.h"
+#include "browser/searchbar.h"
 #include "browser/app_t.h"
 #include "browser/page.h"
 #include "browser/address_resolve.h"
@@ -51,7 +52,8 @@ static char *address_undo_text = nullptr;
 
 static void push_address_undo(void)
 {
-    char *copy = DBJ_STRDUP(search_bar.text ? search_bar.text : "");
+    search_bar_t *search_bar = search_bar_instance();
+    char *copy = DBJ_STRDUP(search_bar->text ? search_bar->text : "");
     if (!copy)
         return;
     DBJ_FREE(address_undo_text);
@@ -61,20 +63,21 @@ static void push_address_undo(void)
 static void update_address_texture(void)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
+    search_bar_t *search_bar = search_bar_instance();
 
-    if (search_bar.text[0] == '\0')
+    if (search_bar->text[0] == '\0')
     {
-        SDL_DestroyTexture(search_bar.t2);
-        search_bar.t2 = nullptr;
-        search_bar.tw = 0;
-        search_bar.th = search_bar.dth;
-        SHOW_SEARCH_SUGGESTION = true;
-        selectedSuggestion = -1;
+        SDL_DestroyTexture(search_bar->t2);
+        search_bar->t2 = nullptr;
+        search_bar->tw = 0;
+        search_bar->th = search_bar->dth;
+        search_bar->showSuggestions = true;
+        search_bar->selectedSuggestion = -1;
         return;
     }
 
     dbj_ttf_lock();
-    SDL_Surface *surface = TTF_RenderUTF8_Blended(chrome_font_regular, search_bar.text,
+    SDL_Surface *surface = TTF_RenderUTF8_Blended(chrome_font_regular, search_bar->text,
                                                   (SDL_Color){205, 205, 205, 255});
     dbj_ttf_unlock();
     if (!surface)
@@ -82,12 +85,12 @@ static void update_address_texture(void)
     defer { SDL_FreeSurface(surface); }
 
     SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer, surface);
-    SDL_DestroyTexture(search_bar.t2);
-    search_bar.t2 = texture;
-    search_bar.tw = surface->w;
-    search_bar.th = surface->h;
-    SHOW_SEARCH_SUGGESTION = true;
-    selectedSuggestion = -1;
+    SDL_DestroyTexture(search_bar->t2);
+    search_bar->t2 = texture;
+    search_bar->tw = surface->w;
+    search_bar->th = surface->h;
+    search_bar->showSuggestions = true;
+    search_bar->selectedSuggestion = -1;
 }
 
 static tab_t *last_synced_tab = nullptr;
@@ -109,13 +112,14 @@ void sync_address_bar_text(void)
     last_synced_tab = tab;
     last_synced_src = tab->src;
 
-    DBJ_FREE(search_bar.text);
-    search_bar.text = copy;
-    search_bar.r1 = false;
-    search_bar.selected = false;
-    search_bar.cursor = (int)strlen(copy);
+    search_bar_t *search_bar = search_bar_instance();
+    DBJ_FREE(search_bar->text);
+    search_bar->text = copy;
+    search_bar->r1 = false;
+    search_bar->selected = false;
+    search_bar->cursor = (int)strlen(copy);
     update_address_texture();
-    SHOW_SEARCH_SUGGESTION = false;
+    search_bar->showSuggestions = false;
 }
 
 static void wheel(SDL_Event event, int mouseY)
@@ -159,40 +163,42 @@ static void clear_search_bar_text(void)
     char *empty = DBJ_CALLOC(1, 1);
     if (!empty)
         return;
-    DBJ_FREE(search_bar.text);
-    search_bar.text = empty;
-    SDL_DestroyTexture(search_bar.t2);
-    search_bar.t2 = nullptr;
-    search_bar.tw = 0;
-    search_bar.th = search_bar.dth;
-    search_bar.selected = false;
-    search_bar.cursor = 0;
-    selectedSuggestion = -1;
+    search_bar_t *search_bar = search_bar_instance();
+    DBJ_FREE(search_bar->text);
+    search_bar->text = empty;
+    SDL_DestroyTexture(search_bar->t2);
+    search_bar->t2 = nullptr;
+    search_bar->tw = 0;
+    search_bar->th = search_bar->dth;
+    search_bar->selected = false;
+    search_bar->cursor = 0;
+    search_bar->selectedSuggestion = -1;
 }
 
 static void text_input(SDL_Event event)
 {
     SDL_Keymod mods = SDL_GetModState();
-    if (search_bar.r1 && !(mods & KMOD_CTRL))
+    search_bar_t *search_bar = search_bar_instance();
+    if (search_bar->r1 && !(mods & KMOD_CTRL))
     {
         push_address_undo();
-        if (search_bar.selected)
+        if (search_bar->selected)
             clear_search_bar_text();
 
-        size_t len = strlen(search_bar.text);
+        size_t len = strlen(search_bar->text);
         size_t len2 = strlen(event.text.text);
-        size_t cursor = (size_t)search_bar.cursor;
+        size_t cursor = (size_t)search_bar->cursor;
         if (cursor > len)
             cursor = len;
         char *txt = DBJ_MALLOC(len + len2 + 1);
         if (!txt)
             return;
-        memcpy(txt, search_bar.text, cursor);
+        memcpy(txt, search_bar->text, cursor);
         memcpy(txt + cursor, event.text.text, len2);
-        memcpy(txt + cursor + len2, search_bar.text + cursor, len - cursor + 1);
-        DBJ_FREE(search_bar.text);
-        search_bar.text = txt;
-        search_bar.cursor = (int)(cursor + len2);
+        memcpy(txt + cursor + len2, search_bar->text + cursor, len - cursor + 1);
+        DBJ_FREE(search_bar->text);
+        search_bar->text = txt;
+        search_bar->cursor = (int)(cursor + len2);
         update_address_texture();
     }
 }
@@ -201,23 +207,26 @@ static void text_input(SDL_Event event)
    the address-bar right-click context menu. */
 static void address_bar_select_all(void)
 {
-    if (search_bar.text && search_bar.text[0])
+    search_bar_t *search_bar = search_bar_instance();
+    if (search_bar->text && search_bar->text[0])
     {
-        search_bar.selected = true;
-        search_bar.cursor = (int)strlen(search_bar.text);
+        search_bar->selected = true;
+        search_bar->cursor = (int)strlen(search_bar->text);
     }
 }
 
 static void address_bar_copy(void)
 {
-    if (search_bar.text)
-        SDL_SetClipboardText(search_bar.text);
+    search_bar_t *search_bar = search_bar_instance();
+    if (search_bar->text)
+        SDL_SetClipboardText(search_bar->text);
 }
 
 static void address_bar_cut(void)
 {
-    if (search_bar.text)
-        SDL_SetClipboardText(search_bar.text);
+    search_bar_t *search_bar = search_bar_instance();
+    if (search_bar->text)
+        SDL_SetClipboardText(search_bar->text);
     push_address_undo();
     clear_search_bar_text();
 }
@@ -229,23 +238,24 @@ static void address_bar_paste(void)
     if (clip && clip[0])
     {
         push_address_undo();
-        if (search_bar.selected)
+        search_bar_t *search_bar = search_bar_instance();
+        if (search_bar->selected)
             clear_search_bar_text();
 
-        size_t len = strlen(search_bar.text);
+        size_t len = strlen(search_bar->text);
         size_t clipLen = strlen(clip);
-        size_t cursor = (size_t)search_bar.cursor;
+        size_t cursor = (size_t)search_bar->cursor;
         if (cursor > len)
             cursor = len;
         char *txt = DBJ_MALLOC(len + clipLen + 1);
         if (txt)
         {
-            memcpy(txt, search_bar.text, cursor);
+            memcpy(txt, search_bar->text, cursor);
             memcpy(txt + cursor, clip, clipLen);
-            memcpy(txt + cursor + clipLen, search_bar.text + cursor, len - cursor + 1);
-            DBJ_FREE(search_bar.text);
-            search_bar.text = txt;
-            search_bar.cursor = (int)(cursor + clipLen);
+            memcpy(txt + cursor + clipLen, search_bar->text + cursor, len - cursor + 1);
+            DBJ_FREE(search_bar->text);
+            search_bar->text = txt;
+            search_bar->cursor = (int)(cursor + clipLen);
             update_address_texture();
         }
     }
@@ -255,12 +265,13 @@ static void address_bar_undo(void)
 {
     if (address_undo_text)
     {
-        char *previous = DBJ_STRDUP(search_bar.text ? search_bar.text : "");
-        DBJ_FREE(search_bar.text);
-        search_bar.text = address_undo_text;
+        search_bar_t *search_bar = search_bar_instance();
+        char *previous = DBJ_STRDUP(search_bar->text ? search_bar->text : "");
+        DBJ_FREE(search_bar->text);
+        search_bar->text = address_undo_text;
         address_undo_text = previous;
-        search_bar.selected = false;
-        search_bar.cursor = (int)strlen(search_bar.text);
+        search_bar->selected = false;
+        search_bar->cursor = (int)strlen(search_bar->text);
         update_address_texture();
     }
 }
@@ -271,6 +282,7 @@ static void close_context_menu(void);
 static void key_down(SDL_Event event, bool *running)
 {
     tab_bar_t *bar = tab_bar_instance();
+    search_bar_t *search_bar = search_bar_instance();
     SDL_KeyCode key = event.key.keysym.sym;
     if ((event.key.keysym.mod & KMOD_CTRL) &&
         (event.key.keysym.mod & KMOD_SHIFT) &&
@@ -279,41 +291,41 @@ static void key_down(SDL_Event event, bool *running)
         copy_parsed_html();
     }
 
-    if (search_bar.r1)
+    if (search_bar->r1)
     {
         if (event.key.keysym.scancode == SDL_SCANCODE_BACKSPACE)
         {
             push_address_undo();
-            if (search_bar.selected)
+            if (search_bar->selected)
             {
                 clear_search_bar_text();
             }
             else
             {
-                size_t len = strlen(search_bar.text);
-                size_t cursor = (size_t)search_bar.cursor;
+                size_t len = strlen(search_bar->text);
+                size_t cursor = (size_t)search_bar->cursor;
                 if (cursor > len)
                     cursor = len;
 
                 if (cursor > 0)
                 {
-                    size_t deleteFrom = utf8_prev_boundary(search_bar.text, cursor);
+                    size_t deleteFrom = utf8_prev_boundary(search_bar->text, cursor);
                     if (event.key.keysym.mod & KMOD_CTRL)
                     {
-                        while (deleteFrom > 0 && search_bar.text[deleteFrom - 1] != ' ')
-                            deleteFrom = utf8_prev_boundary(search_bar.text, deleteFrom);
+                        while (deleteFrom > 0 && search_bar->text[deleteFrom - 1] != ' ')
+                            deleteFrom = utf8_prev_boundary(search_bar->text, deleteFrom);
                     }
 
                     size_t tailLen = len - cursor;
-                    memmove(search_bar.text + deleteFrom, search_bar.text + cursor, tailLen + 1);
-                    search_bar.cursor = (int)deleteFrom;
+                    memmove(search_bar->text + deleteFrom, search_bar->text + cursor, tailLen + 1);
+                    search_bar->cursor = (int)deleteFrom;
 
                     if (deleteFrom + tailLen == 0)
                     {
-                        SDL_DestroyTexture(search_bar.t2);
-                        search_bar.t2 = 0;
-                        search_bar.tw = 0;
-                        selectedSuggestion = -1;
+                        SDL_DestroyTexture(search_bar->t2);
+                        search_bar->t2 = 0;
+                        search_bar->tw = 0;
+                        search_bar->selectedSuggestion = -1;
                     }
                     else
                     {
@@ -325,61 +337,61 @@ static void key_down(SDL_Event event, bool *running)
 
         if (key == SDLK_LEFT)
         {
-            if (search_bar.selected)
+            if (search_bar->selected)
             {
-                search_bar.selected = false;
-                search_bar.cursor = 0;
+                search_bar->selected = false;
+                search_bar->cursor = 0;
             }
             else
             {
-                search_bar.cursor = (int)utf8_prev_boundary(search_bar.text, (size_t)search_bar.cursor);
+                search_bar->cursor = (int)utf8_prev_boundary(search_bar->text, (size_t)search_bar->cursor);
             }
         }
         else if (key == SDLK_RIGHT)
         {
-            if (search_bar.selected)
+            if (search_bar->selected)
             {
-                search_bar.selected = false;
-                search_bar.cursor = (int)strlen(search_bar.text);
+                search_bar->selected = false;
+                search_bar->cursor = (int)strlen(search_bar->text);
             }
             else
             {
-                search_bar.cursor = (int)utf8_next_boundary(search_bar.text, (size_t)search_bar.cursor);
+                search_bar->cursor = (int)utf8_next_boundary(search_bar->text, (size_t)search_bar->cursor);
             }
         }
         else if (key == SDLK_HOME)
         {
-            search_bar.selected = false;
-            search_bar.cursor = 0;
+            search_bar->selected = false;
+            search_bar->cursor = 0;
         }
         else if (key == SDLK_END)
         {
-            search_bar.selected = false;
-            search_bar.cursor = (int)strlen(search_bar.text);
+            search_bar->selected = false;
+            search_bar->cursor = (int)strlen(search_bar->text);
         }
 
-        if (SHOW_SEARCH_SUGGESTION && (key == SDLK_DOWN || key == SDLK_UP))
+        if (search_bar->showSuggestions && (key == SDLK_DOWN || key == SDLK_UP))
         {
             size_t count = suggestion_count();
             if (count > 0)
             {
                 if (key == SDLK_DOWN)
                 {
-                    if (selectedSuggestion + 1 < (int)count)
-                        selectedSuggestion++;
+                    if (search_bar->selectedSuggestion + 1 < (int)count)
+                        search_bar->selectedSuggestion++;
                 }
-                else if (selectedSuggestion > -1)
+                else if (search_bar->selectedSuggestion > -1)
                 {
-                    selectedSuggestion--;
+                    search_bar->selectedSuggestion--;
                 }
             }
         }
 
-        if (key == SDLK_RETURN && search_bar.text && tab_bar_current(bar))
+        if (key == SDLK_RETURN && search_bar->text && tab_bar_current(bar))
         {
-            char *url = selectedSuggestion >= 0 ? suggestion_text_at(selectedSuggestion) : nullptr;
+            char *url = search_bar->selectedSuggestion >= 0 ? suggestion_text_at(search_bar->selectedSuggestion) : nullptr;
             if (!url)
-                url = resolve_address_bar_input(search_bar.text);
+                url = resolve_address_bar_input(search_bar->text);
             if (url)
                 navigate_tab(tab_bar_current(bar), url);
         }
@@ -403,10 +415,10 @@ static void key_down(SDL_Event event, bool *running)
 
     if (key == SDLK_ESCAPE)
     {
-        search_bar.r1 = false;
-        search_bar.selected = false;
-        SHOW_SEARCH_SUGGESTION = false;
-        selectedSuggestion = -1;
+        search_bar->r1 = false;
+        search_bar->selected = false;
+        search_bar->showSuggestions = false;
+        search_bar->selectedSuggestion = -1;
         SHOW_SETTINGS_MENU = false;
         close_context_menu();
     }
@@ -414,7 +426,7 @@ static void key_down(SDL_Event event, bool *running)
     if ((event.key.keysym.mod & KMOD_CTRL) &&
         key == SDLK_e)
     {
-        search_bar.r1 = true;
+        search_bar->r1 = true;
     }
 
     if ((event.key.keysym.mod & KMOD_CTRL) &&
@@ -505,12 +517,12 @@ static void print_history(void)
 static void copy_parsed_html(void)
 {
     tab_t *tab = tab_bar_current(tab_bar_instance());
-    if (!tab || tab->state != TAB_READY)
+    if (!tab || tab->pageState != PAGE_READY)
     {
         DBJ_WARN_LOG("Cannot copy parsed HTML: no page is ready");
         return;
     }
-    const page_t *page = page_of(tab); /* non-nullptr: TAB_READY only once a page exists */
+    const page_t *page = page_of(tab); /* non-nullptr: PAGE_READY only once a page exists */
     serialized_html_ptr_result htmlResult = page->serialize(page);
     if (DBJ_RESULT_IS_FATAL(htmlResult))
     {
@@ -627,7 +639,7 @@ static void open_address_context_menu(int x, int y)
     context_menu_item_count = row;
     rebuild_context_menu_textures();
 
-    search_bar.r1 = true;
+    search_bar_instance()->r1 = true;
 }
 
 /* tag's "href" attribute, as a fresh NUL-terminated copy for resolve_url() --
@@ -842,6 +854,7 @@ static void mouse_down(SDL_Event event, bool *running)
 {
     int x = event.motion.x, y = event.motion.y;
     tab_bar_t *bar = tab_bar_instance();
+    search_bar_t *search_bar = search_bar_instance();
 
     if (event.button.button == SDL_BUTTON_RIGHT)
     {
@@ -878,8 +891,8 @@ static void mouse_down(SDL_Event event, bool *running)
         defer { if (!tab) DBJ_FREE(suggestion); }
         if (tab)
             navigate_tab(tab, suggestion);
-        SHOW_SEARCH_SUGGESTION = false;
-        selectedSuggestion = -1;
+        search_bar->showSuggestions = false;
+        search_bar->selectedSuggestion = -1;
         return;
     }
 
@@ -901,24 +914,24 @@ static void mouse_down(SDL_Event event, bool *running)
         SDL_Rect addressRect = address_bar_rect();
         if (x > addressRect.x && x < addressRect.x + addressRect.w && y > addressRect.y && y < addressRect.y + addressRect.h)
         {
-            if (!search_bar.r1 && search_bar.text[0])
+            if (!search_bar->r1 && search_bar->text[0])
             {
-                search_bar.selected = true;
-                search_bar.cursor = (int)strlen(search_bar.text);
+                search_bar->selected = true;
+                search_bar->cursor = (int)strlen(search_bar->text);
             }
             else
             {
-                search_bar.selected = false;
-                search_bar.cursor = address_cursor_from_x(search_bar.text, x);
+                search_bar->selected = false;
+                search_bar->cursor = address_cursor_from_x(search_bar->text, x);
             }
-            search_bar.r1 = true;
+            search_bar->r1 = true;
         }
         else
         {
-            search_bar.r1 = false;
-            search_bar.selected = false;
-            SHOW_SEARCH_SUGGESTION = false;
-            selectedSuggestion = -1;
+            search_bar->r1 = false;
+            search_bar->selected = false;
+            search_bar->showSuggestions = false;
+            search_bar->selectedSuggestion = -1;
         }
 
         SDL_Rect backRect = {2 * BORDER_PADDING, 3 * BORDER_HEIGHT / 2 - BORDER_ICON_H / 2, BORDER_ICON_H, BORDER_ICON_H};
@@ -952,10 +965,10 @@ static void mouse_down(SDL_Event event, bool *running)
     }
     else
     {
-        search_bar.r1 = false;
-        search_bar.selected = false;
-        SHOW_SEARCH_SUGGESTION = false;
-        selectedSuggestion = -1;
+        search_bar->r1 = false;
+        search_bar->selected = false;
+        search_bar->showSuggestions = false;
+        search_bar->selectedSuggestion = -1;
     }
 
     if (y < BORDER_HEIGHT)

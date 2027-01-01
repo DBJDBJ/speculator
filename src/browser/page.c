@@ -14,8 +14,8 @@ void page_init(page_t *page)
     page->fit = fit_page;
     page->restyle = restyle_page;
     page->serialize = serialize_parsed_html;
-    page->build_layout = build_layout;
-    page->layout = layout_page;
+    page->build_topology = build_topology;
+    page->compute_geometry = compute_geometry;
     page->toggle_details = toggle_details;
     page->render = render_layout;
     page->render_background = render_page_background;

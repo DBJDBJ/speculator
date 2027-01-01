@@ -1,5 +1,5 @@
 ---
-version: 0.4
+version: 0.5
 author: dbj@dbj.org
 description: Logical Architecture Decision Record (LADR)
 statuses:
@@ -10,11 +10,13 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This LADR
-status: tbd
+status: doing
 uid: 2026-12-29-layout-rethink
 ---
 
 Caveat Emptor: by `tbd` in here we mean: the problem is found and written down, the fix is not decided. This document is the record of what went wrong when a decision *was* attempted — see [html_part.md, step 4](../../application/c23_modernization/html_part.md) — not yet the decision itself.
+
+**Update, 2027-01-01: Step 1 has since been implemented** (`5ea72fc`, "Implement Step 1: declare Behavior on layout_node", 2026-12-30 — one day after this document was first written, and not reflected in it until now). [Current: what was found](#current-what-was-found), just below, describes the problem as it stood *before* that commit: identity declared, parent-relation and text-line-relation only assumed. That is no longer the state of the code. `layout_node::behavior` (`include/html/layout.h`) is a real, declared field, set once by `make_behavior()` from the exhaustive `layout_type`/`layout_parent_relation`/`layout_text_line_relation` triple, and read as the discriminant at real call sites — `src/html/layout.c`'s `is_in_line()` (the text-line-relation question) and `left_margin()` (the parent-relation question) both switch or compare on `node->behavior`, not on identity alone. Steps 2 (LayoutWorker) and 3 (the visitor pair) are still exactly as described below: not started, no code for either.
 
 # Layout rethink
 
@@ -112,10 +114,10 @@ Not a layout-node problem, but the same codebase and worth a pointer: the tree t
 
 | Implementation | Status | Described in |
 |---|---|---|
-| Identity declared, role left as a convention | current | [Current](#current-what-was-found) |
+| Identity declared, role left as a convention | superseded | [Current](#current-what-was-found) describes this, the state before `5ea72fc` |
 | Separate storage per identity only | rejected | [Current](#why-the-obvious-fixes-failed), attempt 1 |
 | Separate storage for the one pair that looked exclusive | rejected | [Current](#why-the-obvious-fixes-failed), attempt 2 |
-| Behavior declared on LayoutNode | tbd | [Future](#step-1-behavior-declared-on-layoutnode), step 1 |
+| Behavior declared on LayoutNode | done | [Future](#step-1-behavior-declared-on-layoutnode), step 1 -- `layout_node::behavior`, `make_behavior()`, used by `is_in_line()`/`left_margin()` (`src/html/layout.c`) |
 | Eight LayoutWorker types | tbd | [Future](#step-2-eight-layoutworker-types), step 2 |
 | LayoutVisitorBuilder / LayoutVisitorWorkerUser pair | tbd | [Future](#step-3-a-visitor-pair-layoutvisitorbuilder-and-layoutvisitorworkeruser), step 3 |
 

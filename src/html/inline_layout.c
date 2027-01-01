@@ -147,10 +147,10 @@ void free_text(text_word *text)
 
 void clear_layout_lines(layout_node *node)
 {
-    while (node->lines)
+    while (node->geometry.textLines)
     {
-        line_node *line = node->lines;
-        node->lines = line->next;
+        text_line_node *line = node->geometry.textLines;
+        node->geometry.textLines = line->next;
         while (line->text)
         {
             positioned_word *word = line->text;
@@ -159,7 +159,7 @@ void clear_layout_lines(layout_node *node)
         }
         DBJ_FREE(line);
     }
-    node->lastLine = nullptr;
+    node->geometry.lastTextLine = nullptr;
 }
 
 /* The font for a run of page text, scale times larger than its style says, closed by the
@@ -298,11 +298,11 @@ typedef struct { double above, below; } extent_t;
 /* The baseline of the last line of text in node, if it has one. */
 [[nodiscard]] static bool last_baseline(const layout_node *node, double *baseline)
 {
-    if (node->lastLine)
-        *baseline = node->lastLine->baseline;
-    bool found = node->lastLine;
-    if (node->type == LAYOUT_BOX)
-        for (const layout_node *child = node->child; child; child = child->next)
+    if (node->geometry.lastTextLine)
+        *baseline = node->geometry.lastTextLine->baseline;
+    bool found = node->geometry.lastTextLine;
+    if (node->topology.type == LAYOUT_BOX)
+        for (const layout_node *child = node->topology.child; child; child = child->topology.next)
             found |= last_baseline(child, baseline);
     return found;
 }
@@ -310,14 +310,14 @@ typedef struct { double above, below; } extent_t;
 /* An inline box without text, such as an image, stands on the baseline. */
 [[nodiscard]] static extent_t box_extent(const layout_node *node)
 {
-    double height = node->layout.h, baseline;
-    double above = last_baseline(node, &baseline) ? baseline - node->layout.y : height;
+    double height = node->geometry.rect.h, baseline;
+    double above = last_baseline(node, &baseline) ? baseline - node->geometry.rect.y : height;
     return (extent_t){above + BOXPX(node, margintop), height - above + BOXPX(node, marginbottom)};
 }
 
 [[nodiscard]] static extent_t item_extent(const positioned_word *item)
 {
-    return item->node->type == LAYOUT_BOX ? box_extent(item->node) : text_extent(item->node->tag);
+    return item->node->topology.type == LAYOUT_BOX ? box_extent(item->node) : text_extent(item->node->topology.tag);
 }
 
 static positioned_word *add_item(positioned_word ***tail, layout_node *node, text_word *word)
@@ -347,14 +347,14 @@ static positioned_word *collect_items(layout_node *run)
     double space = 0; /* white space seen since the last item; more of it adds nothing */
     bool afterBox = false, afterMarker = false;
 
-    for (layout_node *node = run->child; node; node = node->next)
+    for (layout_node *node = run->topology.child; node; node = node->topology.next)
     {
-        switch (node->type)
+        switch (node->topology.type)
         {
         case LAYOUT_TEXT:
-            if (!node->tag->text.rendered)
-                load_text(node->tag);
-            for (text_word *word = node->tag->text.rendered; word; word = word->next)
+            if (!node->topology.tag->text.rendered)
+                load_text(node->topology.tag);
+            for (text_word *word = node->topology.tag->text.rendered; word; word = word->next)
             {
                 if (space == 0 && !afterMarker)
                     space = word->spaceBefore;
@@ -373,8 +373,8 @@ static positioned_word *collect_items(layout_node *run)
         {
             layout_inline_box(node);
             positioned_word *item = add_item(&tail, node, nullptr);
-            item->layout.w = node->layout.w + BOXPX(node, marginleft) + BOXPX(node, marginright);
-            item->layout.h = node->layout.h;
+            item->layout.w = node->geometry.rect.w + BOXPX(node, marginleft) + BOXPX(node, marginright);
+            item->layout.h = node->geometry.rect.h;
             item->spaceBefore = space;
             item->breakBefore = true;
             space = 0;
@@ -390,8 +390,8 @@ static positioned_word *collect_items(layout_node *run)
         case LAYOUT_MARKER: /* always first; it brings its own space */
         {
             positioned_word *item = add_item(&tail, node, nullptr);
-            item->layout.w = markerAdvance * CSSPX(node->tag, fontsize);
-            item->layout.h = markerSize * CSSPX(node->tag, fontsize);
+            item->layout.w = markerAdvance * CSSPX(node->topology.tag, fontsize);
+            item->layout.h = markerSize * CSSPX(node->topology.tag, fontsize);
             afterMarker = true;
             break;
         }
@@ -402,27 +402,27 @@ static positioned_word *collect_items(layout_node *run)
     return first;
 }
 
-static line_node *add_line(layout_node *run)
+static text_line_node *add_line(layout_node *run)
 {
-    line_node *line = DBJ_CALLOC(1, sizeof(*line));
+    text_line_node *line = DBJ_CALLOC(1, sizeof(*line));
     if (!line)
     {
         DBJ_FATAL_LOG("Out of memory: add_line");
         exit(1);
     }
-    if (run->lastLine)
-        run->lastLine->next = line;
+    if (run->geometry.lastTextLine)
+        run->geometry.lastTextLine->next = line;
     else
-        run->lines = line;
-    run->lastLine = line;
+        run->geometry.textLines = line;
+    run->geometry.lastTextLine = line;
     return line;
 }
 
 /* Lines up everything on line along one baseline. The line is at least as tall as text of
    the element around it. Returns its height. */
-static double align_line(const layout_node *run, line_node *line, double top)
+static double align_line(const layout_node *run, text_line_node *line, double top)
 {
-    extent_t tallest = text_extent(run->parent->tag);
+    extent_t tallest = text_extent(run->topology.parent->topology.tag);
     for (const positioned_word *item = line->text; item; item = item->next)
     {
         extent_t extent = item_extent(item);
@@ -436,13 +436,13 @@ static double align_line(const layout_node *run, line_node *line, double top)
         layout_node *node = item->node;
         if (item->word)
             item->layout.y = round(line->baseline) - item->word->ascent;
-        else if (node->type == LAYOUT_MARKER)
-            item->layout.y = round(line->baseline) - markerRise * CSSPX(node->tag, fontsize) - item->layout.h;
-        else if (node->type == LAYOUT_BOX)
+        else if (node->topology.type == LAYOUT_MARKER)
+            item->layout.y = round(line->baseline) - markerRise * CSSPX(node->topology.tag, fontsize) - item->layout.h;
+        else if (node->topology.type == LAYOUT_BOX)
         {
             item->layout.y = line->baseline - box_extent(node).above + BOXPX(node, margintop);
-            move_layout(node, item->layout.x + BOXPX(node, marginleft) - node->layout.x,
-                       item->layout.y - node->layout.y);
+            move_layout(node, item->layout.x + BOXPX(node, marginleft) - node->geometry.rect.x,
+                       item->layout.y - node->geometry.rect.y);
         }
     }
     return tallest.above + tallest.below;
@@ -451,7 +451,7 @@ static double align_line(const layout_node *run, line_node *line, double top)
 double ifc_layout(layout_node *run, double available)
 {
     double widest = 0;
-    line_node *line = nullptr;
+    text_line_node *line = nullptr;
 
     clear_layout_lines(run);
     for (positioned_word *item = collect_items(run), *rest; item; item = rest)
@@ -459,7 +459,7 @@ double ifc_layout(layout_node *run, double available)
         /* From here up to the next place where the line may break. */
         positioned_word *last = item;
         double width = item->layout.w;
-        while (last->node->type != LAYOUT_BREAK && last->next && !last->next->breakBefore)
+        while (last->node->topology.type != LAYOUT_BREAK && last->next && !last->next->breakBefore)
         {
             last = last->next;
             width += last->layout.w;
@@ -482,16 +482,16 @@ double ifc_layout(layout_node *run, double available)
         line->lastWord = last;
         for (positioned_word *placed = item; placed; placed = placed->next)
         {
-            placed->layout.x = run->layout.x + line->width;
+            placed->layout.x = run->geometry.rect.x + line->width;
             line->width += placed->layout.w;
         }
         widest = fmax(widest, line->width);
-        if (last->node->type == LAYOUT_BREAK)
+        if (last->node->topology.type == LAYOUT_BREAK)
             line = nullptr;
     }
 
-    run->layout.h = 0;
-    for (line = run->lines; line; line = line->next)
-        run->layout.h += align_line(run, line, run->layout.y + run->layout.h);
+    run->geometry.rect.h = 0;
+    for (line = run->geometry.textLines; line; line = line->next)
+        run->geometry.rect.h += align_line(run, line, run->geometry.rect.y + run->geometry.rect.h);
     return widest;
 }

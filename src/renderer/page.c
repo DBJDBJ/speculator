@@ -25,12 +25,12 @@ static void set_link_cursor(bool hovering)
 
 void render_page(tab_t *tab)
 {
-    if (!tab || !tab->titleTexture || tab->state != TAB_READY)
+    if (!tab || !tab->titleTexture || tab->pageState != PAGE_READY)
         return;
 
     SDL_Renderer *renderer = renderer_instance()->renderer;
 
-    page_t *page = page_of(tab); /* non-nullptr: TAB_READY only once a page exists */
+    page_t *page = page_of(tab); /* non-nullptr: PAGE_READY only once a page exists */
     page->fit(page);
     page->hoveredLink = nullptr;
     page->hoveredDetails = nullptr;

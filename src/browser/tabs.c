@@ -67,7 +67,7 @@ static void finish_tab_load(tab_load *load, tab_t *tab)
            -- publishing it is just handing the tab the index, no copy. */
         tab->pageIndex = load->pageIndex;
         tab->load = nullptr;
-        tab->state = TAB_READY;
+        tab->pageState = PAGE_READY;
         start_pictures(tab);
         start_font_faces(tab);
     }
@@ -276,7 +276,7 @@ bool fill_new_tab(tab_t *tab, const char *title, const char *logoSrc)
     }
 
     /* no page yet: start_tab_load reserves one, and waits when none is free */
-    tab->state = TAB_UNINITIALIZED;
+    tab->pageState = PAGE_NONE;
     return true;
 }
 
@@ -296,7 +296,7 @@ void navigate_tab(tab_t *tab, char *url)
     taken = true;
     tab->src = url;
     tab->reason = CACHE_VISIT;
-    tab->state = TAB_UNINITIALIZED;
+    tab->pageState = PAGE_NONE;
 }
 
 void go_back_tab(tab_t *tab)
@@ -311,7 +311,7 @@ void go_back_tab(tab_t *tab)
     release_tab_page(tab);
     tab->src = prevURL;
     tab->reason = CACHE_HISTORY;
-    tab->state = TAB_UNINITIALIZED;
+    tab->pageState = PAGE_NONE;
 }
 
 void go_forward_tab(tab_t *tab)
@@ -326,7 +326,7 @@ void go_forward_tab(tab_t *tab)
     release_tab_page(tab);
     tab->src = nextURL;
     tab->reason = CACHE_HISTORY;
-    tab->state = TAB_UNINITIALIZED;
+    tab->pageState = PAGE_NONE;
 }
 
 void reload_tab(tab_t *tab)
@@ -337,7 +337,7 @@ void reload_tab(tab_t *tab)
     cancel_tab_load(tab);
     release_tab_page(tab);
     tab->reason = CACHE_RELOAD;
-    tab->state = TAB_UNINITIALIZED;
+    tab->pageState = PAGE_NONE;
 }
 
 static int load_tab(void *arg)
@@ -356,7 +356,7 @@ static int load_tab(void *arg)
 
 static void start_tab_load(tab_t *tab)
 {
-    if (tab->state != TAB_UNINITIALIZED)
+    if (tab->pageState != PAGE_NONE)
         return;
 
     if (!tab->src || !tab->src[0])
@@ -364,7 +364,7 @@ static void start_tab_load(tab_t *tab)
         tab->pageIndex = page_array_get_next_free(&app_instance()->pages);
         if (tab->pageIndex < 0)
             return; /* cancelled loads still hold slots; tried again next frame */
-        tab->state = TAB_READY;
+        tab->pageState = PAGE_READY;
         return;
     }
 
@@ -394,7 +394,7 @@ static void start_tab_load(tab_t *tab)
 
     ok = true;
     tab->load = load;
-    tab->state = TAB_LOADING;
+    tab->pageState = PAGE_LOADING;
 }
 
 int tab_width(const tab_t *tab)

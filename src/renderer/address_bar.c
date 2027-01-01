@@ -3,6 +3,7 @@
 #include "renderer/suggestions.h"
 #include "browser/tabs.h"
 #include "browser/tabbar.h"
+#include "browser/searchbar.h"
 
 #include <dbj_defer.h>
 #include <dbj_alloc.h>
@@ -32,24 +33,18 @@ image_elms search_icons = {
     .r5 = false,
     .r6 = false};
 
-search_bar_state search_bar = {
-    .defaultText = "Search the web",
-    .r1 = false,
-    .t2 = nullptr};
-
-bool SHOW_SEARCH_SUGGESTION = false;
-int selectedSuggestion = -1;
-
 constexpr size_t maxSuggestions = 6;
 
 static void render_search_suggestion(void);
 
 [[nodiscard]] static size_t visible_suggestions(const char **filtered, size_t capacity, SDL_Rect *rectOut, int *heightOut)
 {
-    if (!SHOW_SEARCH_SUGGESTION || !search_bar.r1 || !search_bar.text || !search_bar.text[0])
+    search_bar_t *search_bar = search_bar_instance();
+
+    if (!search_bar->showSuggestions || !search_bar->r1 || !search_bar->text || !search_bar->text[0])
         return 0;
 
-    size_t count = find_suggestions(search_bar.text, filtered, capacity);
+    size_t count = find_suggestions(search_bar->text, filtered, capacity);
     if (!count)
         return 0;
 
@@ -176,6 +171,7 @@ int address_cursor_from_x(char *text, int clickX)
 void draw_search_bar()
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
+    search_bar_t *search_bar = search_bar_instance();
 
     if (!search_icons.t1)
         init_image_elms(&search_icons);
@@ -235,45 +231,45 @@ void draw_search_bar()
 
     SDL_RenderCopy(renderer, border_icons.t1, nullptr, &r4);
 
-    if (strcmp(search_bar.text, "") == 0)
+    if (strcmp(search_bar->text, "") == 0)
     {
         SDL_Rect textR = {
             address_text_start_x(),
-            3 * BORDER_HEIGHT / 2 - search_bar.dth / 2,
-            search_bar.dtw,
-            search_bar.dth};
-        SDL_RenderCopy(renderer, search_bar.t1, nullptr, &textR);
+            3 * BORDER_HEIGHT / 2 - search_bar->dth / 2,
+            search_bar->dtw,
+            search_bar->dth};
+        SDL_RenderCopy(renderer, search_bar->t1, nullptr, &textR);
     }
     else
     {
         SDL_Rect textR = {
             address_text_start_x(),
-            3 * BORDER_HEIGHT / 2 - search_bar.th / 2,
-            search_bar.tw,
-            search_bar.th};
+            3 * BORDER_HEIGHT / 2 - search_bar->th / 2,
+            search_bar->tw,
+            search_bar->th};
 
-        if (search_bar.r1 && search_bar.selected)
+        if (search_bar->r1 && search_bar->selected)
         {
             SDL_SetRenderDrawColor(renderer, 60, 110, 220, 160);
             SDL_RenderFillRect(renderer, &textR);
         }
 
-        SDL_RenderCopy(renderer, search_bar.t2, nullptr, &textR);
+        SDL_RenderCopy(renderer, search_bar->t2, nullptr, &textR);
     }
 
-    if (search_bar.r1 && !search_bar.selected && (SDL_GetTicks() / 500) % 2 == 0)
+    if (search_bar->r1 && !search_bar->selected && (SDL_GetTicks() / 500) % 2 == 0)
     {
-        size_t textLen = strlen(search_bar.text);
-        size_t cursor = (size_t)search_bar.cursor;
+        size_t textLen = strlen(search_bar->text);
+        size_t cursor = (size_t)search_bar->cursor;
         if (cursor > textLen)
             cursor = textLen;
-        int cursorOffset = cursor == textLen ? search_bar.tw : address_text_width_to(search_bar.text, cursor);
+        int cursorOffset = cursor == textLen ? search_bar->tw : address_text_width_to(search_bar->text, cursor);
 
         SDL_Rect r = {
             address_text_start_x() + cursorOffset + 1,
-            3 * BORDER_HEIGHT / 2 - search_bar.th / 2,
+            3 * BORDER_HEIGHT / 2 - search_bar->th / 2,
             1,
-            search_bar.th};
+            search_bar->th};
         SDL_SetRenderDrawColor(renderer, 250, 250, 250, 255);
         SDL_RenderFillRect(renderer, &r);
     }
@@ -288,7 +284,7 @@ void draw_search_bar()
     tab_t *bookmarkTab = tab_bar_current(tab_bar_instance());
     SDL_RenderCopy(renderer, bookmarkTab && bookmarkTab->bookmarked ? search_icons.t8 : search_icons.t5, nullptr, &r5);
 
-    if (SHOW_SEARCH_SUGGESTION && search_bar.r1 && search_bar.text[0])
+    if (search_bar->showSuggestions && search_bar->r1 && search_bar->text[0])
     {
         render_search_suggestion();
     }
@@ -297,6 +293,7 @@ void draw_search_bar()
 static void render_search_suggestion(void)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
+    search_bar_t *search_bar = search_bar_instance();
 
     const char *filtered[maxSuggestions];
     SDL_Rect suggestionRect;
@@ -357,7 +354,7 @@ static void render_search_suggestion(void)
         r.y = suggestionRect.y + (int)i * suggestionHeight + suggestionHeight / 2 - r.h / 2;
         icon_r.y = suggestionRect.y + (int)i * suggestionHeight + suggestionHeight / 2 - BORDER_ICON_H / 2;
 
-        if ((int)i == selectedSuggestion)
+        if ((int)i == search_bar->selectedSuggestion)
         {
             SDL_SetRenderDrawColor(renderer, 71, 71, 71, 255);
             SDL_Rect rowRect = {suggestionRect.x + 2, suggestionRect.y + (int)i * suggestionHeight, suggestionRect.w - 4, suggestionHeight};

@@ -42,23 +42,6 @@ typedef struct image_elms{
     bool r10;
 } image_elms;
 
-typedef struct{
-    bool r1;
-    bool selected;
-    int dth;
-    int dtw;
-    int th;
-    int tw;
-    /* Byte offset into text where the next insert/backspace/arrow-key
-       acts, 0..strlen(text). Kept in range by whoever changes text or
-       moves it: clamped in place, never validated on read. */
-    int cursor;
-    char* text;
-    char* defaultText;
-    SDL_Texture* t1;
-    SDL_Texture* t2;
-} search_bar_state;
-
 typedef struct tab_t tab_t;
 typedef struct page_t page_t;
 
@@ -106,7 +89,7 @@ extern char chrome_font_bold_path[256];
    TTF_FontHeight/...) across the whole program: SDL_ttf/FreeType is not
    safe to call from more than one thread at a time, and each tab's page
    load runs on its own background thread (src/browser/tabs.c's load_tab,
-   via create_dom -> buildDOM/build_layout) alongside whatever the main
+   via create_dom -> buildDOM/build_topology) alongside whatever the main
    thread renders every frame. Not recursive: a function holding it must
    not call another function that takes it. */
 void dbj_ttf_lock(void);
@@ -115,15 +98,12 @@ void dbj_ttf_unlock(void);
 
 extern image_elms border_icons;
 extern image_elms search_icons;
-extern search_bar_state search_bar;
 
 
 extern SDL_Color tab_fg;
 
 extern bool SHOW_SETTINGS_MENU;
 extern int hoveredSettingsRow;
-extern bool SHOW_SEARCH_SUGGESTION;
-extern int selectedSuggestion;
 
 [[nodiscard]] bool init_renderer(void);
 void shutdown_renderer(void);
@@ -151,9 +131,9 @@ void render_setting(void);
 [[nodiscard]] SDL_Rect settings_menu_rect(void);
 [[nodiscard]] SDL_Rect address_bar_rect(void);
 [[nodiscard]] int address_text_start_x(void);
-/* Byte offset into text (search_bar.text) closest to clickX -- browser/
-   events.c's mouse_down uses this to place the cursor where the user
-   clicked instead of always at the end. */
+/* Byte offset into text (search_bar_instance()'s own text) closest to
+   clickX -- browser/events.c's mouse_down uses this to place the
+   cursor where the user clicked instead of always at the end. */
 [[nodiscard]] int address_cursor_from_x(char *text, int clickX);
 [[nodiscard]] char *suggestion_at(int x, int y);
 [[nodiscard]] size_t suggestion_count(void);

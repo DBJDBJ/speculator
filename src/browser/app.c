@@ -3,6 +3,7 @@
 #include "browser/events.h"
 #include "browser/tabs.h"
 #include "browser/tabbar.h"
+#include "browser/searchbar.h"
 #include "browser/wake.h"
 #include "network/network.h"
 #include "renderer/renderer.h"
@@ -66,13 +67,14 @@ static Uint32 animation_tick(Uint32 interval, void *)
 
 [[nodiscard]] static bool anything_animating(void)
 {
-    if (search_bar.r1 && !search_bar.selected)
+    search_bar_t *search_bar = search_bar_instance();
+    if (search_bar->r1 && !search_bar->selected)
         return true;
     if (status_notice_active())
         return true;
     tab_bar_t *bar = tab_bar_instance();
     for (tab_t *tab = tab_bar_first(bar); tab; tab = tab_bar_next(bar, tab))
-        if (tab->state == TAB_LOADING || tab->pictures)
+        if (tab->pageState == PAGE_LOADING || tab->pictures)
             return true;
     return false;
 }

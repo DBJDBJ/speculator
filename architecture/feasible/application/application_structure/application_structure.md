@@ -1,5 +1,5 @@
 ---
-version: 0.5
+version: 0.7
 author: dbj@dbj.org
 description: Application Architecture Decision Record
 statuses:
@@ -93,7 +93,7 @@ A person opens a handful of tabs, not thousands, so a limit is acceptable and sk
 4. The main loop is event-driven, not a fixed redraw rate. Done; DBJ's own live test of it is still pending.
 5. The tab collection, and every tab operation, carved out of the application into its own `tab_bar_t`, reached its own way, not through the application. Done.
 6. `main()` reduced to its own entry point: setup, the event-driven loop, and a named teardown (`app_leave()`) all moved into `app_run()`, in one place instead of inline in `main()`. Done.
-7. Window and renderer carried by two bare `extern` pointers, pulled into their own `renderer_t`, reached its own way (`renderer_instance()`), not through the application. Done. Search bar and menu state still to come, each its own concern, piece by piece, as each is named.
+7. Window and renderer carried by two bare `extern` pointers, pulled into their own `renderer_t`, reached its own way (`renderer_instance()`), not through the application. Done. The address bar's own typed text, selection, caret, textures and suggestion-dropdown state, carried the same way, pulled into their own `search_bar_t` (`search_bar_instance()`). Done. The status bar's own message/notice state, three loose file-scope statics, pulled into its own `status_bar_t` (`status_bar_instance()`), sized for a third and fourth segment without widening the type again, two wired up today. Done. Menu state still to come, its own concern, as it is named.
 8. Separate parsing a document from laying it out. Its own later AADR.
 
 ## Consequences

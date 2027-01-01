@@ -43,17 +43,17 @@ static layout_node *append_layout_node(page_t *page, layout_node *parent, layout
     }
     node->nextAllocation = page->layoutAllocations;
     page->layoutAllocations = node;
-    node->type = type;
-    node->behavior = make_behavior(type, parentRelation, lineRelation);
-    node->tag = tag;
-    node->parent = parent;
+    node->topology.type = type;
+    node->topology.behavior = make_behavior(type, parentRelation, lineRelation);
+    node->topology.tag = tag;
+    node->topology.parent = parent;
     if (parent)
     {
-        if (parent->lastChild)
-            parent->lastChild->next = node;
+        if (parent->topology.lastChild)
+            parent->topology.lastChild->topology.next = node;
         else
-            parent->child = node;
-        parent->lastChild = node;
+            parent->topology.child = node;
+        parent->topology.lastChild = node;
     }
     return node;
 }
@@ -109,16 +109,16 @@ dom_node *details_of(const dom_node *tag)
    through the DOM. */
 static void add_content(page_t *page, const dom_node *parent, layout_node *box, layout_node **run)
 {
-    bool ofItems = parent == box->tag && (box->tag->style.displayInner == DISPLAY_INNER_FLEX ||
-                                          box->tag->style.displayInner == DISPLAY_INNER_GRID);
+    bool ofItems = parent == box->topology.tag && (box->topology.tag->style.displayInner == DISPLAY_INNER_FLEX ||
+                                          box->topology.tag->style.displayInner == DISPLAY_INNER_GRID);
     layout_parent_relation directChildRelation = ofItems ? PARENT_FLEX_GRID_ITEM : PARENT_ORDINARY;
     bool closed = is_details(parent) && !is_open(parent);
     const dom_node *summary = closed ? summary_of(parent) : nullptr;
 
-    if (parent == box->tag && parent->style.marker && details_of(parent))
+    if (parent == box->topology.tag && parent->style.marker && details_of(parent))
     {
         *run = append_layout_node(page, box, LAYOUT_RUN, directChildRelation, TEXT_LINE_OWNS, nullptr);
-        append_layout_node(page, *run, LAYOUT_MARKER, PARENT_ORDINARY, TEXT_LINE_CONTENT, box->tag);
+        append_layout_node(page, *run, LAYOUT_MARKER, PARENT_ORDINARY, TEXT_LINE_CONTENT, box->topology.tag);
     }
 
     for (dom_node *tag = parent->first; tag; tag = tag->next)
@@ -165,18 +165,22 @@ static void add_content(page_t *page, const dom_node *parent, layout_node *box, 
     }
 }
 
-void layout_page(page_t *page)
+void compute_geometry(page_t *page)
 {
     for (layout_node *node = page->layoutAllocations; node; node = node->nextAllocation)
-        node->measured = node->settled = false;
+        node->geometry.measured = node->geometry.settled = false;
 
     double width = 0, height = 0;
     bfc_layout(page->LAYOUT, 0, 0, &width, &height, false, false);
     translate_boxes(page->LAYOUT);
-    page->MAXHEIGHT = page->LAYOUT ? page->LAYOUT->layout.h : 0;
+    page->MAXHEIGHT = page->LAYOUT ? page->LAYOUT->geometry.rect.h : 0;
 }
 
-void build_layout(page_t *page)
+/* Builds topology only -- geometry is a separate, explicit step every
+   caller takes itself right after (page->compute_geometry(page)), not
+   something this function takes on their behalf: see layout.h's own doc
+   comment on why. */
+void build_topology(page_t *page)
 {
     page->LAYOUT = nullptr;
     if (page->DOM && page->DOM->style.displayOuter != DISPLAY_OUTER_NONE)
@@ -185,7 +189,6 @@ void build_layout(page_t *page)
         page->LAYOUT = append_layout_node(page, nullptr, LAYOUT_BOX, PARENT_ORDINARY, TEXT_LINE_NONE, page->DOM);
         add_content(page, page->DOM, page->LAYOUT, &run);
     }
-    page->layout(page);
 }
 
 /* What shows is decided when the layout tree is built, so that is built again. Styles stay:
@@ -195,7 +198,8 @@ void toggle_details(page_t *page, dom_node *details)
     details->element.html.details.toggled = !details->element.html.details.toggled;
     free_layout(page->layoutAllocations);
     page->layoutAllocations = nullptr;
-    page->build_layout(page);
+    page->build_topology(page);
+    page->compute_geometry(page);
 }
 
 void free_layout(layout_node *nodes)
@@ -220,10 +224,10 @@ void print_layout_tree(layout_node *root, int off)
     memset(indent, ' ', indentLen * 2);
     indent[indentLen * 2] = '\0';
 
-    if (root->type == LAYOUT_RUN)
+    if (root->topology.type == LAYOUT_RUN)
     {
-        DBJ_LOG("%s<Anonymous Tag %.1f %.1f %.1f %.1f>", indent, root->layout.x, root->layout.y, root->layout.w, root->layout.h);
-        line_node *line = root->lines;
+        DBJ_LOG("%s<Anonymous Tag %.1f %.1f %.1f %.1f>", indent, root->geometry.rect.x, root->geometry.rect.y, root->geometry.rect.w, root->geometry.rect.h);
+        text_line_node *line = root->geometry.textLines;
         while (line)
         {
             char words[512];
@@ -239,20 +243,20 @@ void print_layout_tree(layout_node *root, int off)
             line = line->next;
         }
     }
-    else if (root->type == LAYOUT_MARKER)
+    else if (root->topology.type == LAYOUT_MARKER)
         DBJ_LOG("%s<Marker>", indent);
-    else if (root->tag && root->tag->kind == DOM_ELEMENT)
+    else if (root->topology.tag && root->topology.tag->kind == DOM_ELEMENT)
         DBJ_LOG("%s%.*s <%.1f %.1f %.1f %.1f>", indent,
-                (int)slice_len(root->tag->element.name), slice_ptr(root->tag->element.name),
-                root->layout.x, root->layout.y, root->layout.w, root->layout.h);
-    else if (root->tag && root->tag->kind == DOM_TEXT)
+                (int)slice_len(root->topology.tag->element.name), slice_ptr(root->topology.tag->element.name),
+                root->geometry.rect.x, root->geometry.rect.y, root->geometry.rect.w, root->geometry.rect.h);
+    else if (root->topology.tag && root->topology.tag->kind == DOM_TEXT)
     {
-        dbj_str_slice content = root->tag->text.content;
+        dbj_str_slice content = root->topology.tag->text.content;
         int previewLen = (int)(slice_len(content) < 10 ? slice_len(content) : 10);
         DBJ_LOG("%s<Text: %.*s>", indent, previewLen, slice_ptr(content));
     }
     else
         DBJ_LOG("%s<nullptr>", indent);
-    print_layout_tree(root->child, off + 1);
-    print_layout_tree(root->next, off);
+    print_layout_tree(root->topology.child, off + 1);
+    print_layout_tree(root->topology.next, off);
 }
