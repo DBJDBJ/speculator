@@ -9,14 +9,14 @@
 
 #include <math.h>
 
-image_elms border_icons = {
-    .src1 = "assets/icons/logo.png",
-    .src2 = "assets/icons/left.png",
-    .src3 = "assets/icons/minus-square.png",
-    .src4 = "assets/icons/right.png",
-    .src5 = "assets/icons/x.png",
-    .src6 = "assets/icons/add.png",
-    .src8 = "assets/icons/settings.png",
+icon_elms border_icons = {
+    .id1 = ASSET_ICON_LOGO,
+    .id2 = ASSET_ICON_LEFT,
+    .id3 = ASSET_ICON_MINUS_SQUARE,
+    .id4 = ASSET_ICON_RIGHT,
+    .id5 = ASSET_ICON_X,
+    .id6 = ASSET_ICON_ADD,
+    .id8 = ASSET_ICON_SETTINGS,
     .t1 = nullptr,
     .t2 = nullptr,
     .t3 = nullptr,
@@ -74,7 +74,7 @@ void draw_border(int tab_offset)
 
     if (border_icons.t1 == 0)
     {
-        init_image_elms(&border_icons);
+        init_icon_elms(&border_icons);
     }
 
     SDL_Rect border_rect = {

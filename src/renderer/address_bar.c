@@ -10,16 +10,16 @@
 
 #include <stdlib.h>
 
-image_elms search_icons = {
-    .src1 = "assets/icons/back.png",
-    .src2 = "assets/icons/forward.png",
-    .src3 = "assets/icons/x.png",
-    .src4 = "assets/icons/reload.png",
-    .src5 = "assets/icons/star.png",
-    .src6 = "assets/icons/settings.png",
-    .src7 = "assets/icons/search.png",
-    .src8 = "assets/icons/star_filled.png",
-    .src9 = "assets/icons/home.png",
+icon_elms search_icons = {
+    .id1 = ASSET_ICON_BACK,
+    .id2 = ASSET_ICON_FORWARD,
+    .id3 = ASSET_ICON_X,
+    .id4 = ASSET_ICON_RELOAD,
+    .id5 = ASSET_ICON_STAR,
+    .id6 = ASSET_ICON_SETTINGS,
+    .id7 = ASSET_ICON_SEARCH,
+    .id8 = ASSET_ICON_STAR_FILLED,
+    .id9 = ASSET_ICON_HOME,
     .t1 = nullptr,
     .t2 = nullptr,
     .t3 = nullptr,
@@ -174,7 +174,7 @@ void draw_search_bar()
     search_bar_t *search_bar = search_bar_instance();
 
     if (!search_icons.t1)
-        init_image_elms(&search_icons);
+        init_icon_elms(&search_icons);
 
     SDL_Rect search_rect = {
         0, BORDER_HEIGHT,

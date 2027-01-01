@@ -166,7 +166,7 @@ void shutdown_renderer(void)
     SDL_Quit();
 }
 
-static void init_element_textures(image_elms *elements, TTF_Font *font, SDL_Color fg)
+void init_text_elms(image_elms *elements, TTF_Font *font, SDL_Color fg)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
 
@@ -188,17 +188,9 @@ static void init_element_textures(image_elms *elements, TTF_Font *font, SDL_Colo
         if (!*source || *entries[i].texture)
             continue;
 
-        SDL_Surface *surface;
-        if (font)
-        {
-            dbj_ttf_lock();
-            surface = TTF_RenderUTF8_Blended(font, source, fg);
-            dbj_ttf_unlock();
-        }
-        else
-        {
-            surface = IMG_Load(source);
-        }
+        dbj_ttf_lock();
+        SDL_Surface *surface = TTF_RenderUTF8_Blended(font, source, fg);
+        dbj_ttf_unlock();
         if (surface)
         {
             *entries[i].texture = SDL_CreateTextureFromSurface(renderer, surface);
@@ -207,12 +199,21 @@ static void init_element_textures(image_elms *elements, TTF_Font *font, SDL_Colo
     }
 }
 
-void init_image_elms(image_elms *elements)
+void init_icon_elms(icon_elms *elements)
 {
-    init_element_textures(elements, nullptr, (SDL_Color){0});
-}
+    SDL_Texture **slots[] = {
+        &elements->t1, &elements->t2, &elements->t3, &elements->t4, &elements->t5,
+        &elements->t6, &elements->t7, &elements->t8, &elements->t9, &elements->t10
+    };
+    const asset_icon_id_t ids[] = {
+        elements->id1, elements->id2, elements->id3, elements->id4, elements->id5,
+        elements->id6, elements->id7, elements->id8, elements->id9, elements->id10
+    };
 
-void init_text_elms(image_elms *elements, TTF_Font *font, SDL_Color fg)
-{
-    init_element_textures(elements, font, fg);
+    for (size_t i = 0; i < sizeof(ids) / sizeof(*ids); i++)
+    {
+        if (ids[i] == ASSET_ICON_NONE || *slots[i])
+            continue;
+        *slots[i] = assets_icon_texture(ids[i]);
+    }
 }

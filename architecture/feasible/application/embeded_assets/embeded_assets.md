@@ -50,7 +50,9 @@ Diagram source: [embeded_assets.drawio](embeded_assets.drawio)
 
 Icons keep their existing decode mechanism (`SDL_RWFromConstMem` + `IMG_Load_RW`, as `pictures.c` already uses) -- only the source of the bytes changes. The help page is new behavior, not a new mechanism: F1 opens a new tab (`tab_bar_add()`) whose page is built from the embedded bytes through the same HTML pipeline every page already goes through.
 
-A proof of concept, [`assets_poc/sdl_app/`](assets_poc/sdl_app/), builds and runs this shape against a real SDL2 window and a real `#embed`. It confirmed the singleton only needs to cache decoded textures -- the embedded byte arrays themselves stay function-local statics -- and surfaced one lifecycle rule to keep: cached textures are torn down before their renderer, and loading must be safe to call again, so a lost-device reset can recover without restarting the process.
+A proof of concept, [`assets_poc/`](assets_poc/), builds and runs this shape against a real SDL2 window and a real `#embed`. It confirmed the singleton only needs to cache decoded textures -- the embedded byte arrays themselves stay function-local statics -- and surfaced one lifecycle rule to keep: cached textures are torn down before their renderer, and loading must be safe to call again, so a lost-device reset can recover without restarting the process.
+
+The icon half is implemented: `src/renderer/assets.c`/`include/renderer/assets.h` hold `assets_t` and `asset_icon_id_t` (one value per UI icon); `border_icons`, `search_icons` and `settingsIcons` (`tab_bar.c`/`address_bar.c`/`settings.c`) now initialize with an `idN` enum value per slot instead of a `srcN` path string, and `init_icon_elms()` (`renderer.c`) asks `assets_icon_texture()` for each, in place of the old `init_image_elms()`/`IMG_Load(path)` pair. `settingsText` (literal UI labels, not icons) is untouched. The help page half is not started.
 
 ## What stays out of scope
 
@@ -65,8 +67,8 @@ A proof of concept, [`assets_poc/sdl_app/`](assets_poc/sdl_app/), builds and run
 - `assets/icons/` and the help page's source stay in the repository regardless -- still `assets_t`'s source, and `pages/`'s test pages still read their own copies from disk.
 - Renaming or moving an embedded file becomes a compile error instead of a silently missing texture -- a stricter, earlier failure.
 - Binary size grows by roughly the combined asset size; not measured yet, expected small.
-- Not yet done: the real icon set's and help page's `#embed` directives, which translation unit `assets_t` lives in, how existing call sites change, and the help page's own content. The proof of concept validates the singleton's shape and lifecycle only, not the integration into Speculator's own code.
+- Not yet done: F1 -> new tab -> embedded help page, and the help page's own content.
 
 ---
----
+
 (c) 2026 by dbj@dbj.org | MIT license

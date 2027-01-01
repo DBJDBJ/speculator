@@ -1,0 +1,140 @@
+#include "renderer/assets.h"
+#include "renderer/renderer.h"
+
+#include <SDL2/SDL_image.h>
+
+#if !defined(__has_embed)
+#error "#embed is required: GCC 15+ or Clang 19+"
+#endif
+
+/* The singleton: one decoded-texture cache, indexed by asset_icon_id_t.
+   Private to this file -- nothing outside ever needs the pointer
+   itself, only "the texture for this id"
+   (architecture/feasible/application/embeded_assets/embeded_assets.md). */
+typedef struct
+{
+    SDL_Texture *textures[ASSET_ICON_COUNT];
+} assets_t;
+
+[[nodiscard]] static assets_t *assets(void)
+{
+    static assets_t instance = {};
+    return &instance;
+}
+
+struct icon_bytes
+{
+    const unsigned char *data;
+    int size;
+};
+
+/* One function-local static array per icon, #embed'd once; a table of
+   spans indexed by asset_icon_id_t, built from them. ASSET_ICON_NONE's
+   entry is left at its zero default (nullptr, 0) on purpose. */
+static const struct icon_bytes *icon_table(void)
+{
+    static const unsigned char add_bytes[] = {
+#embed "../../assets/icons/add.png"
+    };
+    static const unsigned char history_bytes[] = {
+#embed "../../assets/icons/history.png"
+    };
+    static const unsigned char github_bytes[] = {
+#embed "../../assets/icons/github.png"
+    };
+    static const unsigned char debug_bytes[] = {
+#embed "../../assets/icons/debug.png"
+    };
+    static const unsigned char help_bytes[] = {
+#embed "../../assets/icons/help.png"
+    };
+    static const unsigned char settings2_bytes[] = {
+#embed "../../assets/icons/settings2.png"
+    };
+    static const unsigned char x_bytes[] = {
+#embed "../../assets/icons/x.png"
+    };
+    static const unsigned char exit_bytes[] = {
+#embed "../../assets/icons/exit.png"
+    };
+    static const unsigned char logo_bytes[] = {
+#embed "../../assets/icons/logo.png"
+    };
+    static const unsigned char left_bytes[] = {
+#embed "../../assets/icons/left.png"
+    };
+    static const unsigned char minus_square_bytes[] = {
+#embed "../../assets/icons/minus-square.png"
+    };
+    static const unsigned char right_bytes[] = {
+#embed "../../assets/icons/right.png"
+    };
+    static const unsigned char settings_bytes[] = {
+#embed "../../assets/icons/settings.png"
+    };
+    static const unsigned char back_bytes[] = {
+#embed "../../assets/icons/back.png"
+    };
+    static const unsigned char forward_bytes[] = {
+#embed "../../assets/icons/forward.png"
+    };
+    static const unsigned char reload_bytes[] = {
+#embed "../../assets/icons/reload.png"
+    };
+    static const unsigned char star_bytes[] = {
+#embed "../../assets/icons/star.png"
+    };
+    static const unsigned char search_bytes[] = {
+#embed "../../assets/icons/search.png"
+    };
+    static const unsigned char star_filled_bytes[] = {
+#embed "../../assets/icons/star_filled.png"
+    };
+    static const unsigned char home_bytes[] = {
+#embed "../../assets/icons/home.png"
+    };
+
+    static const struct icon_bytes table[ASSET_ICON_COUNT] = {
+        [ASSET_ICON_ADD]          = { add_bytes,          sizeof add_bytes },
+        [ASSET_ICON_HISTORY]      = { history_bytes,      sizeof history_bytes },
+        [ASSET_ICON_GITHUB]       = { github_bytes,       sizeof github_bytes },
+        [ASSET_ICON_DEBUG]        = { debug_bytes,        sizeof debug_bytes },
+        [ASSET_ICON_HELP]         = { help_bytes,         sizeof help_bytes },
+        [ASSET_ICON_SETTINGS2]    = { settings2_bytes,    sizeof settings2_bytes },
+        [ASSET_ICON_X]            = { x_bytes,            sizeof x_bytes },
+        [ASSET_ICON_EXIT]         = { exit_bytes,         sizeof exit_bytes },
+        [ASSET_ICON_LOGO]         = { logo_bytes,         sizeof logo_bytes },
+        [ASSET_ICON_LEFT]         = { left_bytes,         sizeof left_bytes },
+        [ASSET_ICON_MINUS_SQUARE] = { minus_square_bytes, sizeof minus_square_bytes },
+        [ASSET_ICON_RIGHT]        = { right_bytes,        sizeof right_bytes },
+        [ASSET_ICON_SETTINGS]     = { settings_bytes,     sizeof settings_bytes },
+        [ASSET_ICON_BACK]         = { back_bytes,         sizeof back_bytes },
+        [ASSET_ICON_FORWARD]      = { forward_bytes,      sizeof forward_bytes },
+        [ASSET_ICON_RELOAD]       = { reload_bytes,       sizeof reload_bytes },
+        [ASSET_ICON_STAR]         = { star_bytes,         sizeof star_bytes },
+        [ASSET_ICON_SEARCH]       = { search_bytes,       sizeof search_bytes },
+        [ASSET_ICON_STAR_FILLED]  = { star_filled_bytes,  sizeof star_filled_bytes },
+        [ASSET_ICON_HOME]         = { home_bytes,         sizeof home_bytes },
+    };
+    return table;
+}
+
+SDL_Texture *assets_icon_texture(asset_icon_id_t id)
+{
+    assets_t *self = assets();
+    if (self->textures[id])
+        return self->textures[id];
+
+    struct icon_bytes bytes = icon_table()[id];
+    if (!bytes.data)
+        return nullptr;
+
+    SDL_Surface *surface = IMG_Load_RW(SDL_RWFromConstMem(bytes.data, bytes.size), 1);
+    if (!surface)
+        return nullptr;
+
+    SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer_instance()->renderer, surface);
+    SDL_FreeSurface(surface);
+    self->textures[id] = texture;
+    return texture;
+}

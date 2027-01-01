@@ -1,15 +1,15 @@
 #include "renderer/renderer.h"
 #include "renderer/chrome.h"
 
-image_elms settingsIcons = {
-    .src1 = "assets/icons/add.png",
-    .src2 = "assets/icons/history.png",
-    .src3 = "assets/icons/github.png",
-    .src4 = "assets/icons/debug.png",
-    .src5 = "assets/icons/help.png",
-    .src6 = "assets/icons/settings2.png",
-    .src7 = "assets/icons/x.png",
-    .src8 = "assets/icons/exit.png",
+icon_elms settingsIcons = {
+    .id1 = ASSET_ICON_ADD,
+    .id2 = ASSET_ICON_HISTORY,
+    .id3 = ASSET_ICON_GITHUB,
+    .id4 = ASSET_ICON_DEBUG,
+    .id5 = ASSET_ICON_HELP,
+    .id6 = ASSET_ICON_SETTINGS2,
+    .id7 = ASSET_ICON_X,
+    .id8 = ASSET_ICON_EXIT,
     .t1 = nullptr,
     .t2 = nullptr,
     .t3 = nullptr,
@@ -75,7 +75,7 @@ void render_setting(void)
     SDL_Renderer *renderer = renderer_instance()->renderer;
 
     if (!settingsIcons.t1)
-        init_image_elms(&settingsIcons);
+        init_icon_elms(&settingsIcons);
     if (!settingsText.t1)
         init_text_elms(&settingsText, chrome_font_regular, (SDL_Color){230, 230, 230});
     int w, h;

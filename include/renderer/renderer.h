@@ -7,6 +7,8 @@
 #include <SDL2/SDL_image.h>
 #include <SDL2/SDL_ttf.h>
 
+#include "renderer/assets.h"
+
 constexpr int iconPathSize = 30;
 
 typedef struct image_elms{
@@ -41,6 +43,44 @@ typedef struct image_elms{
     bool r9;
     bool r10;
 } image_elms;
+
+/* Same shape as image_elms, for the instances that hold icons rather
+   than literal UI text: each idN is an asset_icon_id_t (assets.h)
+   instead of a path string, looked up through assets_icon_texture()
+   instead of IMG_Load(path) --
+   architecture/feasible/application/embeded_assets/embeded_assets.md. */
+typedef struct icon_elms{
+    asset_icon_id_t id1;
+    asset_icon_id_t id2;
+    asset_icon_id_t id3;
+    asset_icon_id_t id4;
+    asset_icon_id_t id5;
+    asset_icon_id_t id6;
+    asset_icon_id_t id7;
+    asset_icon_id_t id8;
+    asset_icon_id_t id9;
+    asset_icon_id_t id10;
+    SDL_Texture* t1;
+    SDL_Texture* t2;
+    SDL_Texture* t3;
+    SDL_Texture* t4;
+    SDL_Texture* t5;
+    SDL_Texture* t6;
+    SDL_Texture* t7;
+    SDL_Texture* t8;
+    SDL_Texture* t9;
+    SDL_Texture* t10;
+    bool r1;
+    bool r2;
+    bool r3;
+    bool r4;
+    bool r5;
+    bool r6;
+    bool r7;
+    bool r8;
+    bool r9;
+    bool r10;
+} icon_elms;
 
 typedef struct tab_t tab_t;
 typedef struct page_t page_t;
@@ -96,8 +136,8 @@ void dbj_ttf_lock(void);
 void dbj_ttf_unlock(void);
 
 
-extern image_elms border_icons;
-extern image_elms search_icons;
+extern icon_elms border_icons;
+extern icon_elms search_icons;
 
 
 extern SDL_Color tab_fg;
