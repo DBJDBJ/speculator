@@ -125,7 +125,7 @@ cache-test: $(CACHE_LIB)
 	@$(abspath $(OBJ_DIR))/test_cache $$(mktemp -d $(abspath $(OBJ_DIR))/cache_test.XXXXXX)/cache
 
 clean:
-	rm -f $(BIN_DIR)/speculator $(BIN_DIR)/speculator_dbg $(BIN_DIR)/corelib_smoke_test
+	@rm -f $(BIN_DIR)/speculator $(BIN_DIR)/speculator_dbg $(BIN_DIR)/corelib_smoke_test
 
 # Regenerates compile_commands.json (needs `bear`: apt install bear) so
 # editor tooling (cpptools, clangd, ...) sees each file's real compile
