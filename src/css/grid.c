@@ -211,6 +211,35 @@ static void apply_lines(grid_lines *lines, const char *value)
     *lines = given;
 }
 
+/* grid-area: <row-start> [/ <column-start> [/ <row-end> [/ <column-end>]]] -- named grid
+   areas are not supported (no grid-template-areas), so this only ever carries line numbers
+   or span, the same values grid-row/grid-column themselves take. Anything left out keeps
+   its initial value (auto), not whatever rows/columns already had: the shorthand, on an
+   element that sets it, resets all four the same way grid-row/grid-column reset start and
+   end together above. */
+static void apply_area(grid_lines *rows, grid_lines *columns, const char *value)
+{
+    char part[cssValueSize];
+    grid_line given[4] = {};
+    int count = 0;
+    const char *cur = value;
+    for (; count < 4; count++)
+    {
+        size_t slash = strcspn(cur, "/");
+        copy_part(slash, cur, part);
+        if (!read_line(part, &given[count]))
+            return;
+        if (!cur[slash])
+        {
+            count++;
+            break;
+        }
+        cur += slash + 1;
+    }
+    *rows = (grid_lines){.start = given[0], .end = given[2]};
+    *columns = (grid_lines){.start = given[1], .end = given[3]};
+}
+
 bool css_grid_apply(dom_node *tag, const char *key, const char *value)
 {
     css_styles *style = &tag->style;
@@ -228,6 +257,8 @@ bool css_grid_apply(dom_node *tag, const char *key, const char *value)
         apply_lines(columns, value);
     else if (!strcasecmp(key, "grid-row"))
         apply_lines(rows, value);
+    else if (!strcasecmp(key, "grid-area"))
+        apply_area(rows, columns, value);
     else if (!strcasecmp(key, "grid-column-start"))
         read_line(value, &columns->start);
     else if (!strcasecmp(key, "grid-column-end"))

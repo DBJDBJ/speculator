@@ -3,6 +3,7 @@
 #include <dbj_alloc.h>
 
 #include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 
@@ -309,15 +310,20 @@ constexpr size_t maxSelectorParts = 32;
     return value;
 }
 
-/* Pulls font-family and src out of an @font-face block's declarations (the same slice an
-   ordinary rule's own declarations already are). Either slice stays empty (len 0) if that
-   property is missing -- the caller decides whether that still counts as a usable rule. */
-static void read_font_face_declarations(dbj_str_slice declarations, dbj_str_slice *family, dbj_str_slice *src)
+/* Pulls font-family, src, font-style and font-weight out of an @font-face block's
+   declarations (the same slice an ordinary rule's own declarations already are). family and
+   src stay empty (len 0) if that property is missing -- the caller decides whether that
+   still counts as a usable rule. italic and weight take the CSS default (normal, 400) when
+   the rule does not say, same as an ordinary element that never sets them. */
+static void read_font_face_declarations(dbj_str_slice declarations, dbj_str_slice *family, dbj_str_slice *src,
+                                         bool *italic, double *weight)
 {
     const char *cur = slice_ptr(declarations);
     const char *end = cur + slice_len(declarations);
     *family = slice_make(0, cur);
     *src = slice_make(0, cur);
+    *italic = false;
+    *weight = 400;
 
     while (cur < end)
     {
@@ -346,6 +352,21 @@ static void read_font_face_declarations(dbj_str_slice declarations, dbj_str_slic
             *family = unquote(value);
         else if (slice_is(key, "src"))
             *src = value;
+        else if (slice_is(key, "font-style"))
+            *italic = slice_is(value, "italic") || slice_is(value, "oblique");
+        else if (slice_is(key, "font-weight"))
+        {
+            char text[32];
+            size_t len = slice_len(value) < sizeof(text) - 1 ? slice_len(value) : sizeof(text) - 1;
+            memcpy(text, slice_ptr(value), len);
+            text[len] = '\0';
+            char *numberEnd;
+            double number = strtod(text, &numberEnd);
+            if (numberEnd != text && !*numberEnd)
+                *weight = number;
+            else if (slice_is(value, "bold"))
+                *weight = 700;
+        }
 
         cur = semi < end ? semi + 1 : end;
     }
@@ -386,8 +407,11 @@ static void read_font_face_declarations(dbj_str_slice declarations, dbj_str_slic
         if (atRule && !condition && is_font_face_rule(cur, open))
         {
             dbj_str_slice family, src;
-            read_font_face_declarations(declarations, &family, &src);
-            if (slice_len(family) && slice_len(src) && !css_font_face_add(&list->fontFaces, family, src))
+            bool italic;
+            double weight;
+            read_font_face_declarations(declarations, &family, &src, &italic, &weight);
+            if (slice_len(family) && slice_len(src) &&
+                !css_font_face_add(&list->fontFaces, family, src, italic, weight))
                 return false;
         }
         while (!atRule && cur < open)

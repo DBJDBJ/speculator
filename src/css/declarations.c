@@ -8,6 +8,7 @@
 #include <dbj_str_view.h>
 
 #include <ctype.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -234,20 +235,32 @@ static void apply_place_items(css_styles *style, const char *value)
 
 /* The @font-face rule of list, if any, whose family is name, already fetched; nullptr
    while that fetch is still pending or failed, so the caller falls through instead. */
-[[nodiscard]] static const css_font_face *match_font_face(const css_font_face *list, const char *name, size_t len)
+/* The best-matching @font-face among every one fetched under this family -- a family with
+   several faces (Google Fonts, most of all) lists one @font-face per style/weight
+   combination under the same family name, in no particular order; nothing here ever asks
+   for italic (no CSS font-style is read on an ordinary element), so a normal-style face
+   always wins over an italic/oblique one regardless of weight, and only among faces tied
+   on that does the nearest weight to requestedWeight decide. */
+[[nodiscard]] static const css_font_face *match_font_face(const css_font_face *list, const char *name, size_t len,
+                                                           double requestedWeight)
 {
+    const css_font_face *best = nullptr;
     for (; list; list = list->next)
-        if (list->bytes && slice_len(list->family) == len &&
-            !strncasecmp(slice_ptr(list->family), name, len))
-            return list;
-    return nullptr;
+    {
+        if (!list->bytes || slice_len(list->family) != len || strncasecmp(slice_ptr(list->family), name, len))
+            continue;
+        if (!best || (best->italic && !list->italic) ||
+            (best->italic == list->italic && fabs(list->weight - requestedWeight) < fabs(best->weight - requestedWeight)))
+            best = list;
+    }
+    return best;
 }
 
 /* The list's own @font-face match if one of its names was fetched, else the list's first
    choice matched against this machine's installed fonts (see
    architecture/feasible/application/fonts_solution/fonts_solution.md), falling back to
    this machine's own default sans-serif if fontconfig has no match either. */
-[[nodiscard]] static css_font_family read_font_family(const char *value, css_font_cache *fontCache)
+[[nodiscard]] static css_font_family read_font_family(const char *value, css_font_cache *fontCache, double requestedWeight)
 {
     static const char around[] = " \t\r\n\"'";
 
@@ -267,7 +280,7 @@ static void apply_place_items(css_styles *style, const char *value)
             firstName = name;
             firstLen = len;
         }
-        const css_font_face *face = fontCache ? match_font_face(fontCache->fontFaces, name, len) : nullptr;
+        const css_font_face *face = fontCache ? match_font_face(fontCache->fontFaces, name, len, requestedWeight) : nullptr;
         if (face)
             return (css_font_family){.tag = FONT_FACE, .face = face};
     }
@@ -533,7 +546,9 @@ static void apply_declaration(dom_node *tag, const char *key, char *value, css_f
             tag->style.fontweight = make_css_length(weight, CSS_PX);
     }
     else if (!strcasecmp(key, "font-family"))
-        tag->style.fontFamily = read_font_family(value, fontCache);
+        /* Same "good enough, not exact cascade order" reading of the tag's own weight so
+           far that read_font_weight() above already relies on for bolder/lighter. */
+        tag->style.fontFamily = read_font_family(value, fontCache, css_inherited_style(tag).fontweight.value);
     else if (!strcasecmp(key, "text-align"))
     {
         double alignment = !strcasecmp(value, "center") ? 1 :

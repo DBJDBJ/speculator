@@ -164,9 +164,10 @@ double box_clamp_width(const layout_node *node, double width)
     return width;
 }
 
-bool box_height(const layout_node *node, double *height)
+/* Shared by box_height() (style.height) and, for a replaced element with an intrinsic ratio
+   but no intrinsic width/height of its own, box_width()'s reading of style.maxHeight. */
+[[nodiscard]] static bool box_length_height(const layout_node *node, css_length length, double *height)
 {
-    css_length length = node->topology.tag->style.height;
     if (!css_length_has_numeric_value(length))
         return false;
 
@@ -182,6 +183,11 @@ bool box_height(const layout_node *node, double *height)
     double size = css_length_to_pixels(length, basis, WINDOW_W, WINDOW_H, tag_font_size_px(node->topology.tag), 16);
     *height = whole_box(node, size, vertical_insets(node));
     return true;
+}
+
+bool box_height(const layout_node *node, double *height)
+{
+    return box_length_height(node, node->topology.tag->style.height, height);
 }
 
 /* The number an attribute starts with, or fallback when there is none above 0. */
@@ -215,25 +221,32 @@ bool box_height(const layout_node *node, double *height)
 typedef struct
 {
     double width, height;
-    double ratio; /* width / height, kept when CSS sets only one of them; 0 for none */
+    double ratio;     /* width / height, kept when CSS sets only one of them; 0 for none */
+    bool intrinsic;   /* a real size the element itself carries (a loaded image, explicit
+                          width/height attributes), not just the 300x150 CSS default for a
+                          replaced element that says nothing at all -- box_width() only
+                          stretches to fill its container in the latter case: an <img> with
+                          no CSS width must keep its own pixel size, never the room around
+                          it, but an <svg> with only a viewBox and no width/height attribute
+                          has no real size of its own to keep. */
 } natural_size_t;
 
 [[nodiscard]] static bool natural_size(const dom_node *tag, natural_size_t *size)
 {
     if (tag->kind != DOM_ELEMENT)
         return false;
-    *size = (natural_size_t){300, 150, 0}; /* what HTML gives to those that do not say */
+    *size = (natural_size_t){300, 150, 0, false}; /* what HTML gives to those that do not say */
     const html_element *html = &tag->element.html;
     if (html->enum_ == HTML_ELEMENT_IMG)
     {
         if (html->img.pixelWidth > 0 && html->img.pixelHeight > 0)
-            *size = (natural_size_t){html->img.pixelWidth, html->img.pixelHeight, 0};
+            *size = (natural_size_t){html->img.pixelWidth, html->img.pixelHeight, 0, true};
         else if (html->img.pixelWidth == 0)
         {
             /* Not here yet: only room the page itself asks for. */
             double width = number_attr(tag, "width", 0), height = number_attr(tag, "height", 0);
             bool known = width > 0 && height > 0;
-            *size = known ? (natural_size_t){width, height, width / height} : (natural_size_t){};
+            *size = known ? (natural_size_t){width, height, width / height, true} : (natural_size_t){};
             return true;
         }
         size->ratio = size->width / size->height;
@@ -246,6 +259,7 @@ typedef struct
         size->width = width > 0 ? width : ratio > 0 && height > 0 ? height * ratio : 300;
         size->height = height > 0 ? height : ratio > 0 ? size->width / ratio : 150;
         size->ratio = ratio > 0 ? ratio : size->width / size->height;
+        size->intrinsic = width > 0 || height > 0;
         return true;
     }
     return html->enum_ == HTML_ELEMENT_IFRAME || html->enum_ == HTML_ELEMENT_VIDEO ||
@@ -265,6 +279,25 @@ typedef struct
         return false;
     else if (natural.ratio > 0 && box_height(node, &height))
         *width = (height - vertical_insets(node)) * natural.ratio + insets;
+    else if (natural.ratio > 0 && !natural.intrinsic && containing_width(node) > 0)
+    {
+        /* No real size of its own (an <svg> with a viewBox but no width/height attribute,
+           most of all) and no own height either -- CSS2.1 10.3.4's suggested sizing for a
+           block-level replaced element with only an intrinsic ratio: fill the width the
+           container offers, as an ordinary block with width: auto would, then derive height
+           from the ratio. A max-height then still applies, the same as it would to any
+           other box -- derive the width that ratio-matches it instead, when that leaves
+           less room than filling the container would. */
+        double available = containing_width(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
+        double maxHeightPx;
+        if (available > 0 && box_length_height(node, node->topology.tag->style.maxHeight, &maxHeightPx))
+        {
+            double limitedWidth = (maxHeightPx - vertical_insets(node)) * natural.ratio + insets;
+            if (limitedWidth < available)
+                available = limitedWidth;
+        }
+        *width = available > 0 ? available : 0;
+    }
     else
         *width = natural.width + insets;
     return true;
