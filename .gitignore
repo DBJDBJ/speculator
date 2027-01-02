@@ -33,8 +33,10 @@ core
 build/
 obj/
 dist/
-# bin/ is not wholesale-ignored: it holds the tracked speculator.ini
-# alongside the built binaries and the runtime log, both ignored below.
+# bin/ is not wholesale-ignored: it holds bin/my_speculator.ini, tracked,
+# alongside the built binaries, the runtime log, and speculator.ini itself
+# (auto-created by dbj_config_load() if missing -- not read under any
+# other name, and not tracked), all ignored below.
 
 # Temporary files
 *~
@@ -69,12 +71,14 @@ config.status
 # Test Pages
 # pages/
 
-# Built binaries and the runtime log and lock file, both in bin/ beside
-# the tracked bin/speculator.ini -- see Makefile.
+# Built binaries, the runtime log and lock file, and the ini file
+# auto-created beside them if missing (dbj_config_load()) -- see Makefile.
+# bin/my_speculator.ini, tracked, is the one checked-in default.
 /bin/speculator
 /bin/speculator_dbg
 /bin/speculator.log
 /bin/speculator.lock
+/bin/speculator.ini
 
 # corelib smoke test binary, and its ini copied alongside it (built to
 # bin/ by `make corelib-test`; corelib/corelib_smoke_test.ini is the
