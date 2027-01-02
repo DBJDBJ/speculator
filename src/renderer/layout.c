@@ -414,6 +414,9 @@ void render_layout(layout_node *root, page_t *page)
 
     while (ptr)
     {
+        bool clips = false;
+        SDL_Rect r = {0};
+        SDL_Rect paddingBox = {0}; /* overflow clips here, inside the border -- never the border box itself */
 
         if (ptr->topology.type == LAYOUT_TEXT || ptr->topology.type == LAYOUT_BREAK || ptr->topology.type == LAYOUT_MARKER)
         {
@@ -425,7 +428,7 @@ void render_layout(layout_node *root, page_t *page)
         }
         else
         {
-            SDL_Rect r = ptr->geometry.rect.r;
+            r = ptr->geometry.rect.r;
 
             r.y -= page->scrollY - 2 * BORDER_HEIGHT;
 
@@ -445,11 +448,46 @@ void render_layout(layout_node *root, page_t *page)
 
             if (!ptr->topology.tag->style.hidden)
                 render_box(ptr, r);
+
+            /* html and body belong to the window: the page already scrolls as a whole,
+               so overflow set there must not clip it -- same rule a real browser applies,
+               propagating it to the viewport instead of a box. */
+            html_element_enum kind = ptr->topology.tag->element.html.enum_;
+            clips = ptr->topology.tag->style.clipsOverflow && !ptr->topology.tag->style.hidden &&
+                    kind != HTML_ELEMENT_HTML && kind != HTML_ELEMENT_BODY;
+            if (clips)
+            {
+                int left = (int)lround(border_px(ptr->topology.tag, SIDE_LEFT));
+                int right = (int)lround(border_px(ptr->topology.tag, SIDE_RIGHT));
+                int top = (int)lround(border_px(ptr->topology.tag, SIDE_TOP));
+                int bottom = (int)lround(border_px(ptr->topology.tag, SIDE_BOTTOM));
+                paddingBox = (SDL_Rect){r.x + left, r.y + top, r.w - left - right, r.h - top - bottom};
+            }
         }
 
         if (ptr->topology.child)
         {
-            page->render(ptr->topology.child, page);
+            if (!clips)
+            {
+                page->render(ptr->topology.child, page);
+            }
+            else
+            {
+                /* overflow: hidden/clip -- children paint no further out than the padding
+                   box. Nests correctly under an ancestor that also clips, since the new
+                   clip is intersected with whatever was already active, not just set to
+                   paddingBox. */
+                SDL_Renderer *renderer = renderer_instance()->renderer;
+                bool hadClip = SDL_RenderIsClipEnabled(renderer);
+                SDL_Rect previousClip, clipRect = paddingBox;
+                SDL_RenderGetClipRect(renderer, &previousClip);
+                if (hadClip)
+                    SDL_IntersectRect(&previousClip, &paddingBox, &clipRect);
+
+                SDL_RenderSetClipRect(renderer, &clipRect);
+                page->render(ptr->topology.child, page);
+                SDL_RenderSetClipRect(renderer, hadClip ? &previousClip : nullptr);
+            }
         }
 
         ptr = ptr->topology.next;

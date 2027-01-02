@@ -102,6 +102,8 @@ static void apply_inherit(dom_node *tag, const char *key)
         style->hidden = inherited.hidden;
     else if (!strcasecmp(key, "background") || !strcasecmp(key, "background-color"))
         style->background = parent->background;
+    else if (!strcasecmp(key, "min-width"))
+        style->minWidth = parent->minWidth;
     else if (!strcasecmp(key, "min-height"))
         style->minHeight = parent->minHeight;
     else if (!strcasecmp(key, "box-sizing"))
@@ -486,6 +488,8 @@ static void apply_declaration(dom_node *tag, const char *key, char *value, css_f
         tag->style.maxWidth = length;
     else if (!strcasecmp(key, "max-height"))
         tag->style.maxHeight = length;
+    else if (!strcasecmp(key, "min-width"))
+        tag->style.minWidth = length;
     else if (!strcasecmp(key, "min-height"))
         tag->style.minHeight = length;
     else if (!strcasecmp(key, "box-sizing"))
@@ -585,6 +589,12 @@ static void apply_declaration(dom_node *tag, const char *key, char *value, css_f
         tag->style.justifyContent = read_keyword(value, sizeof(justifyNames) / sizeof(*justifyNames), justifyNames);
     else if (!strcasecmp(key, "position"))
         tag->style.position = read_keyword(value, sizeof(positionNames) / sizeof(*positionNames), positionNames);
+    /* scroll and auto both clip visually too -- this renderer has no internal scrolling
+       to offer inside the box, only the page as a whole, so there is nothing else either
+       could mean here. visible is the default (reset by css_inherited_style() on every
+       restyle, since overflow does not inherit), so no explicit case is needed for it. */
+    else if (!strcasecmp(key, "overflow") || !strcasecmp(key, "overflow-x") || !strcasecmp(key, "overflow-y"))
+        tag->style.clipsOverflow = strcasecmp(value, "visible") != 0;
     else if (!strcasecmp(key, "visibility"))
         tag->style.hidden = !strcasecmp(value, "hidden") || !strcasecmp(value, "collapse");
     else if (!strcasecmp(key, "opacity"))

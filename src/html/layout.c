@@ -275,6 +275,11 @@ bool box_has_own_width(const layout_node *node)
     return box_width(node, &ignored);
 }
 
+bool box_own_or_natural_width(const layout_node *node, double *width)
+{
+    return box_width(node, width);
+}
+
 [[nodiscard]] static double whole_height(const layout_node *node, double contentHeight)
 {
     double height;

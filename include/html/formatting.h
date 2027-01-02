@@ -21,6 +21,10 @@ void set_box_height(layout_node *node, double height);
 /* A run on lines no wider than available; INFINITY makes run as wide as its content. */
 void layout_run(layout_node *run, double x, double y, double available);
 [[nodiscard]] bool box_has_own_width(const layout_node *node);
+/* Same question box_has_own_width() answers, but with the width itself: node's own CSS
+   width, or its natural/intrinsic size when CSS sets none. False (width untouched) when
+   neither applies -- its width comes from its content instead. */
+[[nodiscard]] bool box_own_or_natural_width(const layout_node *node, double *width);
 [[nodiscard]] double box_content_width(const layout_node *node);
 [[nodiscard]] double box_clamp_width(const layout_node *node, double width);
 [[nodiscard]] bool has_percent(css_length length);

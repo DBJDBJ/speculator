@@ -157,20 +157,63 @@ void move_item(layout_node *item, double x, double y)
     return item->geometry.rect.w;
 }
 
+/* The narrowest item can be without its own content being crushed: the CSS automatic
+   minimum size. A node's own min-width, when it is a number, always wins -- the page's
+   own way of opting out, min-width: 0 included. Next, overflow other than visible gives
+   up the automatic minimum outright (the content is allowed to be clipped instead of
+   forcing room for itself). Next, a percentage width cannot itself set a floor -- it
+   has no size without a box around it already sized, so it contributes 0. Next, a box
+   with its own width or a natural/intrinsic size (an image, most of all) cannot get
+   narrower than that. A nowrap flex row cannot get narrower than its items end to end,
+   since none of them can wrap to a new row. Everything else -- an ordinary block, a
+   wrapping flex row, a run -- is as narrow as its widest child, since word wrap or line
+   wrap can take care of the rest: for a LAYOUT_TEXT node that "child" search bottoms out
+   at its widest word, already measured, no font needed. */
+[[nodiscard]] static double min_content_width(const layout_node *item)
+{
+    if (item->topology.type == LAYOUT_TEXT)
+    {
+        double widest = 0;
+        for (const text_word *word = item->topology.tag->text.rendered; word; word = word->next)
+            widest = fmax(widest, (double)word->width);
+        return widest;
+    }
+
+    if (item->topology.tag)
+    {
+        if (css_length_has_numeric_value(item->topology.tag->style.minWidth))
+            return BOXPX(item, minWidth);
+        if (item->topology.tag->style.clipsOverflow)
+            return 0;
+        if (has_percent(item->topology.tag->style.width))
+            return 0;
+
+        double own;
+        if (box_own_or_natural_width(item, &own))
+            return own;
+
+        if (item->topology.tag->style.displayInner == DISPLAY_INNER_FLEX && !item->topology.tag->style.flexWrap)
+        {
+            double sum = 0;
+            for (const layout_node *child = item->topology.child; child; child = child->topology.next)
+                sum += min_content_width(child) + horizontal_margins(child);
+            return sum;
+        }
+    }
+
+    double widest = 0;
+    for (const layout_node *child = item->topology.child; child; child = child->topology.next)
+        widest = fmax(widest, min_content_width(child));
+    return widest;
+}
+
 /* A floor under flex-shrink, so a row of items wider than it has room for settles into
-   each one narrower rather than crushing some toward zero width. measure_width() has
-   already measured every item with nothing constraining it, which is exactly right
-   as a floor for content that cannot itself get narrower -- an explicit width, an
-   image, anything replaced: that measurement already reflects the most it can be
-   squeezed, since nothing in it will shrink to begin with. For wrappable text it is
-   conservative (that measurement is its full unwrapped width, wider than the
-   narrowest word-by-word wrap the real CSS automatic minimum size allows), which
-   only means such text does not shrink as far as it correctly could -- never that it
-   is crushed, the bug this exists to stop. The narrower, spec-exact figure needs a
-   dedicated min-content pass through the layout tree, deferred to the C23 refactor. */
+   each one narrower rather than crushing some toward zero width: the automatic minimum
+   size above, never more than max-width lets through (box_clamp_width; an own explicit
+   width is already where min_content_width() stops, so it needs no second clamp here). */
 [[nodiscard]] static double shrink_floor(const layout_node *item)
 {
-    return item->topology.tag ? item->geometry.measuredWidth : 0;
+    return item->topology.tag ? box_clamp_width(item, min_content_width(item)) : 0;
 }
 
 /* The same for its height, which is never less than its content takes. */

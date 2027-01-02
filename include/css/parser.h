@@ -234,6 +234,7 @@ typedef struct css_styles
     css_length height;
     css_length maxWidth;
     css_length maxHeight;
+    css_length minWidth;
     css_length minHeight;
     bool borderBox; /* box-sizing: width and height include the padding */
     bool fitContent;
@@ -271,6 +272,7 @@ typedef struct css_styles
     css_length underlineOffset; /* below the baseline; auto: where the font says */
     bool marker; /* a summary starts with its triangle */
     double opacity;
+    bool clipsOverflow; /* overflow, overflow-x or overflow-y: hidden or clip, on this box itself */
 } css_styles;
 
 typedef struct dom_node dom_node;
