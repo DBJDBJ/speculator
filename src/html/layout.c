@@ -151,10 +151,17 @@ double box_inset(const layout_node *node, box_side side)
 
 double box_clamp_width(const layout_node *node, double width)
 {
-    if (!width_is_known(node, node->topology.tag->style.maxWidth))
-        return width;
-    double limit = whole_box(node, BOXPX(node, maxWidth), horizontal_insets(node));
-    return width < limit ? width : limit;
+    if (width_is_known(node, node->topology.tag->style.maxWidth))
+    {
+        double limit = whole_box(node, BOXPX(node, maxWidth), horizontal_insets(node));
+        width = width < limit ? width : limit;
+    }
+    if (width_is_known(node, node->topology.tag->style.minWidth))
+    {
+        double limit = whole_box(node, BOXPX(node, minWidth), horizontal_insets(node));
+        width = width > limit ? width : limit;
+    }
+    return width;
 }
 
 bool box_height(const layout_node *node, double *height)
