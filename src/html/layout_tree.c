@@ -167,7 +167,7 @@ static void add_content(page_t *page, const dom_node *parent, layout_node *box, 
 void compute_geometry(page_t *page)
 {
     for (layout_node *node = page->layoutAllocations; node; node = node->nextAllocation)
-        node->geometry.measured = node->geometry.settled = false;
+        node->geometry.measured = node->geometry.settled = node->geometry.minContentKnown = false;
 
     double width = 0, height = 0;
     bfc_layout(page->LAYOUT, 0, 0, &width, &height, false, false);

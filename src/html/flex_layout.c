@@ -157,63 +157,95 @@ void move_item(layout_node *item, double x, double y)
     return item->geometry.rect.w;
 }
 
-/* The narrowest item can be without its own content being crushed: the CSS automatic
-   minimum size. A node's own min-width, when it is a number, always wins -- the page's
-   own way of opting out, min-width: 0 included. Next, overflow other than visible gives
-   up the automatic minimum outright (the content is allowed to be clipped instead of
-   forcing room for itself). Next, a percentage width cannot itself set a floor -- it
-   has no size without a box around it already sized, so it contributes 0. Next, a box
-   with its own width or a natural/intrinsic size (an image, most of all) cannot get
-   narrower than that. A nowrap flex row cannot get narrower than its items end to end,
-   since none of them can wrap to a new row. Everything else -- an ordinary block, a
-   wrapping flex row, a run -- is as narrow as its widest child, since word wrap or line
-   wrap can take care of the rest: for a LAYOUT_TEXT node that "child" search bottoms out
-   at its widest word, already measured, no font needed. */
-[[nodiscard]] static double min_content_width(const layout_node *item)
+/* How wide item's own content needs to be, at minimum -- never an override, only what is
+   really in there, so this is safe to call on any descendant while measuring an ancestor.
+   A percentage width, or a percentage max-width (an <img style="max-width:100%"> with no
+   width of its own, 14 of them here), cannot itself set a floor: such a box can be
+   squeezed arbitrarily small, so it contributes 0. Next, a box with its own width or a
+   natural/intrinsic size (an image, most of all) cannot get narrower than that. Next, a
+   nowrap flex row cannot get narrower than its items end to end, plus the gap between
+   them and its own border and padding; flex-direction: column does not collapse this way
+   -- wrapping to a new row is what a column's items cannot do, so a column floors at its
+   widest child like anything else below. Everything else -- an ordinary block, a
+   wrapping or column flex box, a run -- is as narrow as its widest child plus that
+   child's own margins, plus its own border and padding; for a LAYOUT_TEXT node that
+   "child" search bottoms out at its widest word, already measured, no font needed.
+   Cached in geometry: nested flex/grid boxes would otherwise walk the same subtree once
+   per ancestor level. */
+[[nodiscard]] static double content_min_content_width(layout_node *item)
 {
+    if (item->geometry.minContentKnown)
+        return item->geometry.minContentWidth;
+
+    double width;
     if (item->topology.type == LAYOUT_TEXT)
     {
-        double widest = 0;
+        width = 0;
         for (const text_word *word = item->topology.tag->text.rendered; word; word = word->next)
-            widest = fmax(widest, (double)word->width);
-        return widest;
+            width = fmax(width, (double)word->width);
     }
-
-    if (item->topology.tag)
+    else
     {
-        if (css_length_has_numeric_value(item->topology.tag->style.minWidth))
-            return BOXPX(item, minWidth);
-        if (item->topology.tag->style.clipsOverflow)
-            return 0;
-        if (has_percent(item->topology.tag->style.width))
-            return 0;
-
+        bool ownsBox = item->topology.tag != nullptr;
+        /* A percentage width floors at 0 outright. A percentage max-width only does
+           the same when width itself is auto (an <img style="max-width:100%"> with
+           no width of its own): it is what lets the image shrink past its natural
+           size. An explicit non-percentage width already says how wide the box
+           needs to be regardless of max-width, so that case falls through instead. */
+        bool floorsAtZero = ownsBox && (has_percent(item->topology.tag->style.width) ||
+                                         (css_length_is_auto(item->topology.tag->style.width) &&
+                                          has_percent(item->topology.tag->style.maxWidth)));
         double own;
-        if (box_own_or_natural_width(item, &own))
-            return own;
+        bool isRow = ownsBox && item->topology.tag->style.displayInner == DISPLAY_INNER_FLEX &&
+                     !item->topology.tag->style.flexWrap && !item->topology.tag->style.flexDirection;
 
-        if (item->topology.tag->style.displayInner == DISPLAY_INNER_FLEX && !item->topology.tag->style.flexWrap)
+        if (floorsAtZero)
+            width = 0;
+        else if (ownsBox && box_own_or_natural_width(item, &own))
+            width = own;
+        else if (isRow)
         {
-            double sum = 0;
-            for (const layout_node *child = item->topology.child; child; child = child->topology.next)
-                sum += min_content_width(child) + horizontal_margins(child);
-            return sum;
+            width = 0;
+            int count = 0;
+            for (layout_node *child = item->topology.child; child; child = child->topology.next, count++)
+                width += content_min_content_width(child) + horizontal_margins(child);
+            if (count > 1)
+                width += BOXPX(item, columnGap) * (count - 1);
+            width += box_inset(item, SIDE_LEFT) + box_inset(item, SIDE_RIGHT);
+        }
+        else
+        {
+            width = 0;
+            for (layout_node *child = item->topology.child; child; child = child->topology.next)
+                width = fmax(width, content_min_content_width(child) + horizontal_margins(child));
+            if (ownsBox)
+                width += box_inset(item, SIDE_LEFT) + box_inset(item, SIDE_RIGHT);
         }
     }
 
-    double widest = 0;
-    for (const layout_node *child = item->topology.child; child; child = child->topology.next)
-        widest = fmax(widest, min_content_width(child));
-    return widest;
+    item->geometry.minContentWidth = width;
+    item->geometry.minContentKnown = true;
+    return width;
 }
 
 /* A floor under flex-shrink, so a row of items wider than it has room for settles into
-   each one narrower rather than crushing some toward zero width: the automatic minimum
-   size above, never more than max-width lets through (box_clamp_width; an own explicit
-   width is already where min_content_width() stops, so it needs no second clamp here). */
-[[nodiscard]] static double shrink_floor(const layout_node *item)
+   each one narrower rather than crushing some toward zero width. A node's own min-width,
+   when it is a number, always wins -- the page's own way of opting out, min-width: 0
+   included. Overflow other than visible gives up the automatic minimum outright (the
+   content is allowed to be clipped instead of forcing room for itself). Both are about
+   this item only, as the one flex-shrink is about to act on -- they must not also zero
+   out a descendant's own content_min_content_width() while it is measuring an ancestor's,
+   which still has content that needs room regardless of what this item opts out of.
+   Never more than max-width lets through (box_clamp_width; an own explicit width is
+   already where content_min_content_width() stops, so it needs no second clamp here). */
+[[nodiscard]] static double shrink_floor(layout_node *item)
 {
-    return item->topology.tag ? box_clamp_width(item, min_content_width(item)) : 0;
+    if (!item->topology.tag)
+        return 0;
+    double floor = css_length_has_numeric_value(item->topology.tag->style.minWidth) ? BOXPX(item, minWidth) :
+                    item->topology.tag->style.clipsOverflow                         ? 0 :
+                                                                                       content_min_content_width(item);
+    return box_clamp_width(item, floor);
 }
 
 /* The same for its height, which is never less than its content takes. */
