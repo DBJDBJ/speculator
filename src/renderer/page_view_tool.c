@@ -212,6 +212,11 @@ static int save_worker(void *arg)
     return 0;
 }
 
+/* How much larger than the window the saved picture is -- CLAUDE, judging fixes from it:
+   "At 1200 x 760 I cannot read any text." Same column layout, just as if the window were
+   this many times bigger, so the text in it is this many times more legible. */
+constexpr int saveSizeMultiplier = 3;
+
 void page_view_save_as(page_t *page)
 {
     page_view_tool_t *tool = page_view_tool_instance();
@@ -225,6 +230,32 @@ void page_view_save_as(page_t *page)
     }
 
     SDL_Renderer *renderer = renderer_instance()->renderer;
+    if (!SDL_RenderTargetSupported(renderer))
+    {
+        show_status_notice("Save Page View As: not supported here", true);
+        return;
+    }
+
+    int previousWindowW = WINDOW_W, previousWindowH = WINDOW_H;
+    int targetW = previousWindowW * saveSizeMultiplier, targetH = previousWindowH * saveSizeMultiplier;
+    SDL_Texture *target = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, targetW, targetH);
+    if (!target)
+    {
+        DBJ_WARN_LOG("page_view_save_as: SDL_CreateTexture failed: %s", SDL_GetError());
+        show_status_notice("Save Page View As: could not start", true);
+        return;
+    }
+    SDL_Texture *previousTarget = SDL_GetRenderTarget(renderer);
+    SDL_SetRenderTarget(renderer, target);
+
+    /* best_column_count() below, and render_layout()/render_inline_lines()'s own scale-aware
+       cull checks (src/renderer/layout.c), all read WINDOW_W/WINDOW_H directly -- set to the
+       offscreen target's own size for exactly this paint, so the same column layout comes
+       out saveSizeMultiplier times as large, then restored before anything else can see it.
+       This runs synchronously on the main thread with nothing else touching these in
+       between, same as the rest of this function always has. */
+    WINDOW_W = targetW;
+    WINDOW_H = targetH;
 
     /* A clean repaint of just the columns, no chrome or context menu over it -- those are
        what is actually on screen right now, since this runs from the menu's own row. Reading
@@ -234,6 +265,14 @@ void page_view_save_as(page_t *page)
 
     SDL_Rect pageArea = {0, 2 * BORDER_HEIGHT, WINDOW_W, WINDOW_H - 2 * BORDER_HEIGHT};
     SDL_Surface *captured = SDL_CreateRGBSurfaceWithFormat(0, pageArea.w, pageArea.h, 32, SDL_PIXELFORMAT_ARGB8888);
+    bool readOk = captured && SDL_RenderReadPixels(renderer, &pageArea, SDL_PIXELFORMAT_ARGB8888, captured->pixels,
+                                                    captured->pitch) == 0;
+
+    WINDOW_W = previousWindowW;
+    WINDOW_H = previousWindowH;
+    SDL_SetRenderTarget(renderer, previousTarget);
+    SDL_DestroyTexture(target);
+
     if (!captured)
     {
         /* Not necessarily OOM -- SDL_GetError() has the real reason, which could just as
@@ -244,8 +283,7 @@ void page_view_save_as(page_t *page)
         show_status_notice("Save Page View As: could not start", true);
         return;
     }
-
-    if (SDL_RenderReadPixels(renderer, &pageArea, SDL_PIXELFORMAT_ARGB8888, captured->pixels, captured->pitch) != 0)
+    if (!readOk)
     {
         DBJ_WARN_LOG("page_view_save_as: SDL_RenderReadPixels failed: %s", SDL_GetError());
         show_status_notice("Save Page View As: could not read the screen", true);
