@@ -6,7 +6,6 @@
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include <dbj_log.h>
-#include "utils/dbj_config.h"
 
 #include <dbj_alloc.h>
 #include <dbj_defer.h>
@@ -112,9 +111,6 @@ static void free_pictures(picture_load *load)
 
 void start_pictures(tab_t *tab)
 {
-    if (!dbj_config.render_images)
-        return;
-
     const page_t *page = page_of(tab);
     int count = 0, depth = 0;
     for (const dom_node *tag = page->DOM; tag; tag = dom_next(tag, page->DOM, &depth))

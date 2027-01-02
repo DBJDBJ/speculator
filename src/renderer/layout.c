@@ -4,7 +4,6 @@
 #include "browser/tabs.h"
 #include "browser/page.h"
 #include "renderer/renderer.h"
-#include "utils/dbj_config.h"
 #include "utils/mouse.h"
 
 #include <dbj_alloc.h>
@@ -300,7 +299,7 @@ static void render_picture(const layout_node *node, SDL_Rect r)
 
     html_element *html = &node->topology.tag->element.html;
     bool isSvg = html->enum_ == HTML_ELEMENT_SVG;
-    if (!dbj_config.render_images || (!isSvg && html->enum_ != HTML_ELEMENT_IMG))
+    if (!isSvg && html->enum_ != HTML_ELEMENT_IMG)
         return;
 
     int right = (int)lround(box_inset(node, SIDE_RIGHT)), bottom = (int)lround(box_inset(node, SIDE_BOTTOM));

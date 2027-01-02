@@ -1,7 +1,6 @@
 #include "html/formatting.h"
 #include "html/dom_node.h"
 #include "renderer/renderer.h"
-#include "utils/dbj_config.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -222,7 +221,7 @@ typedef struct
     {
         if (html->img.pixelWidth > 0 && html->img.pixelHeight > 0)
             *size = (natural_size_t){html->img.pixelWidth, html->img.pixelHeight, 0};
-        else if (html->img.pixelWidth == 0 && dbj_config.render_images)
+        else if (html->img.pixelWidth == 0)
         {
             /* Not here yet: only room the page itself asks for. */
             double width = number_attr(tag, "width", 0), height = number_attr(tag, "height", 0);

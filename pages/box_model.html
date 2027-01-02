@@ -16,9 +16,9 @@ This second, separate box sits below the first. The gap between the two boxes sh
 </div>
 
 <h2>Replaced-element bounding boxes</h2>
-<p>None of the five boxes below draws its actual content -- img, svg, and canvas are all still placeholders, per architecture/feasible/supported_markup.md -- but each box should still be sized the way that record describes.</p>
+<p>canvas is still a placeholder, per architecture/feasible/supported_markup.md -- but img and svg now draw their real content, and each box below should still be sized the way that record describes.</p>
 
-<p>This img's "src" is a 180x90 PNG, pages/bboxes/test.png. Its box is only that size with <code>render_images = true</code> set in speculator.ini; otherwise, like every img, it falls back to the generic 300x150 box:</p>
+<p>This img's "src" is a 180x90 PNG, pages/bboxes/test.png. Its box is sized to that, fetched and decoded, no ini flag needed:</p>
 <img src="bboxes/test.png">
 
 <p>This img's "src" is a 240x120 SVG, pages/bboxes/test.svg -- the same fetch-and-decode path as the PNG above, exercised against a second image format:</p>

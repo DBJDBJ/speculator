@@ -6,7 +6,6 @@
 #include "browser/wake.h"
 #include "network/network.h"
 #include <dbj_log.h>
-#include "utils/dbj_config.h"
 
 #include <dbj_alloc.h>
 #include <dbj_defer.h>
@@ -188,7 +187,7 @@ static void free_font_faces(font_face_load *load)
 void start_font_faces(tab_t *tab)
 {
     const page_t *page = page_of(tab);
-    if (!dbj_config.render_fonts || !page->fontFaces)
+    if (!page->fontFaces)
         return;
 
     int count = 0;

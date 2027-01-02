@@ -30,20 +30,23 @@ typedef struct
        and dbj_config_load logs the error and exits, same as
        speculator_arena/speculator_memory. */
     int load_local_tests;
-    /* speculator_home: a URL for the browser's very first tab to open
-       on startup. Empty, the default: that tab opens blank, titled
-       "Home". Set: that tab navigates to the URL immediately (visible
-       in the address bar before the page finishes loading), and its
-       title becomes the loaded page's own title, same as any other
-       tab once a page replaces its titleSurface. */
+    /* speculator_home: a URL for the browser's very first tab to open on startup, read
+       only under speculator.ini's [DEBUG] section and only in debug builds (see
+       DBJ_DEBUG_BUILD) -- one outside [DEBUG], or in a release build, is ignored and left
+       at the default, as an unrecognized key would be. Empty, the default (always the
+       case in a release build): that tab opens blank, titled "Home". Set: that tab
+       navigates to the URL immediately (visible in the address bar before the page
+       finishes loading), and its title becomes the loaded page's own title, same as any
+       other tab once a page replaces its titleSurface. */
     char home_url[512];
-    /* speculator_search: a %s-templated URL used to build a search request out of address
-       bar text that does not look like a URL -- see
+    /* search_url: a %s-templated URL used to build a search request out of address bar
+       text that does not look like a URL -- see
        architecture/feasible/application/search_from_address_bar/search_from_address_bar.md.
-       Defaults to DuckDuckGo's own no-JavaScript results page, since Speculator runs no
-       JavaScript and a typical search homepage would render blank here. %s is replaced
-       with the typed text, percent-encoded by resolve_address_bar_input()
-       (src/browser/address_resolve.c) -- never left as literal text in the request. */
+       Fixed to DuckDuckGo's own no-JavaScript results page, since Speculator runs no
+       JavaScript and a typical search homepage would render blank here -- not read from
+       speculator.ini, so every run uses the same template. %s is replaced with the typed
+       text, percent-encoded by resolve_address_bar_input() (src/browser/address_resolve.c)
+       -- never left as literal text in the request. */
     char search_url[512];
     /* speculator_arena: present and nonzero selects the ARENA
        allocator, sized to this many MB -- dbj_config_load validates
@@ -63,35 +66,10 @@ typedef struct
        unparseable, and dbj_config_load logs the error and exits. See
        architecture/feasible/application/cache_storage/cache_storage.md. */
     int cache_folders_max_size_megabytes;
-    /* Nonzero, the default: draw_status_bar() draws the one-line bar at
-       the bottom of the window. Zero: no status bar, no extra per-frame
-       work. */
+    /* Nonzero, the default, and not read from speculator.ini: draw_status_bar() draws the
+       one-line bar at the bottom of the window. Flipping this is an internal matter, not
+       a user setting. */
     bool show_statusbar;
-    /* script_content_parsing: zero (the default) -- the tokenizer
-       skips a <script> element's content outright, as if it were not
-       there. Nonzero: that content is tokenized like any other text,
-       so it exists as a DOM text node -- still hidden from layout by
-       style.c's display:none default for <script>, and never
-       executed either way. */
-    bool script_content_parsing;
-    /* render_images: zero (the default) -- an <img>'s box always uses
-       the generic replaced-element placeholder size, and no box
-       (<img>'s or an inline <svg>'s) ever has real content painted
-       into it. Nonzero: an <img>'s "src" is fetched and decoded, and
-       an inline <svg>'s own markup is rasterized, both for their real
-       pixel size (so the placeholder box is sized to that instead)
-       and to actually paint that decoded content into the box. canvas
-       stays a placeholder either way -- it has no "src" and no markup
-       of its own to decode, only a scripting API nothing here
-       executes. */
-    bool render_images;
-    /* render_fonts: zero (the default) -- an @font-face rule is still parsed (cheap, no
-       network), but never fetched: font-family falls through to a system or bundled font
-       exactly as it does when the page has no @font-face at all. Nonzero: the first
-       loadable src in each @font-face rule is fetched and decoded, and font-family can
-       match it by name -- see
-       architecture/feasible/application/fonts_solution/fonts_solution.md. */
-    bool render_fonts;
 } dbj_config_t;
 
 extern dbj_config_t dbj_config;

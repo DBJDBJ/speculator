@@ -22,9 +22,6 @@ dbj_config_t dbj_config = {
     .speculator_memory_megabytes = 0,
     .cache_folders_max_size_megabytes = 256,
     .show_statusbar = true,
-    .script_content_parsing = false,
-    .render_images = false,
-    .render_fonts = false,
 };
 
 /* Shared by speculator_arena/speculator_memory/cache_folders_max_size/load_local_tests: an
@@ -81,25 +78,20 @@ static int dbj_config_handler(void *user, const char section[static MAX_SECTION]
         else
             DBJ_WARN_LOG("speculator.ini: load_local_tests belongs under [DEBUG], ignoring the one in section \"%s\"", section);
     }
-#endif
     else if (strcmp(name, "speculator_home") == 0)
-        snprintf(dbj_config.home_url, sizeof dbj_config.home_url, "%.*s", (int)sizeof dbj_config.home_url - 1, unquoted);
-    else if (strcmp(name, "speculator_search") == 0)
-        snprintf(dbj_config.search_url, sizeof dbj_config.search_url, "%.*s", (int)sizeof dbj_config.search_url - 1, unquoted);
+    {
+        if (strcmp(section, "DEBUG") == 0)
+            snprintf(dbj_config.home_url, sizeof dbj_config.home_url, "%.*s", (int)sizeof dbj_config.home_url - 1, unquoted);
+        else
+            DBJ_WARN_LOG("speculator.ini: speculator_home belongs under [DEBUG], ignoring the one in section \"%s\"", section);
+    }
+#endif
     else if (strcmp(name, "speculator_arena") == 0)
         dbj_config.speculator_arena_megabytes = dbj_config_megabytes_or_exit(name, unquoted);
     else if (strcmp(name, "speculator_memory") == 0)
         dbj_config.speculator_memory_megabytes = dbj_config_megabytes_or_exit(name, unquoted);
     else if (strcmp(name, "cache_folders_max_size") == 0)
         dbj_config.cache_folders_max_size_megabytes = dbj_config_int_or_exit(name, unquoted, 0, 1024 * 1024, " MB");
-    else if (strcmp(name, "speculator_statusbar") == 0)
-        dbj_config.show_statusbar = (strcmp(unquoted, "true") == 0);
-    else if (strcmp(name, "script_content_parsing") == 0)
-        dbj_config.script_content_parsing = (strcmp(unquoted, "true") == 0);
-    else if (strcmp(name, "render_images") == 0)
-        dbj_config.render_images = (strcmp(unquoted, "true") == 0);
-    else if (strcmp(name, "render_fonts") == 0)
-        dbj_config.render_fonts = (strcmp(unquoted, "true") == 0);
 
     return 1;
 }
@@ -121,35 +113,6 @@ static void write_default_ini(const char *path)
 
     fputs(
         "reset_log_on_start = true\n"
-        "speculator_statusbar = true\n"
-        "\n"
-        "# off by default: a <script> element's content is skipped outright\n"
-        "# on: that content is tokenized as a DOM text node -- still hidden from\n"
-        "# layout, still never executed\n"
-        "# script_content_parsing = true\n"
-        "\n"
-        "# off by default: an <img> always shows the generic 300x150 placeholder box,\n"
-        "# and nothing is ever painted into an img's or an inline svg's box\n"
-        "# on: an img's \"src\" is fetched, and an inline svg's own markup rasterized,\n"
-        "# both to size the box to the real content and to actually paint it in --\n"
-        "# canvas stays a placeholder either way, it has no \"src\" or markup to decode\n"
-        "# render_images = true\n"
-        "\n"
-        "# off by default: @font-face is still parsed (cheap, no network) but never fetched --\n"
-        "# font-family falls through to a system or bundled font exactly as if the page had no\n"
-        "# @font-face at all\n"
-        "# on: the first loadable src in each @font-face rule is fetched and decoded, and\n"
-        "# font-family can match it by name\n"
-        "# render_fonts = true\n"
-        "\n"
-        "# if not here home page will be \"blank\" and tab title will be \"Home\"\n"
-        "# otherwise this value and tab title will be page title\n"
-        "# speculator_home = \"https://politika.rs\"\n"
-        "\n"
-        "# address bar text that does not look like a URL is sent here instead, %s replaced with\n"
-        "# the typed text, percent-encoded. Default (used if this key is absent) is DuckDuckGo's\n"
-        "# no-JavaScript results page, since Speculator renders no JavaScript.\n"
-        "# speculator_search = \"https://duckduckgo.com/html/?q=%s\"\n"
         "\n"
         "# either key, if present, must be 5..RAM/2 MB or speculator exits with an error\n"
         "# use an ARENA of this size instead of TLSF\n"
@@ -167,7 +130,11 @@ static void write_default_ini(const char *path)
         "# value is how many times to repeat that\n"
         "# min value is 1, max value is 64\n"
         "# on invalid value log the error, printf the error to stderr and exit\n"
-        "# load_local_tests = 2\n",
+        "# load_local_tests = 2\n"
+        "\n"
+        "# debug build only; if not here home page will be \"blank\" and tab title will be \"Home\"\n"
+        "# otherwise this value and tab title will be page title\n"
+        "# speculator_home = \"https://politika.rs\"\n",
         file);
 }
 

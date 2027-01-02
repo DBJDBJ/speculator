@@ -5,8 +5,6 @@
 #include "renderer/renderer.h"
 #include <dbj_log.h>
 
-#include "utils/dbj_config.h"
-
 #include <stdlib.h>
 
 [[nodiscard]] static double computed_font_size(const dom_node *tag)
@@ -327,15 +325,13 @@ void parse_style(dom_node *tag, css_font_cache *fontCache)
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.width = size_attr(tag, "width");
         tag->style.height = size_attr(tag, "height");
-        if (!dbj_config.render_images || tag->element.html.img.pixelWidth == picture_failed)
+        if (tag->element.html.img.pixelWidth == picture_failed)
             set_placeholder(tag);
         break;
     case HTML_ELEMENT_SVG:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
         tag->style.width = size_attr(tag, "width");
         tag->style.height = size_attr(tag, "height");
-        if (!dbj_config.render_images)
-            set_placeholder(tag);
         break;
     case HTML_ELEMENT_CANVAS:
         tag->style.displayOuter = DISPLAY_OUTER_INLINE;
