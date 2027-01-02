@@ -165,7 +165,7 @@ void parse_style(dom_node *tag, css_font_cache *fontCache)
     // chain. No default case: -Wswitch-enum makes a kind nothing here
     // handles yet a build break. A kind with no special styling --
     // UNKNOWN (any tag html_element_from_name doesn't recognize), and
-    // link/html/li/title/br/!doctype, none of which this chain
+    // html/li/title/br/!doctype, none of which this chain
     // special-cased before either -- just breaks, leaving the default
     // style set above untouched.
     switch (tag->element.html.enum_)
@@ -194,6 +194,14 @@ void parse_style(dom_node *tag, css_font_cache *fontCache)
         tag->style.displayOuter = DISPLAY_OUTER_NONE;
         break;
     case HTML_ELEMENT_SCRIPT:
+        tag->style.displayInner = DISPLAY_INNER_FLOW;
+        tag->style.displayOuter = DISPLAY_OUTER_NONE;
+        break;
+    /* A stylesheet <link> is given a text child holding its fetched CSS
+       (collect_stylesheet() in src/html/parser.c), the same shape a <style> tag's
+       own text child has -- so it needs the same display: none, or that CSS text
+       paints as ordinary page content. */
+    case HTML_ELEMENT_LINK:
         tag->style.displayInner = DISPLAY_INNER_FLOW;
         tag->style.displayOuter = DISPLAY_OUTER_NONE;
         break;
@@ -347,7 +355,6 @@ void parse_style(dom_node *tag, css_font_cache *fontCache)
         tag->style.marker = true;
         break;
     case HTML_ELEMENT_DETAILS:
-    case HTML_ELEMENT_LINK:
     case HTML_ELEMENT_HTML:
     case HTML_ELEMENT_LI:
     case HTML_ELEMENT_TITLE:
