@@ -44,6 +44,18 @@ typedef enum : unsigned char
     CSS_TARGET_AFTER
 } css_target;
 
+/* Every standard CSS attribute-selector operator. EQUALS is also [attr=value]'s
+   own kind; the rest only ever appear inside an ATTR_EQUALS part. */
+typedef enum : unsigned char
+{
+    CSS_ATTR_EQUALS,    /* [attr=value] */
+    CSS_ATTR_WORD,      /* [attr~=value]: value is one of attr's space-separated words */
+    CSS_ATTR_LANG,      /* [attr|=value]: value, or value followed by "-" */
+    CSS_ATTR_PREFIX,    /* [attr^=value] */
+    CSS_ATTR_SUFFIX,    /* [attr$=value] */
+    CSS_ATTR_SUBSTRING  /* [attr*=value] */
+} css_attr_op;
+
 typedef struct css_part
 {
     css_part_kind kind;
@@ -51,7 +63,7 @@ typedef struct css_part
     union
     {
         dbj_str_slice name;                     /* TAG, CLASS, ID, ATTR_PRESENT */
-        struct { dbj_str_slice name, value; } attr;             /* ATTR_EQUALS */
+        struct { dbj_str_slice name, value; css_attr_op op; } attr;  /* ATTR_EQUALS */
     };
 } css_part;
 

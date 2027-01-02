@@ -74,7 +74,8 @@ constexpr size_t maxSelectorParts = 32;
     return slice_make((size_t)(*cur - start), start);
 }
 
-/* *cur is just after a '['. Only [name] and [name=value] are supported. */
+/* *cur is just after a '['. [name], and [name OP value] for every standard
+   attribute operator (=, ~=, |=, ^=, $=, *=), are supported. */
 [[nodiscard]] static bool read_attribute(const char **cur, const char *end, css_part *part)
 {
     *cur = skip_space(*cur, end);
@@ -90,7 +91,20 @@ constexpr size_t maxSelectorParts = 32;
         (*cur)++;
         return true;
     }
-    if (**cur != '=')
+
+    css_attr_op op = CSS_ATTR_EQUALS;
+    switch (**cur)
+    {
+    case '=':
+        break;
+    case '~': op = CSS_ATTR_WORD; (*cur)++; break;
+    case '|': op = CSS_ATTR_LANG; (*cur)++; break;
+    case '^': op = CSS_ATTR_PREFIX; (*cur)++; break;
+    case '$': op = CSS_ATTR_SUFFIX; (*cur)++; break;
+    case '*': op = CSS_ATTR_SUBSTRING; (*cur)++; break;
+    default: return false;
+    }
+    if (*cur >= end || **cur != '=')
         return false;
 
     *cur = skip_space(*cur + 1, end);
@@ -117,6 +131,7 @@ constexpr size_t maxSelectorParts = 32;
     part->kind = CSS_PART_ATTR_EQUALS;
     part->attr.name = name;
     part->attr.value = value;
+    part->attr.op = op;
     return true;
 }
 

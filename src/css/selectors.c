@@ -19,6 +19,44 @@
            memcmp(slice_ptr(one), slice_ptr(two), slice_len(one)) == 0;
 }
 
+[[nodiscard]] static bool starts_with(dbj_str_slice text, dbj_str_slice prefix)
+{
+    return slice_len(prefix) <= slice_len(text) &&
+           memcmp(slice_ptr(text), slice_ptr(prefix), slice_len(prefix)) == 0;
+}
+
+[[nodiscard]] static bool ends_with(dbj_str_slice text, dbj_str_slice suffix)
+{
+    size_t textLen = slice_len(text), suffixLen = slice_len(suffix);
+    return suffixLen <= textLen &&
+           memcmp(slice_ptr(text) + (textLen - suffixLen), slice_ptr(suffix), suffixLen) == 0;
+}
+
+[[nodiscard]] static bool contains(dbj_str_slice text, dbj_str_slice part)
+{
+    size_t textLen = slice_len(text), partLen = slice_len(part);
+    for (size_t offset = 0; offset + partLen <= textLen; offset++)
+        if (memcmp(slice_ptr(text) + offset, slice_ptr(part), partLen) == 0)
+            return true;
+    return false;
+}
+
+/* Case-sensitive, unlike slice_has_word(): attribute values do not ignore case. */
+[[nodiscard]] static bool has_attr_word(dbj_str_slice text, dbj_str_slice word)
+{
+    for (dbj_str_slice next = slice_next_word(&text); slice_len(next); next = slice_next_word(&text))
+        if (same_text(next, word))
+            return true;
+    return false;
+}
+
+[[nodiscard]] static bool matches_lang(dbj_str_slice text, dbj_str_slice value)
+{
+    return same_text(text, value) ||
+           (starts_with(text, value) && slice_len(text) > slice_len(value) &&
+            slice_ptr(text)[slice_len(value)] == '-');
+}
+
 [[nodiscard]] static const dom_attr *find_attribute(const dom_node *node, dbj_str_slice name)
 {
     for (const dom_attr *attr = node->element.attrs; attr; attr = attr->next)
@@ -76,7 +114,21 @@
     case CSS_PART_ATTR_EQUALS:
     {
         const dom_attr *attr = find_attribute(node, part->attr.name);
-        return attr && same_text(attr->value, part->attr.value);
+        if (!attr)
+            return false;
+        dbj_str_slice value = part->attr.value;
+        /* An empty value never matches any operator but EQUALS -- same rule the
+           CSS spec gives for ~=, |=, ^=, $=, *=. */
+        switch (part->attr.op)
+        {
+        case CSS_ATTR_EQUALS:    return same_text(attr->value, value);
+        case CSS_ATTR_WORD:      return slice_len(value) && has_attr_word(attr->value, value);
+        case CSS_ATTR_LANG:      return slice_len(value) && matches_lang(attr->value, value);
+        case CSS_ATTR_PREFIX:    return slice_len(value) && starts_with(attr->value, value);
+        case CSS_ATTR_SUFFIX:    return slice_len(value) && ends_with(attr->value, value);
+        case CSS_ATTR_SUBSTRING: return slice_len(value) && contains(attr->value, value);
+        }
+        return false;
     }
     case CSS_PART_ROOT:
         return !node->parent;
