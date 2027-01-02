@@ -437,7 +437,17 @@ void fit_page(page_t *page)
         return;
     if (!update_media(page))
     {
+#if DBJ_DEBUG_BUILD
+        /* Temporary, debug builds only: measuring item 2.4's plain-resize cost (no @media
+           flip, so no load_text()) -- remove once that AADR has its numbers. */
+        Uint64 geometryStart = SDL_GetPerformanceCounter();
         page->compute_geometry(page);
+        double geometryMs = (double)(SDL_GetPerformanceCounter() - geometryStart) * 1000.0
+            / (double)SDL_GetPerformanceFrequency();
+        DBJ_LOG("fit_page: plain-resize compute_geometry() took %.2f ms", geometryMs);
+#else
+        page->compute_geometry(page);
+#endif
         return;
     }
     page->restyle(page);
@@ -475,7 +485,19 @@ void create_dom(char *source, page_t *page, const char *src, cache_reason_t reas
     apply_styles(page, cancelled);
     if (!cancelled || !atomic_load(cancelled))
     {
+#if DBJ_DEBUG_BUILD
+        /* Temporary, debug builds only: measuring item 2.4 of CATEGORIZATION_AND_ORDERING.md
+           (text measured by drawing it, via load_text()/inline_layout.c) before deciding a
+           fix -- remove once that AADR has its numbers. */
+        Uint64 layoutStart = SDL_GetPerformanceCounter();
         page->build_topology(page);
         page->compute_geometry(page);
+        double layoutMs = (double)(SDL_GetPerformanceCounter() - layoutStart) * 1000.0
+            / (double)SDL_GetPerformanceFrequency();
+        DBJ_LOG("create_dom: first layout for %s took %.1f ms", src, layoutMs);
+#else
+        page->build_topology(page);
+        page->compute_geometry(page);
+#endif
     }
 }

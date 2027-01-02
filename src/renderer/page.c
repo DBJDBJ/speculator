@@ -2,6 +2,8 @@
 #include "browser/app_t.h"
 #include "html/parser.h"
 #include "html/dom_node.h"
+#include <dbj_log.h>
+#include <dbj_required_compile_time.h>
 
 static SDL_Cursor *handCursor = nullptr;
 static SDL_Cursor *arrowCursor = nullptr;
@@ -73,9 +75,21 @@ void render_page(tab_t *tab)
        frame started -- not here, see item 2.2 of CATEGORIZATION_AND_ORDERING.md. */
     page->hoveredLink = nullptr;
     page->hoveredDetails = nullptr;
+#if DBJ_DEBUG_BUILD
+    /* Temporary, debug builds only: measuring item 2.4's paint cost, the same large page
+       zoom will also repaint every step -- remove once that AADR has its numbers. */
+    Uint64 paintStart = SDL_GetPerformanceCounter();
     page->render_background(page);
     page->render(page->LAYOUT, page);
     page->draw_scrollbar(page);
+    double paintMs = (double)(SDL_GetPerformanceCounter() - paintStart) * 1000.0
+        / (double)SDL_GetPerformanceFrequency();
+    DBJ_LOG("render_page: paint took %.2f ms", paintMs);
+#else
+    page->render_background(page);
+    page->render(page->LAYOUT, page);
+    page->draw_scrollbar(page);
+#endif
 
     set_link_cursor(page->hoveredLink || page->hoveredDetails);
     if (page->hoveredLink)
