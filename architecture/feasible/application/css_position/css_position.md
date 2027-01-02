@@ -10,7 +10,7 @@ statuses:
 # "not started", or "skip it for now"
   - none
 # This AADR
-status: tbd
+status: doing
 uid: 2027-01-02-css-position-absolute
 ---
 
@@ -26,7 +26,7 @@ uid: 2027-01-02-css-position-absolute
 
 > Diagramming spec to be used: https://method.dbj.org/adoption/dbj_diagrams.html
 > Diagramming tool to be used: drawio
-> The architecture diagram for this AADR is not drawn yet -- text only below, pending a drawio pass before this is marked done.
+> The architecture diagram for this AADR is not drawn yet -- text only below. DBJ approved this AADR 2027-01-02 with code starting before the diagram; a drawio pass is still owed before this is marked done.
 
 ## Decision and reason
 
