@@ -388,8 +388,12 @@ static void layout_block(layout_node *node, double x, double borderBoxY, bool fi
     if (fit)
     {
         /* The width is known only now. Content that was measured wider than there is room
-           for has to wrap, and content of a centred box has to move. */
-        bool limited = width_is_known(node, node->topology.tag->style.maxWidth);
+           for has to wrap, and content of a centred box has to move -- min-width can widen
+           a fitted box just as well as max-width can narrow one, and layout_content()
+           already applied both through box_clamp_width() above, so both need the same
+           re-layout at the box's real, final width. */
+        bool limited = width_is_known(node, node->topology.tag->style.maxWidth) ||
+                        width_is_known(node, node->topology.tag->style.minWidth);
         double room = containing_width(node) - BOXPX(node, marginleft) - BOXPX(node, marginright);
         if (is_in_line(node) && room > 0 && node->geometry.rect.w > room)
         {
