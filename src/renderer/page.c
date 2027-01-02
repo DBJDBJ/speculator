@@ -69,7 +69,8 @@ void render_page(tab_t *tab)
     SDL_Renderer *renderer = renderer_instance()->renderer;
 
     page_t *page = page_of(tab); /* non-nullptr: PAGE_READY only once a page exists */
-    page->fit(page);
+    /* Laid out already, in draw_frame() (src/browser/app.c), before any drawing this
+       frame started -- not here, see item 2.2 of CATEGORIZATION_AND_ORDERING.md. */
     page->hoveredLink = nullptr;
     page->hoveredDetails = nullptr;
     page->render_background(page);

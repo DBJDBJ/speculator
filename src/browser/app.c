@@ -1,4 +1,5 @@
 #include "browser/app.h"
+#include "browser/app_t.h"
 #include "css/system_fonts.h"
 #include "browser/events.h"
 #include "browser/tabs.h"
@@ -31,6 +32,16 @@ static void draw_frame(void)
     update_window_size();
 
     tab_bar_t *bar = tab_bar_instance();
+    tab_t *tab = tab_bar_current(bar);
+    /* Layout, not drawing -- same readiness this used to gate render_page()'s own
+       page->fit(page) call (src/renderer/page.c), moved here so it runs once, before
+       anything is painted, per item 2.2 of CATEGORIZATION_AND_ORDERING.md. */
+    if (tab && tab->src && tab->src[0] && tab->titleTexture && tab->pageState == PAGE_READY)
+    {
+        page_t *page = page_of(tab);
+        page->fit(page);
+    }
+
     int maxOffset = tab_bar_max_offset(bar);
     if (tab_offset > maxOffset)
         tab_offset = maxOffset;
@@ -42,7 +53,7 @@ static void draw_frame(void)
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderClear(renderer);
 
-    render_page(tab_bar_current(bar));
+    render_page(tab);
     draw_border(tab_offset);
     draw_search_bar();
     render_setting();

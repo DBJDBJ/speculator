@@ -41,8 +41,8 @@ Making  **Speculus&trade;** , a browser that does not get in a way. It has to wo
 
 | | Issue | Status | State |
 |---|---|---|---|
-| 2.1 | Event-driven loop instead of 60 redraws a second | <b class="dbj_doing"></b> | built, awaiting a live test<br>[Application structure, AADR](application/application_structure/application_structure.md#the-main-loop) |
-| 2.2 | Layout runs while drawing | <b class="dbj_doing"></b> | the loop is event-driven now; left to do: `render_page()` still calls `page->fit()`<br>[Application structure, AADR](application/application_structure/application_structure.md#the-main-loop)<br>[Zoom is the real test](logic/zoom_is_real_test.md) |
+| 2.1 | Event-driven loop instead of 60 redraws a second | <b class="dbj_done"></b> | built; the live-test wait no longer applies (DBJ)<br>[Application structure, AADR](application/application_structure/application_structure.md#the-main-loop) |
+| 2.2 | Layout runs while drawing | <b class="dbj_done"></b> | `page->fit()` moved from `render_page()` into `draw_frame()` (src/browser/app.c), right after `update_window_size()`, same readiness guard as before -- layout now finishes before any drawing starts<br>[Application structure, AADR](application/application_structure/application_structure.md#the-main-loop)<br>[Zoom is the real test](logic/zoom_is_real_test.md) |
 | 2.3 | Layout rethink | <b class="dbj_doing"></b> | step 1 (Behavior declared on LayoutNode) done; steps 2-3 tbd<br>[Layout rethink](logic/layout-rethink/layout_rethink.md)<br>[Layout behavior](application/layout_behavior/layout_behavior.md) |
 | 2.4 | Text is measured by drawing it | <b class="dbj_tbd"></b> | measure its cost first; needs its own AADR<br>[Zoom is the real test](logic/zoom_is_real_test.md) |
 | 2.5 | Painting still computes from CSS | <b class="dbj_tbd"></b> | needs its own AADR<br>[Zoom is the real test](logic/zoom_is_real_test.md) |

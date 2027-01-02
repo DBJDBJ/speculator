@@ -1266,7 +1266,7 @@ void handle_event(SDL_Event event, bool *running)
             event.window.event == SDL_WINDOWEVENT_MAXIMIZED ||
             event.window.event == SDL_WINDOWEVENT_RESTORED)
         {
-            update_window_size(); /* pages follow when they are drawn: page->fit() */
+            update_window_size(); /* the next draw_frame() re-fits the current page, before it draws */
         }
         break;
     }
