@@ -471,6 +471,12 @@ void render_layout(layout_node *root, page_t *page)
             {
                 page->render(ptr->topology.child, page);
             }
+            else if (paddingBox.w <= 0 || paddingBox.h <= 0)
+            {
+                /* nothing of the children could ever show -- a closed menu with height 0,
+                   say. Leave the clip untouched and paint nothing, rather than hand SDL a
+                   degenerate rect. */
+            }
             else
             {
                 /* overflow: hidden/clip -- children paint no further out than the padding
@@ -481,12 +487,16 @@ void render_layout(layout_node *root, page_t *page)
                 bool hadClip = SDL_RenderIsClipEnabled(renderer);
                 SDL_Rect previousClip, clipRect = paddingBox;
                 SDL_RenderGetClipRect(renderer, &previousClip);
-                if (hadClip)
-                    SDL_IntersectRect(&previousClip, &paddingBox, &clipRect);
+                /* SDL_IntersectRect() is false when the two rects do not overlap at all --
+                   then there is nothing left to clip to, not an empty clipRect to hand SDL. */
+                bool visible = !hadClip || SDL_IntersectRect(&previousClip, &paddingBox, &clipRect);
 
-                SDL_RenderSetClipRect(renderer, &clipRect);
-                page->render(ptr->topology.child, page);
-                SDL_RenderSetClipRect(renderer, hadClip ? &previousClip : nullptr);
+                if (visible)
+                {
+                    SDL_RenderSetClipRect(renderer, &clipRect);
+                    page->render(ptr->topology.child, page);
+                    SDL_RenderSetClipRect(renderer, hadClip ? &previousClip : nullptr);
+                }
             }
         }
 
