@@ -251,10 +251,16 @@ void move_item(layout_node *item, double x, double y)
    Otherwise, the automatic minimum size (CSS Flexbox 4.5): the smaller of the item's own
    width and its content -- an own explicit width, such as width: 300px, must not by itself
    floor how far the item can shrink, or a box whose content only needs 80px could never
-   get narrower than 300px. content_min_content_width_core() with includeOwnWidth off
-   measures the content alone, ignoring the item's own width, for this one item only; every
-   descendant reached from there still goes through content_min_content_width(), own width
-   included, same as always. Never more than max-width lets through (box_clamp_width). */
+   get narrower than 300px. But that is about a box whose content is its children: an image
+   or other box with a natural size (box_has_natural_size()) has no children to measure --
+   content_min_content_width_core() with includeOwnWidth off would then see nothing there at
+   all and report 0, crushing it to nothing again, the regression CLAUDE caught in review
+   (the original bbc.com bug this floor exists for). For one of those, its own width or
+   natural size is its content, so content_min_content_width(item) as it already stands --
+   own width included -- is the right floor, not the content-alone measurement. Only a box
+   with actual children (no natural size) needs that distinction; every descendant reached
+   from there still goes through content_min_content_width(), own width included, same as
+   always. Never more than max-width lets through (box_clamp_width). */
 [[nodiscard]] static double shrink_floor(layout_node *item)
 {
     if (!item->topology.tag)
@@ -265,6 +271,8 @@ void move_item(layout_node *item, double x, double y)
         floor = BOXPX(item, minWidth);
     else if (item->topology.tag->style.clipsOverflow)
         floor = 0;
+    else if (box_has_natural_size(item))
+        floor = content_min_content_width(item);
     else
     {
         double own;

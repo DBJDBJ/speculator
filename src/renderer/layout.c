@@ -392,7 +392,15 @@ void render_page_background(const page_t *page)
     if (!from)
         return;
 
-    SDL_Rect viewport = {0, 2 * BORDER_HEIGHT, WINDOW_W, WINDOW_H - 2 * BORDER_HEIGHT};
+    /* WINDOW_W/WINDOW_H are device pixels; under Page View's per-column scale (paintScale < 1,
+       SDL_RenderSetScale already in effect when this runs per column) a rect sized in those
+       raw numbers would be shrunk again on top of that scale, covering only the column's
+       top-left corner instead of the whole column -- divide by paintScale, same as
+       render_layout()/render_inline_lines() already do for their own cull checks, so this
+       still fills the whole column once SDL's own scaling is applied. */
+    double paintScale = page_view_tool_instance()->scale;
+    SDL_Rect viewport = {0, 2 * BORDER_HEIGHT, (int)lround(WINDOW_W / paintScale),
+                         (int)lround((WINDOW_H - 2 * BORDER_HEIGHT) / paintScale)};
     set_color(from->style.background, 1);
     SDL_RenderFillRect(renderer, &viewport);
 }
