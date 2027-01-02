@@ -4,6 +4,7 @@
 #include "browser/tabs.h"
 #include "browser/page.h"
 #include "renderer/renderer.h"
+#include "renderer/page_view_tool.h"
 #include "utils/mouse.h"
 
 #include <dbj_alloc.h>
@@ -151,6 +152,7 @@ static void render_underlines(const text_line_node *line, const page_t *page)
 static void render_inline_lines(const layout_node *node, page_t *page)
 {
     SDL_Renderer *renderer = renderer_instance()->renderer;
+    double paintScale = page_view_tool_instance()->scale;
 
     for (const text_line_node *line = node->geometry.textLines; line; line = line->next)
     {
@@ -175,7 +177,7 @@ static void render_inline_lines(const layout_node *node, page_t *page)
 
             SDL_Rect r = {(int)lround(item->layout.x), (int)round(line->baseline) - word->ascent - page->scrollY + 2 * BORDER_HEIGHT,
                           word->width, word->height};
-            if (word->t && r.x + r.w >= 0 && r.x <= WINDOW_W && r.y <= WINDOW_H && r.y + r.h >= 0)
+            if (word->t && r.x + r.w >= 0 && r.x <= WINDOW_W / paintScale && r.y <= WINDOW_H / paintScale && r.y + r.h >= 0)
             {
                 SDL_SetTextureAlphaMod(word->t, (Uint8)lround(255 * opacity_of(item->node->topology.tag)));
                 SDL_RenderCopy(renderer, word->t, nullptr, &r);
@@ -400,16 +402,23 @@ void render_layout(layout_node *root, page_t *page)
     if (!root)
         return;
 
-    if ((*page).MAXHEIGHT > WINDOW_H)
+    /* Page View (src/renderer/page_view_tool.c) sets scrollY itself, once per column, to
+       a page-height slice that this ordinary clamp -- written for one normal, unscaled
+       screenful -- knows nothing about; skip it there and trust what it set. */
+    if (!page_view_tool_instance()->active)
     {
-        if (page->scrollY + WINDOW_H - 2 * BORDER_HEIGHT > (*page).MAXHEIGHT)
-            page->scrollY = (*page).MAXHEIGHT - WINDOW_H + 2 * BORDER_HEIGHT;
-    }
-    else
-    {
-        page->scrollY = 0;
+        if ((*page).MAXHEIGHT > WINDOW_H)
+        {
+            if (page->scrollY + WINDOW_H - 2 * BORDER_HEIGHT > (*page).MAXHEIGHT)
+                page->scrollY = (*page).MAXHEIGHT - WINDOW_H + 2 * BORDER_HEIGHT;
+        }
+        else
+        {
+            page->scrollY = 0;
+        }
     }
 
+    double paintScale = page_view_tool_instance()->scale;
     layout_node *ptr = root;
 
     while (ptr)
@@ -432,7 +441,7 @@ void render_layout(layout_node *root, page_t *page)
 
             r.y -= page->scrollY - 2 * BORDER_HEIGHT;
 
-            if (r.x + r.w < 0 || r.x > WINDOW_W || r.y > WINDOW_H || r.y + r.h < 0)
+            if (r.x + r.w < 0 || r.x > WINDOW_W / paintScale || r.y > WINDOW_H / paintScale || r.y + r.h < 0)
             {
                 ptr = ptr->topology.next;
                 continue;

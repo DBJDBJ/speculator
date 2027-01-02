@@ -154,7 +154,11 @@ void draw_status_bar(void)
         notice->text[0] = '\0';
 
     char copyrightMessage[160];
+#if DBJ_DEBUG_BUILD
+    snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s    |  %s    |  DEBUG BUILD", SPECULATOR_COPYRIGHT, SPECULATOR_SEMVER_STR);
+#else
     snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s    |  %s", SPECULATOR_COPYRIGHT, SPECULATOR_SEMVER_STR);
+#endif
     const char *text = prompt->text[0] ? prompt->text
         : message->text[0] ? message->text : notice->text[0] ? notice->text : copyrightMessage;
     bool isWarning = prompt->text[0] ? false

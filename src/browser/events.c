@@ -8,6 +8,7 @@
 #include "browser/app_t.h"
 #include "browser/page.h"
 #include "browser/address_resolve.h"
+#include "renderer/page_view_tool.h"
 #include "html/parser.h"
 #include "html/dom_node.h"
 #include "network/network.h"
@@ -443,6 +444,11 @@ static void key_down(SDL_Event event, bool *running)
         search_bar->selectedSuggestion = -1;
         SHOW_SETTINGS_MENU = false;
         close_context_menu();
+        if (page_view_tool_instance()->active)
+        {
+            tab_t *currentTab = tab_bar_current(bar);
+            page_view_toggle(currentTab ? page_of(currentTab) : nullptr);
+        }
     }
 
     if ((event.key.keysym.mod & KMOD_CTRL) &&
@@ -582,10 +588,12 @@ typedef enum : unsigned char
     CTX_BACK,
     CTX_FORWARD,
     CTX_RELOAD,
-    CTX_COPY_LINK
+    CTX_COPY_LINK,
+    CTX_PAGE_VIEW,
+    CTX_SAVE_PAGE_VIEW_AS
 } context_menu_action;
 
-#define MAX_CONTEXT_MENU_ITEMS 5
+#define MAX_CONTEXT_MENU_ITEMS 7
 #define CONTEXT_MENU_WIDTH 170
 #define CONTEXT_MENU_ROW_HEIGHT 32
 
@@ -721,6 +729,18 @@ static void open_page_context_menu(int x, int y)
         context_menu_labels[row] = "Copy Link";
         context_menu_actions[row++] = CTX_COPY_LINK;
     }
+    /* Nothing to scale down on the empty-tab splash (render_page(), src/renderer/page.c, uses
+       this same tab->src check to tell it apart from a real page). */
+    if (tab && tab->src && tab->src[0])
+    {
+        context_menu_labels[row] = page_view_tool_instance()->active ? "Normal View" : "Page View";
+        context_menu_actions[row++] = CTX_PAGE_VIEW;
+        if (page_view_tool_instance()->active)
+        {
+            context_menu_labels[row] = "Save Page View As...";
+            context_menu_actions[row++] = CTX_SAVE_PAGE_VIEW_AS;
+        }
+    }
     context_menu_item_count = row;
     rebuild_context_menu_textures();
 }
@@ -759,6 +779,18 @@ static void activate_context_menu_row(int row)
         if (context_menu_link_href)
             SDL_SetClipboardText(context_menu_link_href);
         break;
+    case CTX_PAGE_VIEW:
+    {
+        tab_t *tab = tab_bar_current(tab_bar_instance());
+        page_view_toggle(tab ? page_of(tab) : nullptr);
+        break;
+    }
+    case CTX_SAVE_PAGE_VIEW_AS:
+    {
+        tab_t *tab = tab_bar_current(tab_bar_instance());
+        page_view_save_as(tab ? page_of(tab) : nullptr);
+        break;
+    }
     }
 }
 

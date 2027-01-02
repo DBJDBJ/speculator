@@ -50,7 +50,11 @@ static void draw_frame(void)
 
     SDL_Renderer *renderer = renderer_instance()->renderer;
 
-    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+    /* Base clear color: shows through wherever nothing else paints this frame -- the empty-
+       tab splash (draw_empty_page_splash(), src/renderer/page.c, returns before any page
+       background fill) and, outside Page View's own gray margins, nothing else. Gray reads
+       as "no content here," not "blank/still loading." */
+    SDL_SetRenderDrawColor(renderer, 170, 170, 170, 255);
     SDL_RenderClear(renderer);
 
     render_page(tab);

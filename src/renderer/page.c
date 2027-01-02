@@ -1,4 +1,5 @@
 #include "renderer/renderer.h"
+#include "renderer/page_view_tool.h"
 #include "browser/app_t.h"
 #include "html/parser.h"
 #include "html/dom_node.h"
@@ -56,6 +57,8 @@ static void draw_empty_page_splash(void)
 
 void render_page(tab_t *tab)
 {
+    page_view_tool_poll(); /* a background Save Page View As may have finished -- cheap when not */
+
     if (!tab)
         return;
 
@@ -80,21 +83,26 @@ void render_page(tab_t *tab)
        zoom will also repaint every step -- remove once that AADR has its numbers. */
     Uint64 paintStart = SDL_GetPerformanceCounter();
     page->render_background(page);
-    page->render(page->LAYOUT, page);
-    page->draw_scrollbar(page);
+    page_view_paint(page);
     double paintMs = (double)(SDL_GetPerformanceCounter() - paintStart) * 1000.0
         / (double)SDL_GetPerformanceFrequency();
     DBJ_LOG("render_page: paint took %.2f ms", paintMs);
 #else
     page->render_background(page);
-    page->render(page->LAYOUT, page);
-    page->draw_scrollbar(page);
+    page_view_paint(page);
 #endif
 
-    set_link_cursor(page->hoveredLink || page->hoveredDetails);
-    if (page->hoveredLink)
+    /* Page View: the mouse is not in page coordinates while it paints several scaled
+       columns -- any hover it left is meaningless, so neither the cursor nor the
+       highlight box (drawn here, after scale/viewport are already restored to normal)
+       would land on the right spot. */
+    if (!page_view_tool_instance()->active)
     {
-        SDL_SetRenderDrawColor(renderer, 80, 110, 230, 255);
-        SDL_RenderDrawRect(renderer, &page->hoveredRect);
+        set_link_cursor(page->hoveredLink || page->hoveredDetails);
+        if (page->hoveredLink)
+        {
+            SDL_SetRenderDrawColor(renderer, 80, 110, 230, 255);
+            SDL_RenderDrawRect(renderer, &page->hoveredRect);
+        }
     }
 }

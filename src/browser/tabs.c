@@ -9,6 +9,7 @@
 #include "network/network.h"
 #include "renderer/renderer.h"
 #include "renderer/help_page.h"
+#include "renderer/page_view_tool.h"
 #include <dbj_log.h>
 #include "utils/dbj_config.h"
 
@@ -290,6 +291,7 @@ void navigate_tab(tab_t *tab, char *url)
     if (!tab || !url || (tab->load && strcmp(url, tab->src) == 0))
         return;
 
+    page_view_reset(); /* a new page to judge, not the one Page View was showing */
     push_history(&tab->backStack, &tab->backCount, &tab->backCap, tab->src);
     clear_history(tab->forwardStack, &tab->forwardCount);
 

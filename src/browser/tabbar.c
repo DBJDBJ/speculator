@@ -1,5 +1,6 @@
 #include "browser/tabbar.h"
 #include "renderer/renderer.h"
+#include "renderer/page_view_tool.h"
 #include <dbj_log.h>
 
 #include <dbj_alloc.h>
@@ -45,6 +46,8 @@
 
 void tab_bar_set_current(tab_bar_t *self, tab_t *tab)
 {
+    if (self->current != (tab ? (int)(tab - self->tabs.items) : -1))
+        page_view_reset(); /* a different tab's page now on screen, not the one it was showing */
     self->current = tab ? (int)(tab - self->tabs.items) : -1;
 }
 
