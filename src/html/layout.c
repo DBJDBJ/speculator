@@ -240,25 +240,33 @@ typedef struct
     if (html->enum_ == HTML_ELEMENT_IMG)
     {
         if (html->img.pixelWidth > 0 && html->img.pixelHeight > 0)
-            *size = (natural_size_t){html->img.pixelWidth, html->img.pixelHeight, 0, true};
-        else if (html->img.pixelWidth == 0)
         {
-            /* Not here yet: only room the page itself asks for. */
-            double width = number_attr(tag, "width", 0), height = number_attr(tag, "height", 0);
-            bool known = width > 0 && height > 0;
-            *size = known ? (natural_size_t){width, height, width / height, true} : (natural_size_t){};
+            *size = (natural_size_t){html->img.pixelWidth, html->img.pixelHeight, 0, true};
+            size->ratio = size->width / size->height;
             return true;
         }
-        size->ratio = size->width / size->height;
+        /* Not arrived yet (pixelWidth == 0), or failed (picture_failed, negative,
+           src/browser/pictures.c) -- either way, only room the page itself asks for; a
+           failed picture falling through to the loaded branch above used the stale 300x150
+           default still sitting in *size from this function's own top, with intrinsic left
+           false, wrongly tripping box_width()'s fill-container branch below. */
+        double width = number_attr(tag, "width", 0), height = number_attr(tag, "height", 0);
+        bool known = width > 0 && height > 0;
+        *size = known ? (natural_size_t){width, height, width / height, true} : (natural_size_t){};
         return true;
     }
     if (html->enum_ == HTML_ELEMENT_SVG || html->enum_ == HTML_ELEMENT_CANVAS)
     {
+        /* ratio here is a genuine aspect constraint (an svg's viewBox) or none (0) -- never
+           the 300x150 default's own ratio, which is not a constraint at all, just two
+           numbers nothing asked for. box_width()'s fill-container branch depends on that:
+           it must trigger only for an svg with a real viewBox and no size of its own, never
+           for an attribute-less canvas or a viewBox-less svg, both of which keep 300x150. */
         double ratio = html->enum_ == HTML_ELEMENT_SVG ? view_box_ratio(tag) : 0;
         double width = number_attr(tag, "width", 0), height = number_attr(tag, "height", 0);
         size->width = width > 0 ? width : ratio > 0 && height > 0 ? height * ratio : 300;
         size->height = height > 0 ? height : ratio > 0 ? size->width / ratio : 150;
-        size->ratio = ratio > 0 ? ratio : size->width / size->height;
+        size->ratio = ratio;
         size->intrinsic = width > 0 || height > 0;
         return true;
     }
