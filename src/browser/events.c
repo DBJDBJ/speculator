@@ -962,9 +962,9 @@ static void mouse_down(SDL_Event event, bool *running)
         {
             reload_tab(tab_bar_current(bar));
         }
-        else if (tab_bar_current(bar) && x > homeRect.x && x < homeRect.x + homeRect.w && y > homeRect.y && y < homeRect.y + homeRect.h)
+        else if (tab_bar_current(bar) && dbj_config.home_url[0] && x > homeRect.x && x < homeRect.x + homeRect.w && y > homeRect.y && y < homeRect.y + homeRect.h)
         {
-            char *url = DBJ_STRDUP(dbj_config.home_url[0] ? dbj_config.home_url : "file://pages/chapter.html");
+            char *url = DBJ_STRDUP(dbj_config.home_url);
             if (url)
                 navigate_tab(tab_bar_current(bar), url);
         }
