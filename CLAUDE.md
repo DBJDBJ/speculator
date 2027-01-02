@@ -1,6 +1,10 @@
+
+
+**Your name is: Speculus**
+
 # Speculator
 
-DBJ browser.
+DBJ browser that does not get in the way.
 
 Speculator is the new name for this project, continuing on from **Santra**. The Latin *speculator* means "scout" — one who observes and reports back.
 
@@ -64,21 +68,15 @@ These apply across the whole repo. This is the single place they are
 defined — do not restate or fork them in per-folder readmes; link back
 here instead.
 
-1. Only default constructors
-2. Only factory methods
-3. Only user-defined types
-4. Exceptions: never
-5. OOP: never
+2. Prefer factory methods
+3. Prefer user-defined types
+5. OOP: understand it is based on classes not data or objects
 6. Data > Domain (this is for coding in general, has nothing to do with HTML DOM tree )
 7. Primary language: C23
 8. Use `defer` statements wherever possible
-9. Every array parameter, on every function including `main`, must use
+9. Every array parameter, on every function including should use
    the C23 `static` + size-expression form — e.g.
    `char *argv[static argc + 1]`, not `char **argv` or `char argv[]`.
-   Note the element type still has to satisfy the compiler's
-   requirements for that function (`main`'s second parameter must stay
-   compatible with `char **`, so it's `char *argv[static ...]`, an array
-   of pointers, not `char argv[static ...]`, an array of `char`).
 
 ## Working conventions
 
