@@ -133,9 +133,21 @@ void page_view_paint(page_t *page)
         SDL_RenderSetScale(renderer, 1.0f, 1.0f);
         SDL_RenderSetViewport(renderer, &columnViewport);
         SDL_RenderSetScale(renderer, (float)scale, (float)scale);
+        /* render_page()'s one call to this, before page_view_paint(), happens at full scale
+           over the whole window; the gray margin fill above then paints straight over it.
+           Call it again here, per column, now that this column's own viewport/scale are set,
+           so a page with no background of its own on text still shows its real background,
+           not the gray margin color, behind its columns. */
+        page->render_background(page);
         page->scrollY = (int)lround(col * sliceHeight);
         page->render(page->LAYOUT, page);
     }
+
+    /* The last column's node walk may have set these from wherever the real mouse happens to
+       sit on screen -- meaningless in column-scaled coordinates, but events.c's click handler
+       does not know that and would follow it as an ordinary link. */
+    page->hoveredLink = nullptr;
+    page->hoveredDetails = nullptr;
 
     tool->scale = 1.0;
     page->scrollY = previousScrollY;
