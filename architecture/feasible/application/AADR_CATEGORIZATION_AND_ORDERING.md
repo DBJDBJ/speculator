@@ -49,6 +49,7 @@ b.dbj_tbd::before { content:"t.b.d."; } b.dbj_doing::before { content:"doing"; }
 | 3.4 | Window, search bar and menu state moved into the application | <b class="dbj_doing"></b> | window/renderer and search bar done, as `renderer_t`/`search_bar_t`; menu next<br>[Application structure](application_structure/application_structure.md#roadmap) |
 | 3.5 | Broken links in the architecture docs, and old document paths in code comments | <b class="dbj_tbd"></b> | small fix: files moved to `memory/`, and folders renamed to lowercase |
 | 3.6 | Pictures are fetched, and asked about, one at a time | <b class="dbj_done"></b> | now eight at a time: all of politika.rs in about 5 s instead of 14 to 19 s<br>[Showing a page before its pictures arrive](pictures_after_page/pictures_after_page.md) |
+| 3.7 | Page context menu: drop "View Source", add Zoom In / Zoom Out / Page to Image | <b class="dbj_tbd"></b> | no zoom engine or page-to-image export exists yet -- needs its own AADR (scope, how zoom interacts with layout, image format/destination for the export) before it's started |
 
 
 ## The Cache Issue

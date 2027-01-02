@@ -22,6 +22,10 @@ static bool dragging_scrollbar = false;
 static int drag_start_mouse_y = 0;
 static int drag_start_scroll_y = 0;
 
+/* Set by ask_exit_confirmation(), cleared by key_down()'s own y/n/Escape
+   handling once the prompt is answered -- see ask_exit_confirmation below. */
+static bool pendingExitConfirm = false;
+
 /* One-level undo for the address bar: holds the text as it was just
    before the edit in progress, so Ctrl+Z can swap it back in (and,
    pressed again, swap forward -- a toggle rather than a full stack). */
@@ -282,9 +286,26 @@ static void close_context_menu(void);
 
 static void key_down(SDL_Event event, bool *running)
 {
+    SDL_KeyCode key = event.key.keysym.sym;
+
+    if (pendingExitConfirm)
+    {
+        if (key == SDLK_y)
+        {
+            pendingExitConfirm = false;
+            set_status_message(nullptr, false);
+            *running = false;
+        }
+        else if (key == SDLK_n || key == SDLK_ESCAPE)
+        {
+            pendingExitConfirm = false;
+            set_status_message(nullptr, false);
+        }
+        return;
+    }
+
     tab_bar_t *bar = tab_bar_instance();
     search_bar_t *search_bar = search_bar_instance();
-    SDL_KeyCode key = event.key.keysym.sym;
     if ((event.key.keysym.mod & KMOD_CTRL) &&
         (event.key.keysym.mod & KMOD_SHIFT) &&
         key == SDLK_c)
@@ -491,24 +512,15 @@ static void key_down(SDL_Event event, bool *running)
     }
 }
 
-static void open_github(void)
-{
-    tab_t *tab = tab_bar_current(tab_bar_instance());
-    if (!tab)
-        return;
-    char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator");
-    if (url)
-        navigate_tab(tab, url);
-}
-
 static void open_help(void)
 {
-    tab_t *tab = tab_bar_current(tab_bar_instance());
-    if (!tab)
+    tab_ptr_result_t added = tab_bar_add(tab_bar_instance(), "Help", "");
+    if (DBJ_RESULT_IS_ERR(added))
+    {
+        DBJ_WARN_LOG("tab_bar_add: %s", added.err.message);
         return;
-    char *url = DBJ_STRDUP("https://github.com/DBJDBJ/speculator/blob/main/README.md");
-    if (url)
-        navigate_tab(tab, url);
+    }
+    navigate_tab(added.ok.my_value, DBJ_STRDUP(HELP_PAGE_URL));
 }
 
 static void print_history(void)
@@ -570,8 +582,7 @@ typedef enum : unsigned char
     CTX_BACK,
     CTX_FORWARD,
     CTX_RELOAD,
-    CTX_COPY_LINK,
-    CTX_VIEW_SOURCE
+    CTX_COPY_LINK
 } context_menu_action;
 
 #define MAX_CONTEXT_MENU_ITEMS 5
@@ -710,8 +721,6 @@ static void open_page_context_menu(int x, int y)
         context_menu_labels[row] = "Copy Link";
         context_menu_actions[row++] = CTX_COPY_LINK;
     }
-    context_menu_labels[row] = "View Source";
-    context_menu_actions[row++] = CTX_VIEW_SOURCE;
     context_menu_item_count = row;
     rebuild_context_menu_textures();
 }
@@ -749,9 +758,6 @@ static void activate_context_menu_row(int row)
     case CTX_COPY_LINK:
         if (context_menu_link_href)
             SDL_SetClipboardText(context_menu_link_href);
-        break;
-    case CTX_VIEW_SOURCE:
-        copy_parsed_html();
         break;
     }
 }
@@ -809,6 +815,14 @@ static void empty_cache(void)
     }
 }
 
+/* Puts up a persistent status bar prompt instead of exiting outright -- key_down()'s own
+   pendingExitConfirm check resolves it on the next y/n/Escape keypress. */
+static void ask_exit_confirmation(void)
+{
+    pendingExitConfirm = true;
+    set_status_message("Exit speculator? (y/n)", false);
+}
+
 [[nodiscard]] static bool handle_settings_menu_click(int x, int y, bool *running)
 {
     if (!SHOW_SETTINGS_MENU)
@@ -838,21 +852,17 @@ static void empty_cache(void)
         print_history();
         break;
     case 2:
-        open_github();
-        break;
-    case 3:
-        copy_parsed_html();
-        break;
-    case 4:
         open_help();
         break;
-    case 5:
+    case 3:
+        dbj_config_load();
+        show_status_notice("speculator.ini reloaded", false);
         break;
-    case 6:
+    case 4:
         empty_cache();
         break;
-    case 7:
-        *running = false;
+    case 5:
+        ask_exit_confirmation();
         break;
     default:
         break;
