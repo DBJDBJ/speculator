@@ -293,13 +293,13 @@ static void key_down(SDL_Event event, bool *running)
         if (key == SDLK_y)
         {
             pendingExitConfirm = false;
-            set_status_message(nullptr, false);
+            set_status_prompt(nullptr);
             *running = false;
         }
         else if (key == SDLK_n || key == SDLK_ESCAPE)
         {
             pendingExitConfirm = false;
-            set_status_message(nullptr, false);
+            set_status_prompt(nullptr);
         }
         return;
     }
@@ -816,11 +816,14 @@ static void empty_cache(void)
 }
 
 /* Puts up a persistent status bar prompt instead of exiting outright -- key_down()'s own
-   pendingExitConfirm check resolves it on the next y/n/Escape keypress. */
+   pendingExitConfirm check resolves it on the next y/n/Escape keypress. set_status_prompt,
+   not set_status_message: the latter's segment is update_tab_loads()'s own (src/browser/
+   tabs.c), rewritten on every frame, so the question would vanish again as soon as the
+   next draw_frame() ran -- often within the very same event, before it was ever seen. */
 static void ask_exit_confirmation(void)
 {
     pendingExitConfirm = true;
-    set_status_message("Exit speculator? (y/n)", false);
+    set_status_prompt("Exit speculator? (y/n)");
 }
 
 [[nodiscard]] static bool handle_settings_menu_click(int x, int y, bool *running)

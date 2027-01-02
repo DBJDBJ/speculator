@@ -69,6 +69,18 @@ bool status_notice_active(void)
     return segment_active(&status_bar_instance()->segments[1]);
 }
 
+void set_status_prompt(const char *message)
+{
+    status_bar_segment_t *segment = &status_bar_instance()->segments[2];
+    if (!message || !message[0])
+    {
+        segment->text[0] = '\0';
+        return;
+    }
+    snprintf(segment->text, sizeof segment->text, "%s", message);
+    segment->isWarning = false;
+}
+
 static void draw_status_bar_text(const char *text, SDL_Color fg, SDL_Rect clip)
 {
     if (!text[0])
@@ -135,6 +147,7 @@ void draw_status_bar(void)
     SDL_RenderFillRect(renderer, &dividerRect);
 
     status_bar_t *bar = status_bar_instance();
+    status_bar_segment_t *prompt = &bar->segments[2];
     status_bar_segment_t *message = &bar->segments[0];
     status_bar_segment_t *notice = &bar->segments[1];
     if (notice->text[0] && !segment_active(notice))
@@ -142,8 +155,10 @@ void draw_status_bar(void)
 
     char copyrightMessage[160];
     snprintf(copyrightMessage, sizeof copyrightMessage, "\u00a9 %s    |  %s", SPECULATOR_COPYRIGHT, SPECULATOR_SEMVER_STR);
-    const char *text = message->text[0] ? message->text : notice->text[0] ? notice->text : copyrightMessage;
-    bool isWarning = message->text[0] ? message->isWarning : notice->text[0] && notice->isWarning;
+    const char *text = prompt->text[0] ? prompt->text
+        : message->text[0] ? message->text : notice->text[0] ? notice->text : copyrightMessage;
+    bool isWarning = prompt->text[0] ? false
+        : message->text[0] ? message->isWarning : notice->text[0] && notice->isWarning;
     SDL_Color messageFg = isWarning ? warnFg : tab_fg;
     SDL_Rect messageClip = {
         dividerX + 2 * BORDER_PADDING,

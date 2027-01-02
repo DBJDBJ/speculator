@@ -2,15 +2,16 @@
 
 #include <SDL2/SDL.h>
 
-/* The status bar's message area: the first non-empty segment, in index
-   order, wins; SPECULATOR_COPYRIGHT is shown once every segment is
-   empty. Two segments are wired up today -- set_status_message()'s own,
-   persistent (segments[0]) outranks show_status_notice()'s own, timed
-   (segments[1]) -- sized to STATUS_BAR_MAX_SEGMENTS, not just 2, so a
-   third and fourth column can be added later -- their own setter, their
-   own index -- without widening the type again; draw_status_bar()'s own
-   layout math (src/renderer/status_bar.c) would still have to grow
-   with them, there being nothing to leave in advance for that part.
+/* The status bar's message area: SPECULATOR_COPYRIGHT is shown once every
+   segment is empty. Three segments are wired up today, in outranking
+   order -- set_status_prompt()'s own, persistent and highest-priority
+   (segments[2]), for a question key_down() is waiting on an answer to;
+   set_status_message()'s own, persistent (segments[0]); show_status_notice()'s
+   own, timed (segments[1]) -- sized to STATUS_BAR_MAX_SEGMENTS, not just 3, so
+   a fourth column can be added later -- its own setter, its own index --
+   without widening the type again; draw_status_bar()'s own layout math
+   (src/renderer/status_bar.c) would still have to grow with it, there being
+   nothing to leave in advance for that part.
    The narrow left column (heap use vs. capacity) is computed fresh
    every frame from dbj_alloc and keeps no state here.
 

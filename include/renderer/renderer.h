@@ -159,6 +159,11 @@ void set_status_message(const char *message, bool isWarning);
 /* Shows message for a few seconds in the same place, whenever there is no
    message from set_status_message. For the outcome of what the user just did. */
 void show_status_notice(const char *message, bool isWarning);
+/* Outranks both set_status_message and show_status_notice -- for a prompt that has to
+   stay up until the key_down() handling it answers the question clears it back with
+   nullptr/"", not leave it to fade or be overwritten by the next update_tab_loads(). Not a
+   warning: always drawn in the normal foreground colour. */
+void set_status_prompt(const char *message);
 /* True while a show_status_notice() message is still within its few seconds --
    the event-driven main loop keeps waking at its own pace for just that long,
    architecture/feasible/application/application_structure/application_structure.md. */
