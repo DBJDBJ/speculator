@@ -231,6 +231,20 @@ static bool is_void(view name)
     return false;
 }
 
+/* HTML5's implied end tags: opening one of these while its own same-named
+   sibling is still open closes that sibling first -- valid HTML, no
+   </tag> required, so the one open() implicitly closed is not an error
+   worth recover()'ing. */
+static bool implies_sibling_close(view name)
+{
+    static const dbj_str_view names[] = {
+        DBJ_SS_INIT("li"), DBJ_SS_INIT("p"),  DBJ_SS_INIT("dt"), DBJ_SS_INIT("dd"),
+        DBJ_SS_INIT("option"), DBJ_SS_INIT("tr"), DBJ_SS_INIT("td"), DBJ_SS_INIT("th")};
+    for (size_t i = 0; i < sizeof names / sizeof *names; ++i)
+        if (html_is(name, names[i].data)) return true;
+    return false;
+}
+
 /* ---------- entities ---------- */
 
 size_t dom_put_utf8(char o[static 4], uint32_t c)
@@ -548,6 +562,7 @@ dom_result dom_parse(size_t len, const char src[static len])
 
     while (!p.error && p.cur < p.end) {
         if (!at_markup(&p)) { dom_take_text(&p, open); continue; }
+        const char *markupStart = p.cur; /* '<', before any branch below consumes it */
 
         if (accept(&p, "<!--")) {
             if (!take_until(&p, "-->", &v)) { recover(&p, HTML_ERR_COMMENT_UNCLOSED); p.cur = p.end; }
@@ -562,6 +577,21 @@ dom_result dom_parse(size_t len, const char src[static len])
         else if (accept(&p, "</")) {
             if (!open) { recover(&p, HTML_ERR_CLOSE_WITHOUT_OPEN); skip_to_tag_end(&p); continue; }
             if (!take_name(&p, &v)) { recover(&p, HTML_ERR_NAME_EXPECTED); skip_to_tag_end(&p); continue; }
+
+            if (html_is(v, "br")) {
+                /* A stray </br> is not malformed: a real browser turns it into an
+                   empty <br>, the same void element <br> itself makes, instead of
+                   trying to close anything. No recover() -- an accepted alternate
+                   spelling, not an error. */
+                skip_space(&p);
+                if (!accept(&p, ">")) { recover(&p, HTML_ERR_GT_EXPECTED); skip_to_tag_end(&p); }
+                dom_node *n = new_node(&p, open, DOM_ELEMENT);
+                if (!n) break;
+                n->element.name = to_slice(v);
+                n->element.html = html_element_make(n->element.name);
+                n->element.outer = slice_make((size_t)(p.cur - markupStart), markupStart);
+                continue;
+            }
 
             if (!same_name(v, to_view(open->element.name))) {
                 recover(&p, HTML_ERR_CLOSE_MISMATCH);
@@ -589,6 +619,12 @@ dom_result dom_parse(size_t len, const char src[static len])
             ++p.cur;
             if (!open && root) { recover(&p, HTML_ERR_SECOND_ROOT); p.cur = p.end; continue; }
             if (!take_name(&p, &v)) { fail(&p, HTML_ERR_NAME_EXPECTED); break; } /* unreachable: at_markup() already checked */
+
+            if (open && same_name(v, to_view(open->element.name)) && implies_sibling_close(v)) {
+                open->element.outer = slice_make((size_t)(tagStart - slice_ptr(open->element.outer)), slice_ptr(open->element.outer));
+                open = open->parent;
+            }
+
             dom_node *n = new_node(&p, open, DOM_ELEMENT);
             if (!n) break;
             if (!root) root = n;
