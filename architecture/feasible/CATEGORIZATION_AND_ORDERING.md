@@ -60,6 +60,7 @@ Making  **Speculus&trade;** , a browser that does not get in a way. It has to wo
 | 3.5 | Broken links in the architecture docs, and old document paths in code comments | <b class="dbj_tbd"></b> | small fix: files moved to `memory/`, and folders renamed to lowercase |
 | 3.6 | Pictures are fetched, and asked about, one at a time | <b class="dbj_done"></b> | now eight at a time: all of politika.rs in about 5 s instead of 14 to 19 s<br>[Showing a page before its pictures arrive](application/pictures_after_page/pictures_after_page.md) |
 | 3.7 | Page context menu: add Page to Image | <b class="dbj_tbd"></b> | "View Source" is dropped; zoom moved to 2.7; needs its own AADR (image format and destination) |
+| 3.8 | The window stutters while it is being resized by dragging | <b class="dbj_tbd"></b> | not before HTML rendering is finished (DBJ); likely cause is the geometry recomputed on every size change, plus painting -- not 2.4 |
 
 
 ## The Cache Issue
