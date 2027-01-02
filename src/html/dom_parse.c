@@ -231,17 +231,24 @@ static bool is_void(view name)
     return false;
 }
 
-/* HTML5's implied end tags: opening one of these while its own same-named
-   sibling is still open closes that sibling first -- valid HTML, no
-   </tag> required, so the one open() implicitly closed is not an error
-   worth recover()'ing. */
-static bool implies_sibling_close(view name)
+/* HTML5's implied end tags (the subset this parser applies): opening newTag while
+   openTag is still open closes openTag first, instead of nesting it as a child --
+   valid HTML, no </tag> required, so the one this implicitly closes is not an error
+   worth recover()'ing. li, p and option close their own kind; dt and dd close each
+   other, a definition list alternating them; so do td and th, a row switching cell
+   kinds; tr also closes a td or th still open directly inside it -- the caller loops,
+   so the same step then closes the tr before that, once openTag is that tr itself. */
+static bool implies_close(view newTag, view openTag)
 {
-    static const dbj_str_view names[] = {
-        DBJ_SS_INIT("li"), DBJ_SS_INIT("p"),  DBJ_SS_INIT("dt"), DBJ_SS_INIT("dd"),
-        DBJ_SS_INIT("option"), DBJ_SS_INIT("tr"), DBJ_SS_INIT("td"), DBJ_SS_INIT("th")};
-    for (size_t i = 0; i < sizeof names / sizeof *names; ++i)
-        if (html_is(name, names[i].data)) return true;
+    if (html_is(newTag, "li"))     return html_is(openTag, "li");
+    if (html_is(newTag, "p"))      return html_is(openTag, "p");
+    if (html_is(newTag, "option")) return html_is(openTag, "option");
+    if (html_is(newTag, "dt") || html_is(newTag, "dd"))
+        return html_is(openTag, "dt") || html_is(openTag, "dd");
+    if (html_is(newTag, "td") || html_is(newTag, "th"))
+        return html_is(openTag, "td") || html_is(openTag, "th");
+    if (html_is(newTag, "tr"))
+        return html_is(openTag, "td") || html_is(openTag, "th") || html_is(openTag, "tr");
     return false;
 }
 
@@ -620,7 +627,7 @@ dom_result dom_parse(size_t len, const char src[static len])
             if (!open && root) { recover(&p, HTML_ERR_SECOND_ROOT); p.cur = p.end; continue; }
             if (!take_name(&p, &v)) { fail(&p, HTML_ERR_NAME_EXPECTED); break; } /* unreachable: at_markup() already checked */
 
-            if (open && same_name(v, to_view(open->element.name)) && implies_sibling_close(v)) {
+            while (open && implies_close(v, to_view(open->element.name))) {
                 open->element.outer = slice_make((size_t)(tagStart - slice_ptr(open->element.outer)), slice_ptr(open->element.outer));
                 open = open->parent;
             }
