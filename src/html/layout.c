@@ -257,16 +257,21 @@ typedef struct
     }
     if (html->enum_ == HTML_ELEMENT_SVG || html->enum_ == HTML_ELEMENT_CANVAS)
     {
-        /* ratio here is a genuine aspect constraint (an svg's viewBox) or none (0) -- never
-           the 300x150 default's own ratio, which is not a constraint at all, just two
-           numbers nothing asked for. box_width()'s fill-container branch depends on that:
-           it must trigger only for an svg with a real viewBox and no size of its own, never
-           for an attribute-less canvas or a viewBox-less svg, both of which keep 300x150. */
+        /* ratio here is a genuine aspect constraint -- an svg's viewBox, or width/height
+           attributes when both are given even without one -- or none (0) -- never the
+           300x150 default's own ratio, which is not a constraint at all, just two numbers
+           nothing asked for. box_width()'s fill-container branch depends on that: it must
+           trigger only for an svg with a real viewBox and no size of its own, never for an
+           attribute-less canvas or a viewBox-less svg, both of which keep 300x150 -- but
+           both width and height given (intrinsic true either way) keeps it off regardless,
+           so a genuine ratio there is safe: an <svg width=24 height=24> with only a CSS
+           width set still needs its height derived from that width, same as an <img>'s own
+           pixel ratio would. */
         double ratio = html->enum_ == HTML_ELEMENT_SVG ? view_box_ratio(tag) : 0;
         double width = number_attr(tag, "width", 0), height = number_attr(tag, "height", 0);
         size->width = width > 0 ? width : ratio > 0 && height > 0 ? height * ratio : 300;
         size->height = height > 0 ? height : ratio > 0 ? size->width / ratio : 150;
-        size->ratio = ratio;
+        size->ratio = ratio > 0 ? ratio : width > 0 && height > 0 ? width / height : 0;
         size->intrinsic = width > 0 || height > 0;
         return true;
     }
